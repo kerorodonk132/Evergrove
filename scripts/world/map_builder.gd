@@ -1,6 +1,6 @@
 class_name MapBuilder
 extends RefCounted
-## Builds the demo maps in code: Bloomhaven (town), Mochi Meadow (field),
+## Builds the demo maps in code: Tansybrook (town), Mochi Meadow (field),
 ## Hollow Woods (north of the field), the Grove of the King (boss arena) and
 ## the Nether Tower. Layouts use a fixed random seed so
 ## they look the same every time.
@@ -61,7 +61,7 @@ static func _in_gap(pos: Vector2, gaps: Array) -> bool:
 
 static func _town() -> GameMap:
 	var m := GameMap.new()
-	m.setup("town", "Bloomhaven", Rect2(0.0, 0.0, 1500.0, 1100.0), Color(0.45, 0.7, 0.38))
+	m.setup("town", "Tansybrook", Rect2(0.0, 0.0, 1500.0, 1100.0), Color(0.45, 0.7, 0.38))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1001
 	var east_path := PackedVector2Array([Vector2(960.0, 560.0), Vector2(1200.0, 575.0), Vector2(1500.0, 560.0)])
@@ -151,7 +151,7 @@ static func _field() -> GameMap:
 		placed += 1
 
 	m.add_prop("sign", Vector2(2600.0, 830.0))
-	m.add_portal(Vector2(60.0, 900.0), "town", "east", "Bloomhaven")
+	m.add_portal(Vector2(60.0, 900.0), "town", "east", "Tansybrook")
 	m.add_portal(Vector2(2740.0, 900.0), "grove", "south", "Grove of the King (Lv 6+)")
 	m.add_portal(Vector2(1400.0, 60.0), "hollow", "south", "Hollow Woods (Lv 6+)")
 	m.spawns = {

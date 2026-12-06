@@ -129,7 +129,7 @@ func _build_status() -> void:
 		var lock := "" if Game.skill_unlocked(str(sid)) else " (Job Lv %d)" % int(sk["unlock"])
 		skill_line += "%s%s: %s   " % [str(sk["name"]), lock, str(sk["desc"])]
 	content.add_child(Ui.label(skill_line, 14, Ui.MUTED, true))
-	content.add_child(Ui.label("Change job any time at the Job Guild in Bloomhaven.", 14, Ui.MUTED))
+	content.add_child(Ui.label("Change job any time at the Job Guild in Tansybrook.", 14, Ui.MUTED))
 	var pts_color := Ui.ACCENT if Game.stat_points > 0 else Ui.MUTED
 	content.add_child(Ui.label("Stat points to spend: %d" % Game.stat_points, 18, pts_color))
 	var main_key := str(ji["atk_stat"])

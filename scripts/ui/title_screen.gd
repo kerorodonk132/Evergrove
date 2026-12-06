@@ -64,8 +64,8 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var cx := size.x * 0.5
 	var top := size.y * 0.5 - 200.0
-	draw_string_outline(font, Vector2(0.0, top + 70.0), "EVERGROVE", HORIZONTAL_ALIGNMENT_CENTER, size.x, 76, 10, Color(0.1, 0.12, 0.1))
-	draw_string(font, Vector2(0.0, top + 70.0), "EVERGROVE", HORIZONTAL_ALIGNMENT_CENTER, size.x, 76, Color(1.0, 0.88, 0.45))
+	draw_string_outline(font, Vector2(0.0, top + 70.0), "THISTLEWAKE", HORIZONTAL_ALIGNMENT_CENTER, size.x, 76, 10, Color(0.1, 0.12, 0.1))
+	draw_string(font, Vector2(0.0, top + 70.0), "THISTLEWAKE", HORIZONTAL_ALIGNMENT_CENTER, size.x, 76, Color(1.0, 0.88, 0.45))
 	draw_string(font, Vector2(0.0, top + 108.0), "Demo  ·  v0.3", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color(0.85, 0.95, 0.85))
 	for i in 3:
 		var x := cx + (float(i) - 1.0) * 220.0

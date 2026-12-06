@@ -156,7 +156,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	if first_visit:
 		Game.seen_intro = true
 		hud.show_controls_hint()
-		Game.toast.emit("Welcome to Bloomhaven! Talk to Elder Mira (the ! above her head).", Ui.ACCENT)
+		Game.toast.emit("Welcome to Tansybrook! Talk to Elder Mira (the ! above her head).", Ui.ACCENT)
 	if map_id == "tower":
 		Game.toast.emit("Nether Tower floor %d: monsters are level %d. Defeat them all to go up." % [map.tower_floor, map.tower_level], Color(0.8, 0.65, 1.0))
 		if map.tower_floor == 1 or map.tower_floor % 20 == 0:
@@ -224,7 +224,7 @@ func on_boss_defeated() -> void:
 	Game.demo_end_shown = true
 	Game.save_game()
 	var mins := int(Game.play_time / 60.0)
-	var body := "You beat the demo in %d minutes at level %d, defeating %d monsters.\n\nThank you for playing Evergrove! The full game adds more jobs, islands, an Endless Tower and castle battles. It stays free, and nothing that helps you win will ever be sold.\n\nYou can keep exploring: the Nether Tower is now open west of town (talk to Vex). Level cap in the demo: %d." % [mins, Game.level, Game.kills, Game.MAX_LEVEL]
+	var body := "You beat the demo in %d minutes at level %d, defeating %d monsters.\n\nThank you for playing Thistlewake! The full game adds more jobs, islands, an Endless Tower and castle battles. It stays free, and nothing that helps you win will ever be sold.\n\nYou can keep exploring: the Nether Tower is now open west of town (talk to Vex). Level cap in the demo: %d." % [mins, Game.level, Game.kills, Game.MAX_LEVEL]
 	open_dialog("Demo complete!", body, [
 		{"text": "Keep exploring"},
 		{"text": "Back to title", "action": _back_to_title},
@@ -310,7 +310,7 @@ func _talk_elder(npc: Npc) -> void:
 		Game.add_gold(200)
 		Game.add_item("red_potion", 3)
 		Game.save_game()
-		open_dialog("Elder Mira", "You did it! The King Mochi is napping again and our gardens are safe.\n\nTake this: 200 gold and 3 Red Potions. Bloomhaven is proud of you.", [{"text": "Thank you!"}])
+		open_dialog("Elder Mira", "You did it! The King Mochi is napping again and our gardens are safe.\n\nTake this: 200 gold and 3 Red Potions. Tansybrook is proud of you.", [{"text": "Thank you!"}])
 		return
 	if Game.quest_done:
 		open_dialog("Elder Mira", "Our hero! Gaspar can refine your sword with Bright Ore, and Pim always has potions. The Grove is open if you want a rematch.", [{"text": "Bye"}])

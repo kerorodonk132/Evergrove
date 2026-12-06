@@ -36,23 +36,23 @@ jobs:
       - name: Export Windows, Linux and Web
         run: |
           mkdir -p build/windows build/linux build/web
-          ./godot --headless --export-release "Windows Desktop" build/windows/Evergrove.exe
-          ./godot --headless --export-release "Linux" build/linux/Evergrove.x86_64
+          ./godot --headless --export-release "Windows Desktop" build/windows/Thistlewake.exe
+          ./godot --headless --export-release "Linux" build/linux/Thistlewake.x86_64
           ./godot --headless --export-release "Web" build/web/index.html
 
       - uses: actions/upload-artifact@v4
         with:
-          name: evergrove-windows
+          name: thistlewake-windows
           path: build/windows
 
       - uses: actions/upload-artifact@v4
         with:
-          name: evergrove-linux
+          name: thistlewake-linux
           path: build/linux
 
       - uses: actions/upload-artifact@v4
         with:
-          name: evergrove-web
+          name: thistlewake-web
           path: build/web
 
       # Plays through the whole demo without a screen and fails on any script error.

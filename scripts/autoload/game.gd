@@ -6,7 +6,10 @@ signal toast(text: String, color: Color)
 signal leveled_up(new_level: int)
 signal job_changed(job_id: String)
 
-const SAVE_PATH := "user://evergrove_save.json"
+const SAVE_PATH := "user://thistlewake_save.json"
+## Where the game saved before it was renamed from "Evergrove" (desktop only).
+const OLD_SAVE_FOLDER := "Evergrove Demo"
+const OLD_SAVE_FILE := "evergrove_save.json"
 const MAX_LEVEL := 500
 const MAX_JOB_LEVEL := 10
 const MAX_STAT := 999
@@ -72,7 +75,18 @@ var in_game := false
 func _ready() -> void:
 	use_touch = OS.has_feature("mobile") or (OS.has_feature("web") and DisplayServer.is_touchscreen_available())
 	_setup_input()
+	_bring_over_old_save()
 	new_game()
+
+
+## The game used to be called Evergrove, which kept its save in a different
+## folder. Copy that save over once so nobody loses their progress.
+func _bring_over_old_save() -> void:
+	if FileAccess.file_exists(SAVE_PATH) or OS.has_feature("web"):
+		return
+	var old := OS.get_user_data_dir().get_base_dir().path_join(OLD_SAVE_FOLDER).path_join(OLD_SAVE_FILE)
+	if FileAccess.file_exists(old):
+		DirAccess.copy_absolute(old, ProjectSettings.globalize_path(SAVE_PATH))
 
 
 func _process(delta: float) -> void:

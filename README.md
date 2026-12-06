@@ -1,11 +1,11 @@
-# Evergrove — Demo v0.3
+# Thistlewake — Demo v0.3
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
 files to buy or download; swap in pixel art later.
 
 **Demo length:** about 20–30 minutes for the story, then as long as you like in the Nether Tower.
-Bloomhaven (town) → Mochi Meadow (field, levels 1–6) → Hollow Woods (north, levels 6–7)
+Tansybrook (town) → Mochi Meadow (field, levels 1–6) → Hollow Woods (north, levels 6–7)
 → Grove of the King (boss) → Nether Tower (post-game, 100 floors).
 
 ## Run it on your PC
@@ -22,11 +22,11 @@ phone or tablet.
 1. Push this folder to a GitHub repository (branch `main`).
 2. Go to the **Actions** tab. The *Build demo* workflow runs on every push,
    or press **Run workflow**.
-3. When it finishes, download **evergrove-windows**, **evergrove-linux** or
-   **evergrove-web** from the run's *Artifacts* section.
+3. When it finishes, download **thistlewake-windows**, **thistlewake-linux** or
+   **thistlewake-web** from the run's *Artifacts* section.
 
 The **web** build runs in a browser, phones included. Upload the contents of
-`evergrove-web` to itch.io as an HTML game (zip the files, set "This file will
+`thistlewake-web` to itch.io as an HTML game (zip the files, set "This file will
 be played in the browser", viewport 1280 × 720).
 
 ## Controls

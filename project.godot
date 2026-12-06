@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Evergrove Demo"
+config/name="Thistlewake Demo"
 config/description="A cute Ragnarok-style action RPG demo. Free to play."
 config/version="0.3.0"
 run/main_scene="res://scenes/main.tscn"
