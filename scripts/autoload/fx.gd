@@ -6,6 +6,8 @@ var shake_strength := 0.0
 var entities = null
 var ground_fx = null
 var top_fx = null
+## The current map's squad director (see Squad), or null.
+var squad: Squad = null
 var _hitstop := false
 
 
@@ -35,6 +37,7 @@ func clear_layers() -> void:
 	entities = null
 	ground_fx = null
 	top_fx = null
+	squad = null
 	Engine.time_scale = 1.0
 	_hitstop = false
 	shake_strength = 0.0

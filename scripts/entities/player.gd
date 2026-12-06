@@ -273,7 +273,7 @@ func _deal(target: Entity, mult: float, knock: Vector2, is_skill: bool, element_
 	var rb: Dictionary = s["race_bonus"]
 	raw *= 1.0 + float(rb.get(target.race, 0.0))
 	var el := element_override if element_override != "" else str(s["element"])
-	target.receive_hit(raw, el, _crit(), knock)
+	target.receive_hit(raw, el, _crit(), knock, float(s["crit_dmg"]))
 	var spark: Color = Data.ELEMENT_COLORS.get(el, Color.WHITE)
 	Fx.burst(target.global_position, spark, 18.0, 0.18)
 
@@ -287,6 +287,7 @@ func _shoot(dir: Vector2, mult: float, speed: float, life: float, size: float,
 	p.radius = size
 	p.damage = _raw(mult, is_skill)
 	p.crit_chance = _crit()
+	p.crit_mult = float(s["crit_dmg"])
 	p.race_bonus = s["race_bonus"]
 	p.element = el
 	p.color = color
@@ -340,6 +341,7 @@ func use_skill(id: String) -> void:
 		return
 	sp -= cost
 	skill_cd[id] = float(sk["cd"]) * float(s["cd_mult"])
+	Monster.sense_cast(self)
 	if id != "heal" and id != "cloak":
 		_begin_attack()
 	match id:
@@ -453,6 +455,7 @@ func drink_potion() -> void:
 		return
 	Game.remove_item("red_potion", 1)
 	potion_cd = 0.8
+	Monster.sense_potion(self)
 	heal(float(Data.item("red_potion").get("heal", 70)))
 	Fx.burst(global_position, Color(1.0, 0.45, 0.55), 26.0, 0.3)
 

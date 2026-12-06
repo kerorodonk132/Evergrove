@@ -36,8 +36,8 @@ func _separation() -> Vector2:
 	return Vector2.ZERO
 
 
-func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2) -> float:
-	return super(raw, attack_element, crit_chance, knock * 0.06)
+func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
+	return super(raw, attack_element, crit_chance, knock * 0.06, crit_mult)
 
 
 func _tempo() -> float:

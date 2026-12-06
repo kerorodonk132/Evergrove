@@ -14,6 +14,8 @@ var ground_fx: Node2D
 var entities: Node2D
 var top_fx: Node2D
 var monster_spawns: Array = []
+## Hands out attack turns and flank spots; tactics tier set by MapBuilder.
+var squad := Squad.new()
 var boss_spawn := Vector2.ZERO
 var has_boss := false
 # Nether Tower floors

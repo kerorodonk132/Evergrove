@@ -41,13 +41,39 @@ static func mitigate(amount: float, def_value: float, level: int = 1) -> float:
 	return amount * (1.0 - d / (d + def_k(level)))
 
 
+## Stats compound: past 20 points, every point of your job's main stat
+## multiplies Attack by 1.003, and every point of VIT multiplies Max HP by
+## 1.002. So +100 main stat is always worth roughly +35% or more, at any level.
+const STAT_COMPOUND_START := 20.0
+## AGI, DEX and LUK stop raising speed, cooldowns and crit chance at 300.
+## Points past 300 turn into damage instead, so no stat goes dead.
+const STAT_OVERFLOW := 300.0
+
+
+static func stat_power(points: float) -> float:
+	return pow(1.003, maxf(0.0, points - STAT_COMPOUND_START))
+
+
+static func vit_power(points: float) -> float:
+	return pow(1.002, maxf(0.0, points - STAT_COMPOUND_START))
+
+
+## The stat a typical player has at this level if they put [param share] of
+## their points into it (6 points at Lv 1, then 4 per level, max 999).
+static func expected_stat(level: int, share: float) -> float:
+	var points := 6.0 + 4.0 * float(maxi(0, level - 1))
+	return minf(999.0, 1.0 + share * points)
+
+
 ## Curves used to scale a monster from its base level to any level.
+## Monsters expect a typical build (60% main stat, 25% VIT): builds that
+## focus harder pull ahead, builds that spread thin fall behind.
 static func monster_hp_scale(level: int) -> float:
-	return (17.0 + 6.0 * float(level - 1)) * growth(level)
+	return (17.0 + 6.0 * float(level - 1)) * growth(level) * stat_power(expected_stat(level, 0.6))
 
 
 static func monster_atk_scale(level: int) -> float:
-	return (102.0 + 22.0 * float(level - 1)) * growth(level)
+	return (102.0 + 22.0 * float(level - 1)) * growth(level) * vit_power(expected_stat(level, 0.25))
 
 
 static func xp_scale(level: int) -> float:

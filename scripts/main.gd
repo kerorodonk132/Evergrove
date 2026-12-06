@@ -139,6 +139,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	map = MapBuilder.build(map_id)
 	world_root.add_child(map)
 	Fx.set_layers(map.entities, map.ground_fx, map.top_fx)
+	Fx.squad = map.squad
 	player = Player.new()
 	player.position = map.get_spawn(spawn_id)
 	map.entities.add_child(player)
@@ -158,6 +159,10 @@ func change_map(map_id: String, spawn_id: String) -> void:
 		Game.toast.emit("Welcome to Bloomhaven! Talk to Elder Mira (the ! above her head).", Ui.ACCENT)
 	if map_id == "tower":
 		Game.toast.emit("Nether Tower floor %d: monsters are level %d. Defeat them all to go up." % [map.tower_floor, map.tower_level], Color(0.8, 0.65, 1.0))
+		if map.tower_floor == 1 or map.tower_floor % 20 == 0:
+			Game.toast.emit(str(Squad.TIER_NAMES[map.squad.tactics]), Color(1.0, 0.75, 0.55))
+	if map_id == "hollow":
+		Game.toast.emit(str(Squad.TIER_NAMES[1]), Color(1.0, 0.75, 0.55))
 	if map_id == "hollow" and Game.level < 6:
 		Game.toast.emit("Hollow Woods monsters are level 6-7. Bring potions!", Color(0.6, 0.85, 1.0))
 	if map_id == "grove" and Game.level < 5:
@@ -448,7 +453,7 @@ func _talk_keeper() -> void:
 		var nxt := mini(Game.tower_best + 1, GameMap.TOWER_TOP_FLOOR)
 		options.append({"text": "Continue at floor %d  (Lv %d)" % [nxt, GameMap.floor_level(nxt)], "action": _set_tower_floor.bind(nxt)})
 	options.append({"text": "Bye"})
-	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are 6 levels higher than the last, with a King Mochi every 10 floors.\n\nClear a floor and your weapon gains a level. Beat monsters above your level and you can gain dozens of levels at once. Level cap: %d.\n\nBest floor so far: %d. The gate west of here will take you to floor %d." % [GameMap.TOWER_TOP_FLOOR, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor]
+	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are 6 levels higher than the last, with a King Mochi every 10 floors. Every 20 floors the monsters learn a new trick.\n\nClear a floor and your weapon gains a level. Beat monsters above your level and you can gain dozens of levels at once. Level cap: %d.\n\nBest floor so far: %d. The gate west of here will take you to floor %d." % [GameMap.TOWER_TOP_FLOOR, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor]
 	open_dialog("Nether Keeper Vex", body, options)
 
 
@@ -647,6 +652,17 @@ func _smoke_test() -> void:
 		await _wait(0.8)
 		player._basic_attack()
 		await _wait(0.3)
+	# Tactics: a badly hurt monster backs off; wisps notice skills.
+	var hurt := player._nearest_enemy(99999.0)
+	if hurt != null:
+		hurt.hp = hurt.max_hp * 0.25
+		hurt.receive_hit(1.0, "neutral", 0.0, Vector2.ZERO)
+		if hurt.state != "flee":
+			print("SMOKE: hurt monster did not flee")
+	player.sp = player.max_sp
+	player.skill_cd.clear()
+	player.use_skill("bash")
+	await _wait(2.2)
 	await change_map("field", "north")
 	if map.map_id != "field":
 		print("SMOKE: hollow return failed")
@@ -734,6 +750,18 @@ func _smoke_test() -> void:
 		await _wait(0.2)
 		player._basic_attack()
 		await _wait(0.5)
+	# Tactics tier 4: roll, drink a potion and use a skill in the middle of a fight.
+	print("SMOKE: tower tactics ", map.squad.tactics)
+	Game.add_item("red_potion", 2)
+	player.hp = player.max_hp * 0.5
+	player._try_roll(Vector2.RIGHT)
+	player.invuln = 9999.0
+	await _wait(0.6)
+	player.drink_potion()
+	player.sp = player.max_sp
+	player.skill_cd.clear()
+	player.use_skill("bash")
+	await _wait(3.0)
 	await change_map("town", "respawn")
 	print("SMOKE: level 500")
 	Game.save_game()

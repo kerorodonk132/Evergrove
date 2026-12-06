@@ -192,6 +192,7 @@ static func _zone(m: GameMap, rng: RandomNumberGenerator, kind: String, count: i
 static func _hollow() -> GameMap:
 	var m := GameMap.new()
 	m.setup("hollow", "Hollow Woods", Rect2(0.0, 0.0, 2200.0, 1500.0), Color(0.26, 0.36, 0.34))
+	m.squad.tactics = 1
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5005
 	var path := PackedVector2Array([
@@ -250,6 +251,7 @@ static func _tower() -> GameMap:
 	m.is_tower = true
 	m.tower_floor = f
 	m.tower_level = GameMap.floor_level(f)
+	m.squad.tactics = Squad.tier_for_floor(f)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4004 + f
 	m.ground.add_plaza(Vector2(650.0, 480.0), 360.0, Color(0.38, 0.3, 0.48))

@@ -29,7 +29,7 @@ var MONSTERS := {
 		"loot": [["ore", 0.18], ["red_potion", 0.06]],
 	},
 	"buzzbee": {
-		"name": "Buzzbee", "level": 4,
+		"name": "Buzzbee", "assist": true, "level": 4,
 		"hp": 40, "atk": 9, "def": 1, "speed": 105.0, "xp": 17, "gold": [4, 9],
 		"element": "wind", "race": "insect", "size": 12.0,
 		"color": Color(1.0, 0.82, 0.25), "ai": "charger", "aggressive": true,
@@ -37,7 +37,7 @@ var MONSTERS := {
 		"loot": [["ore", 0.12], ["red_potion", 0.05]],
 	},
 	"hopkin": {
-		"name": "Hopkin", "level": 1,
+		"name": "Hopkin", "assist": true, "level": 1,
 		"hp": 30, "atk": 5, "def": 1, "speed": 120.0, "xp": 11, "gold": [6, 12],
 		"element": "neutral", "race": "beast", "size": 11.0,
 		"color": Color(0.96, 0.93, 0.88), "ai": "hopper", "aggressive": false,
@@ -85,7 +85,7 @@ var MONSTERS := {
 		"loot": [["ore", 0.15], ["red_potion", 0.05]],
 	},
 	"clackle": {
-		"name": "Clackle", "level": 3,
+		"name": "Clackle", "assist": true, "level": 3,
 		"hp": 75, "atk": 10, "def": 8, "speed": 95.0, "xp": 22, "gold": [6, 12],
 		"element": "water", "race": "aquatic", "size": 14.0,
 		"color": Color(0.95, 0.45, 0.35), "ai": "charger", "aggressive": true,
@@ -93,7 +93,7 @@ var MONSTERS := {
 		"loot": [["ore", 0.12], ["red_potion", 0.05]],
 	},
 	"wisp": {
-		"name": "Wisp", "level": 6,
+		"name": "Wisp", "cast_sensor": true, "level": 6,
 		"hp": 60, "atk": 13, "def": 2, "speed": 70.0, "xp": 30, "gold": [8, 15],
 		"element": "water", "race": "spirit", "size": 12.0,
 		"color": Color(0.55, 0.82, 1.0), "ai": "caster", "aggressive": true,
@@ -101,7 +101,7 @@ var MONSTERS := {
 		"loot": [["ore", 0.15], ["red_potion", 0.06]],
 	},
 	"nightwing": {
-		"name": "Nightwing", "level": 6,
+		"name": "Nightwing", "assist": true, "level": 6,
 		"hp": 55, "atk": 12, "def": 2, "speed": 125.0, "xp": 28, "gold": [7, 14],
 		"element": "shadow", "race": "beast", "size": 12.0,
 		"color": Color(0.42, 0.33, 0.58), "ai": "charger", "aggressive": true,
@@ -109,7 +109,7 @@ var MONSTERS := {
 		"loot": [["ore", 0.12], ["red_potion", 0.06]],
 	},
 	"skelly_pup": {
-		"name": "Skelly Pup", "level": 7,
+		"name": "Skelly Pup", "assist": true, "level": 7,
 		"hp": 90, "atk": 14, "def": 6, "speed": 85.0, "xp": 34, "gold": [9, 16],
 		"element": "shadow", "race": "undead", "size": 14.0,
 		"color": Color(0.93, 0.91, 0.85), "ai": "brute", "aggressive": true,
@@ -117,7 +117,7 @@ var MONSTERS := {
 		"loot": [["ore", 0.2], ["red_potion", 0.06]],
 	},
 	"ember_imp": {
-		"name": "Ember Imp", "level": 7,
+		"name": "Ember Imp", "cast_sensor": true, "level": 7,
 		"hp": 70, "atk": 13, "def": 3, "speed": 75.0, "xp": 32, "gold": [9, 16],
 		"element": "fire", "race": "demon", "size": 13.0,
 		"color": Color(1.0, 0.45, 0.28), "ai": "shooter", "aggressive": true, "mobile": true,

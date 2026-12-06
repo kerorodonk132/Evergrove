@@ -132,11 +132,22 @@ func _build_status() -> void:
 	content.add_child(Ui.label("Change job any time at the Job Guild in Bloomhaven.", 14, Ui.MUTED))
 	var pts_color := Ui.ACCENT if Game.stat_points > 0 else Ui.MUTED
 	content.add_child(Ui.label("Stat points to spend: %d" % Game.stat_points, 18, pts_color))
+	var main_key := str(ji["atk_stat"])
+	content.add_child(Ui.label("Your main stat is %s: it adds Attack, and every point past 20 also multiplies it by 1.003 (it compounds). Green = what the next +10 does." % str(Game.STAT_NAMES[main_key]), 14, Ui.MUTED, true))
 	for k in Game.STAT_KEYS:
 		var key := str(k)
 		var h := _row()
-		h.add_child(_fixed("%s  %d" % [str(Game.STAT_NAMES[key]), int(Game.stats.get(key, 1))], 110.0, 18))
-		h.add_child(_fixed(str(Game.STAT_HELP[key]), 340.0, 15, Ui.MUTED))
+		var name_color := Ui.ACCENT if key == main_key else Ui.TEXT
+		h.add_child(_fixed("%s  %d" % [str(Game.STAT_NAMES[key]), int(Game.stats.get(key, 1))], 110.0, 18, name_color))
+		var info_box := Ui.vbox(0)
+		info_box.custom_minimum_size = Vector2(360.0, 0.0)
+		var help := Ui.label(str(Game.STAT_HELP[key]), 14, Ui.MUTED, true)
+		help.custom_minimum_size = Vector2(360.0, 0.0)
+		info_box.add_child(help)
+		var preview := Ui.label("+10: " + Game.stat_preview(key, 10), 14, Color(0.6, 1.0, 0.6), true)
+		preview.custom_minimum_size = Vector2(360.0, 0.0)
+		info_box.add_child(preview)
+		h.add_child(info_box)
 		var full := Game.stat_points <= 0 or int(Game.stats.get(key, 1)) >= Game.MAX_STAT
 		for amt in [1, 10, 100]:
 			var b := Ui.button("+%d" % int(amt), Game.raise_stat.bind(key, int(amt)), 64.0, 16)
@@ -146,7 +157,7 @@ func _build_status() -> void:
 	content.add_child(Ui.label(" ", 8))
 	var lines := [
 		"Max HP %s    Max SP %d    Attack %s    Defense %d" % [CombatMath.fmt_full(float(d["max_hp"])), int(d["max_sp"]), CombatMath.fmt_full(float(d["atk"])), int(d["def"])],
-		"Critical %d%%    Attack speed x%.2f    Skill power x%.2f    Element: %s" % [int(float(d["crit"]) * 100.0), float(d["aspd"]), float(d["skill_power"]), str(d["element"]).capitalize()],
+		"Critical %d%% (x%.2f damage)    Attack speed x%.2f    Skill power x%.2f    Element: %s" % [int(float(d["crit"]) * 100.0), float(d["crit_dmg"]), float(d["aspd"]), float(d["skill_power"]), str(d["element"]).capitalize()],
 	]
 	for line in lines:
 		content.add_child(Ui.label(str(line), 16, Ui.TEXT))

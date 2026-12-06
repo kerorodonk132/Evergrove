@@ -41,14 +41,14 @@ func setup_body(r: float, layer: int, mask: int) -> void:
 
 
 ## raw: attack power after skill multipliers. Returns the damage dealt.
-func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2) -> float:
+func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
 	if is_dead or invuln > 0.0:
 		return 0.0
 	var amount := raw * CombatMath.element_mult(attack_element, element)
 	var crit := randf() < crit_chance
 	if crit:
 		# Critical hits ignore defense, like the classics.
-		amount *= 1.4
+		amount *= crit_mult
 	else:
 		amount = CombatMath.mitigate(amount, def_value, level)
 	amount = maxf(1.0, roundf(amount * randf_range(0.92, 1.08)))

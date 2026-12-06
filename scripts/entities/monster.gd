@@ -37,6 +37,11 @@ var drop_scale := 1.0
 var xp_bonus := 1.0
 var gold_scale := 1.0
 var leash := 520.0
+## Tactics (see Squad): waiting for an attack turn, already fled once,
+## and a cooldown on calling friends for help.
+var waiting := false
+var fled := false
+var help_cd := 0.0
 
 
 ## lvl = 0 keeps the monster at its normal (story) level.
@@ -79,6 +84,7 @@ func _physics_process(delta: float) -> void:
 	tick_common(delta)
 	if is_dead:
 		return
+	help_cd = maxf(0.0, help_cd - delta)
 	if not _awake():
 		# Far off screen and not fighting: rest until the camera comes near.
 		velocity = Vector2.ZERO
@@ -93,6 +99,9 @@ func _physics_process(delta: float) -> void:
 		_redraw_if_seen()
 		return
 	_pick_target()
+	if state == "flee":
+		_flee(delta)
+		return
 	match ai:
 		"hopper":
 			_ai_hopper(delta)
@@ -131,6 +140,8 @@ func _redraw_if_seen() -> void:
 func _enter(new_state: String) -> void:
 	state = new_state
 	state_time = 0.0
+	if (new_state == "recover" or new_state == "flee") and Fx.squad != null:
+		Fx.squad.end_turn(self)
 
 
 func _sight() -> float:
@@ -164,6 +175,8 @@ func _pick_target() -> void:
 	if global_position.distance_to(home) > leash:
 		target = null
 		provoked = false
+	if target == null:
+		waiting = false
 
 
 func _dist_to_target() -> float:
@@ -174,6 +187,119 @@ func _dist_to_target() -> float:
 
 func _on_hurt(_amount: float, _crit: bool) -> void:
 	provoked = true
+	_call_for_help()
+	if _tactics() >= 1 and not fled and ai != "custom" and speed > 0.0 and hp < max_hp * 0.3 and hp > 0.0:
+		fled = true
+		_enter("flee")
+
+
+# ---------------------------------------------------------------- tactics
+
+func _tactics() -> int:
+	return Fx.squad.tactics if Fx.squad != null else 0
+
+
+## Asks the squad for an attack turn lasting [param seconds]. Without one the
+## monster keeps its distance and tries again shortly.
+func _try_attack(seconds: float) -> bool:
+	if target == null or attack_cd > 0.0:
+		return false
+	if _tactics() >= 2 and target is Player and (target as Player).roll_time > 0.0:
+		# Wait out the dodge roll, then strike the moment it ends.
+		attack_cd = 0.05
+		alert_time = maxf(alert_time, 0.25)
+		return false
+	if Fx.squad != null and not Fx.squad.request_turn(self, seconds):
+		waiting = true
+		attack_cd = randf_range(0.25, 0.5)
+		return false
+	waiting = false
+	return true
+
+
+## Where a melee monster should stand: its own spot around the target
+## (flanking, tactics 1+), or straight at the target in the Meadow.
+func _engage_point() -> Vector2:
+	var tp: Vector2 = target.global_position
+	if _tactics() < 1 or Fx.squad == null:
+		return tp
+	var a := Fx.squad.spot_angle(self, tp)
+	return tp + Vector2.from_angle(a) * (radius + float(target.radius) + 18.0)
+
+
+## Circle the target just outside reach while waiting for a turn.
+func _hold_off_velocity(spd: float) -> Vector2:
+	var to: Vector2 = target.global_position - global_position
+	var dist := to.length()
+	var want := radius + float(target.radius) + 70.0
+	var side := 1.0 if get_instance_id() % 2 == 0 else -1.0
+	var radial := to.normalized() * clampf((dist - want) * 2.0, -spd, spd)
+	return radial + to.normalized().orthogonal() * spd * 0.55 * side
+
+
+## Where to aim a shot or blast. From tactics 1, half of all shots (three in
+## four from tactics 3) aim where you'll be if you keep running straight.
+func _aim_point(windup: float, shot_speed: float) -> Vector2:
+	var tp: Vector2 = target.global_position
+	var t := _tactics()
+	var chance := 0.75 if t >= 3 else (0.5 if t >= 1 else 0.0)
+	if randf() < chance:
+		var travel := windup
+		if shot_speed > 0.0:
+			travel += tp.distance_to(global_position) / shot_speed
+		var v: Vector2 = target.velocity
+		tp += (v * travel).limit_length(170.0)
+	return tp
+
+
+func _flee(delta: float) -> void:
+	var away := (home - global_position).normalized()
+	if target != null and is_instance_valid(target):
+		away = (global_position - target.global_position).normalized()
+	velocity = away * speed * 1.3 + _separation()
+	move_with_knockback(delta)
+	_redraw_if_seen()
+	if state_time >= 1.8:
+		_enter("idle")
+
+
+## Pack monsters ("assist" in the data) bring nearby friends of the same kind.
+func _call_for_help() -> void:
+	if not bool(info.get("assist", false)) or help_cd > 0.0:
+		return
+	help_cd = 3.0
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var m := n as Monster
+		if m == null or m == self or m.is_dead or m.kind != kind or m.provoked:
+			continue
+		if m.global_position.distance_to(global_position) < 320.0:
+			m.provoked = true
+			m.alert_time = 0.7
+
+
+## Called when the player uses a skill: "cast sensor" monsters nearby notice.
+static func sense_cast(caster: Node2D) -> void:
+	for n in caster.get_tree().get_nodes_in_group("enemies"):
+		var m := n as Monster
+		if m == null or m.is_dead or not bool(m.info.get("cast_sensor", false)):
+			continue
+		if m.global_position.distance_to(caster.global_position) < 420.0 and not m.provoked:
+			m.provoked = true
+			m.alert_time = 0.7
+
+
+## Called when the player drinks a potion: from tactics 3, monsters already
+## fighting them get ready to strike at once.
+static func sense_potion(drinker: Node2D) -> void:
+	if Fx.squad == null or Fx.squad.tactics < 3:
+		return
+	for n in drinker.get_tree().get_nodes_in_group("enemies"):
+		var m := n as Monster
+		if m == null or m.is_dead or m.target != drinker:
+			continue
+		if m.global_position.distance_to(drinker.global_position) < 320.0:
+			m.attack_cd = 0.0
+			m.alert_time = 0.5
 
 
 ## Every monster pushes away from the others each physics frame, so the list
@@ -208,13 +334,15 @@ func _ai_hopper(_delta: float) -> void:
 	velocity = Vector2.ZERO
 	match state:
 		"idle":
-			if target != null and attack_cd <= 0.0 and _dist_to_target() < 50.0 + radius:
+			if target != null and _dist_to_target() < 50.0 + radius and _try_attack(1.0):
 				Fx.telegraph_circle(global_position, 40.0 + radius, 0.65, atk, element, "player_side", self)
 				_enter("windup")
 				return
 			if state_time >= wait_time:
-				if target != null:
-					move_dir = (target.global_position - global_position).normalized()
+				if target != null and waiting:
+					move_dir = _hold_off_velocity(1.0).normalized()
+				elif target != null:
+					move_dir = (_engage_point() - global_position).normalized()
 				elif global_position.distance_to(home) > 150.0:
 					move_dir = (home - global_position).normalized()
 				else:
@@ -258,8 +386,8 @@ func _ai_shooter(_delta: float) -> void:
 				var to: Vector2 = target.global_position - global_position
 				var want := (to.length() - 200.0)
 				velocity = to.normalized() * clampf(want * 2.0, -speed, speed) + to.normalized().orthogonal() * speed * 0.3
-			if target != null and attack_cd <= 0.0 and _dist_to_target() < 330.0:
-				aim_dir = (target.global_position - global_position).normalized()
+			if target != null and _dist_to_target() < 330.0 and _try_attack(1.1):
+				aim_dir = (_aim_point(0.7, 430.0) - global_position).normalized()
 				for d in _shot_dirs():
 					var t := Fx.telegraph_line(global_position, d, 330.0, 14.0, 0.7, 0.0, element, "player_side", self)
 					t.deals_damage = false
@@ -300,7 +428,14 @@ func _ai_charger(_delta: float) -> void:
 			var radial := to.normalized() * (dist - 120.0) * 2.0
 			var orbit := to.normalized().orthogonal() * speed * 0.7
 			velocity = (radial + orbit).limit_length(speed * 1.2)
-			if attack_cd <= 0.0 and dist < 260.0:
+			# Tactics 1+: circle round to your back before charging.
+			var behind := true
+			if _tactics() >= 1 and target is Player:
+				var back: Vector2 = -(target as Player).facing
+				var spot: Vector2 = target.global_position + back * 130.0
+				velocity = ((spot - global_position).normalized() * speed * 1.2 + orbit * 0.4).limit_length(speed * 1.3)
+				behind = (-to).normalized().dot(back) > 0.25 or state_time > 2.5
+			if behind and dist < 260.0 and _try_attack(1.1):
 				aim_dir = to.normalized()
 				var t := Fx.telegraph_line(global_position, aim_dir, 240.0, 26.0, 0.55, 0.0, element, "player_side", self)
 				t.deals_damage = false
@@ -335,7 +470,12 @@ func _walk_to_target(spd: float) -> void:
 		if global_position.distance_to(home) > 60.0:
 			velocity = (home - global_position).normalized() * spd * 0.6
 		return
-	velocity = (target.global_position - global_position).normalized() * spd
+	if waiting:
+		velocity = _hold_off_velocity(spd)
+		return
+	var to := _engage_point() - global_position
+	if to.length() > 6.0:
+		velocity = to.normalized() * spd
 
 
 func _ai_spore(_delta: float) -> void:
@@ -343,7 +483,7 @@ func _ai_spore(_delta: float) -> void:
 	match state:
 		"idle":
 			_walk_to_target(speed)
-			if target != null and attack_cd <= 0.0 and _dist_to_target() < 60.0 + radius:
+			if target != null and _dist_to_target() < 60.0 + radius and _try_attack(1.0):
 				var t := Fx.telegraph_circle(global_position, 70.0, 0.8, atk, element, "player_side", self)
 				t.poison_ticks = 4
 				t.color = Color(0.7, 0.4, 0.9)
@@ -363,7 +503,7 @@ func _ai_brute(_delta: float) -> void:
 	match state:
 		"idle":
 			_walk_to_target(speed)
-			if target != null and attack_cd <= 0.0 and _dist_to_target() < 70.0 + radius:
+			if target != null and _dist_to_target() < 70.0 + radius and _try_attack(1.0):
 				aim_dir = (target.global_position - global_position).normalized()
 				Fx.telegraph_line(global_position - aim_dir * 10.0, aim_dir, 120.0, 64.0, 0.75, atk * 1.6, element, "player_side", self)
 				_enter("windup")
@@ -385,8 +525,8 @@ func _ai_caster(_delta: float) -> void:
 				var to: Vector2 = target.global_position - global_position
 				var want := to.length() - 220.0
 				velocity = to.normalized() * clampf(want * 2.0, -speed, speed) + to.normalized().orthogonal() * speed * 0.4
-				if attack_cd <= 0.0 and to.length() < 340.0:
-					Fx.telegraph_circle(target.global_position, 55.0, 0.9, atk * 1.3, element, "player_side", self)
+				if to.length() < 340.0 and _try_attack(1.1):
+					Fx.telegraph_circle(_aim_point(0.9, 0.0), 55.0, 0.9, atk * 1.3, element, "player_side", self)
 					_enter("windup")
 			else:
 				_walk_to_target(speed)
@@ -406,6 +546,8 @@ func _ai_custom(_delta: float) -> void:
 # ---------------------------------------------------------------- death
 
 func _on_death() -> void:
+	if Fx.squad != null:
+		Fx.squad.forget(self)
 	Game.kills += 1
 	Game.gain_xp(maxi(1, int(float(xp_reward) * drop_scale * xp_bonus)))
 	var g: Array = info["gold"]

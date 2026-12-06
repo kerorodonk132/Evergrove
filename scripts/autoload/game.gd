@@ -20,11 +20,11 @@ const STAT_NAMES := {
 }
 const STAT_HELP := {
 	"str": "Attack for Swordsman and Acolyte",
-	"agi": "Attack and move speed for all; attack for Thief",
-	"vit": "+12 max HP, +1 defense",
-	"int": "More SP, skill power and healing; attack for Mage",
-	"dex": "Shorter cooldowns; attack for Archer",
-	"luk": "Critical chance (up to +70%)",
+	"agi": "Attack and move speed; attack for Thief. Past 300: damage",
+	"vit": "Max HP (compounds) and defense",
+	"int": "SP, skill power and healing; attack for Mage",
+	"dex": "Shorter cooldowns; attack for Archer. Past 300: skill damage",
+	"luk": "Crit chance (up to 300) and crit damage (no limit)",
 }
 const REFINE_BASE_CHANCE := [100, 90, 75, 60, 50]
 
@@ -255,20 +255,28 @@ func derived() -> Dictionary:
 	var w_lv := float(weapon_levels.get(weapon_id, 0))
 
 	# Above level 10 everything big is multiplied by the growth curve (g).
-	# Speed, crit and cooldowns use soft caps so huge stats can't break them.
+	# The main stat and VIT also compound (see CombatMath.stat_power).
+	# Speed, crit chance and cooldowns stop at 300 AGI/LUK/DEX; points past
+	# that turn into damage, so every point always does something.
+	var over := CombatMath.STAT_OVERFLOW
+	var agi_c := minf(s_agi, over)
+	var dex_c := minf(s_dex, over)
+	var luk_c := minf(s_luk, over)
 	var d := {}
-	d["max_hp"] = (80.0 + s_vit * 12.0 + lv * 10.0) * float(ji["hp_mult"]) * g
+	d["max_hp"] = (80.0 + s_vit * 12.0 + lv * 10.0) * float(ji["hp_mult"]) * g * CombatMath.vit_power(s_vit)
 	d["max_sp"] = (30.0 + s_int * 6.0 + lv * 3.0) * float(ji["sp_mult"])
 	d["atk"] = ((float(w.get("atk", 0)) + w_ref * 3.0) * (1.0 + w_lv * 0.05) + main_stat * 3.0 + s_str * 0.5 + lv) * g
+	d["atk"] = float(d["atk"]) * CombatMath.stat_power(main_stat) * (1.0 + 0.0025 * maxf(0.0, s_agi - over))
 	d["def"] = float(a.get("def", 0)) + a_ref * 2.0 + s_vit
-	d["crit"] = 0.03 + 0.7 * s_luk / (s_luk + 100.0) + float(ji["crit_bonus"])
-	d["heal_power"] = (40.0 + s_int * 8.0 + lv * 5.0) * g
-	d["aspd"] = 1.0 + 3.0 * s_agi / (s_agi + 100.0)
-	d["move_speed"] = 165.0 * (1.0 + 0.6 * s_agi / (s_agi + 100.0))
-	d["stamina_regen"] = 30.0 + 60.0 * s_agi / (s_agi + 100.0)
+	d["crit"] = 0.03 + 0.7 * luk_c / (luk_c + 100.0) + float(ji["crit_bonus"])
+	d["crit_dmg"] = 1.4 + 0.002 * luk_c + 0.004 * maxf(0.0, s_luk - over)
+	d["heal_power"] = (40.0 + s_int * 8.0 + lv * 5.0) * g * CombatMath.stat_power(s_int)
+	d["aspd"] = 1.0 + 3.0 * agi_c / (agi_c + 100.0)
+	d["move_speed"] = 165.0 * (1.0 + 0.6 * agi_c / (agi_c + 100.0))
+	d["stamina_regen"] = 30.0 + 60.0 * agi_c / (agi_c + 100.0)
 	d["sp_regen"] = 1.0 + 15.0 * s_int / (s_int + 100.0)
-	d["skill_power"] = 1.0 + s_int * 0.02
-	d["cd_mult"] = 1.0 / (1.0 + 1.5 * s_dex / (s_dex + 100.0))
+	d["skill_power"] = (1.0 + 0.02 * minf(s_int, 30.0) + 0.002 * maxf(0.0, s_int - 30.0)) * (1.0 + 0.0025 * maxf(0.0, s_dex - over))
+	d["cd_mult"] = 1.0 / (1.0 + 1.5 * dex_c / (dex_c + 100.0))
 	d["dodge_cost"] = 30.0
 	d["element"] = "neutral"
 	d["dmg_mult"] = 1.0
@@ -411,6 +419,47 @@ func gain_xp(amount: int) -> void:
 	if level >= MAX_LEVEL:
 		xp = 0
 	changed.emit()
+
+
+## What adding [param amount] points to a stat would change, e.g.
+## "Attack +5.4%, Crit damage +1.4%". Used by the menu so every point shows its worth.
+func stat_preview(key: String, amount: int) -> String:
+	var old := int(stats.get(key, 1))
+	if old >= MAX_STAT:
+		return "Maxed"
+	var before := derived()
+	stats[key] = mini(MAX_STAT, old + amount)
+	var after := derived()
+	stats[key] = old
+	var parts: Array = []
+	_preview_pct(parts, "Attack", before, after, "atk")
+	_preview_pct(parts, "Max HP", before, after, "max_hp")
+	_preview_pct(parts, "Healing", before, after, "heal_power")
+	_preview_pct(parts, "Attack speed", before, after, "aspd")
+	_preview_pct(parts, "Skill damage", before, after, "skill_power")
+	_preview_pct(parts, "Crit damage", before, after, "crit_dmg")
+	var crit_gain := (float(after["crit"]) - float(before["crit"])) * 100.0
+	if crit_gain >= 0.05:
+		parts.append("Crit chance +%.1f" % crit_gain + "%")
+	var cd_gain := (1.0 - float(after["cd_mult"]) / float(before["cd_mult"])) * 100.0
+	if cd_gain >= 0.05:
+		parts.append("Cooldowns -%.1f" % cd_gain + "%")
+	_preview_pct(parts, "Max SP", before, after, "max_sp")
+	var def_gain := float(after["def"]) - float(before["def"])
+	if def_gain >= 1.0:
+		parts.append("Defense +%d" % int(def_gain))
+	if parts.is_empty():
+		return "No change for your job"
+	return ", ".join(parts.slice(0, 3))
+
+
+func _preview_pct(parts: Array, label: String, before: Dictionary, after: Dictionary, key: String) -> void:
+	var b := float(before[key])
+	if b <= 0.0:
+		return
+	var gain := (float(after[key]) / b - 1.0) * 100.0
+	if gain >= 0.05:
+		parts.append("%s +%.1f" % [label, gain] + "%")
 
 
 func raise_stat(key: String, amount: int = 1) -> void:
