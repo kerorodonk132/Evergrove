@@ -14,6 +14,12 @@ var title: TitleScreen
 var fade: ColorRect
 var changing := false
 var on_title := true
+## Set when the last session ended without closing normally (see _check_last_session).
+var closed_unexpectedly := false
+var last_log_tail := ""
+var autosave_time := 0.0
+const AUTOSAVE_EVERY := 90.0
+const RUN_FLAG := "user://running.flag"
 
 
 func _ready() -> void:
@@ -52,6 +58,9 @@ func _ready() -> void:
 	menu.title_pressed.connect(_back_to_title)
 	title.new_game_pressed.connect(_start.bind(false))
 	title.continue_pressed.connect(_start.bind(true))
+	var test_run := OS.get_cmdline_user_args().size() > 0
+	if not test_run:
+		_check_last_session()
 	show_title()
 	if "--audio-check" in OS.get_cmdline_user_args():
 		# Used by the build to make sure the exported game really contains the audio files.
@@ -68,9 +77,14 @@ func _ready() -> void:
 		_bench()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if on_title:
 		return
+	# Save every 90 s of play, so an Android task kill or crash loses very little.
+	autosave_time += delta
+	if autosave_time >= AUTOSAVE_EVERY and not changing and player != null and not player.is_dead:
+		autosave_time = 0.0
+		Game.save_game()
 	if Input.is_action_just_pressed("toggle_fps"):
 		Game.show_fps = not Game.show_fps
 	if Input.is_action_just_pressed("toggle_touch"):
@@ -88,6 +102,91 @@ func _process(_delta: float) -> void:
 
 # ---------------------------------------------------------------- flow
 
+# ---------------------------------------------------------------- phone life cycle
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_on_back()
+		NOTIFICATION_APPLICATION_PAUSED:
+			# Phone home button / app switcher: save, and pause behind the menu.
+			_save_if_playing()
+			_clear_run_flag()
+			if not on_title and not menu.is_open and not dialog.is_open:
+				open_menu()
+		NOTIFICATION_APPLICATION_RESUMED:
+			_set_run_flag()
+		NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_save_if_playing()
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			_save_if_playing()
+			_clear_run_flag()
+
+
+## Android back button or back swipe: never quits mid-game, it opens or
+## closes the menu instead. On the title screen it leaves the game.
+func _on_back() -> void:
+	if on_title:
+		_clear_run_flag()
+		get_tree().quit()
+	elif dialog.is_open:
+		dialog.close()
+	elif menu.is_open:
+		close_menu()
+	elif not changing:
+		open_menu()
+
+
+func _save_if_playing() -> void:
+	if not on_title and Game.in_game and not changing and player != null and not player.is_dead:
+		Game.save_game()
+
+
+func _set_run_flag() -> void:
+	var f := FileAccess.open(RUN_FLAG, FileAccess.WRITE)
+	if f != null:
+		f.store_string(Time.get_datetime_string_from_system())
+		f.close()
+
+
+func _clear_run_flag() -> void:
+	if FileAccess.file_exists(RUN_FLAG):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(RUN_FLAG))
+
+
+## If the game didn't close normally last time, keep the end of that session's
+## log so the player can show it (and we can see what went wrong).
+func _check_last_session() -> void:
+	closed_unexpectedly = FileAccess.file_exists(RUN_FLAG)
+	if closed_unexpectedly:
+		var newest := ""
+		var dir := DirAccess.open("user://logs")
+		if dir != null:
+			for fname in dir.get_files():
+				var n := str(fname)
+				if n.begins_with("godot") and n.ends_with(".log") and n != "godot.log" and n > newest:
+					newest = n
+		if newest != "":
+			var lines := FileAccess.get_file_as_string("user://logs/" + newest).strip_edges().split("\n")
+			var start := maxi(0, lines.size() - 12)
+			var tail: Array = []
+			for i in range(start, lines.size()):
+				tail.append(lines[i].strip_edges().left(110))
+			last_log_tail = "\n".join(tail)
+	_set_run_flag()
+
+
+func _show_unexpected_close() -> void:
+	closed_unexpectedly = false
+	var body := "The game closed unexpectedly last time. Your progress is saved every 90 seconds and on every map change.\n\nIf this keeps happening, take a screenshot of this and send it to the developer, with what you were doing at the time."
+	if last_log_tail != "":
+		body += "\n\nEnd of the last log:\n" + last_log_tail
+	# The title screen sits above the dialog box; lift the dialog over it (fade stays on top).
+	ui_layer.move_child(dialog, ui_layer.get_child_count() - 1)
+	ui_layer.move_child(fade, ui_layer.get_child_count() - 1)
+	open_dialog("Sorry about that", body, [{"text": "OK"}])
+
+
 func show_title() -> void:
 	on_title = true
 	Sfx.play_music("town")
@@ -101,6 +200,8 @@ func show_title() -> void:
 	dialog.is_open = false
 	title.visible = true
 	title.refresh()
+	if closed_unexpectedly:
+		_show_unexpected_close.call_deferred()
 
 
 func _start(load_save: bool) -> void:
@@ -853,6 +954,19 @@ func _smoke_test() -> void:
 	menu._toggle_sounds()
 	close_menu()
 	print("SMOKE: audio ", Sfx.SOUNDS.size() + Sfx.TRACKS.size() - missing, " loaded, music ", Sfx.current_track)
+
+	# Android back gesture opens/closes the menu instead of quitting; app pause saves.
+	_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	var opened := menu.is_open
+	_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	_notification(NOTIFICATION_APPLICATION_PAUSED)
+	var paused_menu := menu.is_open
+	close_menu()
+	_notification(NOTIFICATION_APPLICATION_RESUMED)
+	print("SMOKE: back opens menu ", opened, ", closes ", not menu.is_open, ", pause opens menu ", paused_menu)
+	_show_unexpected_close()
+	await _wait(0.05)
+	dialog.close()
 
 	# Level 500 and huge stats.
 	for i in 30:

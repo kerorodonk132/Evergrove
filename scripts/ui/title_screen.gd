@@ -43,6 +43,8 @@ func _on_continue() -> void:
 
 
 func _on_quit() -> void:
+	if Game.main != null:
+		Game.main._clear_run_flag()
 	get_tree().quit()
 
 
