@@ -53,6 +53,8 @@ func _ready() -> void:
 	title.new_game_pressed.connect(_start.bind(false))
 	title.continue_pressed.connect(_start.bind(true))
 	show_title()
+	if "--smoke-test" in OS.get_cmdline_user_args():
+		_smoke_test()
 
 
 func _process(_delta: float) -> void:
@@ -423,3 +425,127 @@ func _talk_brann() -> void:
 		{"text": "Join me, Brann!", "action": set_companion.bind(true)},
 		{"text": "Maybe later"},
 	])
+
+
+# ---------------------------------------------------------------- automatic test
+# Run with:  godot --headless --path . -- --smoke-test
+# Plays through every NPC, menu tab, job, skill, map and the boss, then quits.
+# Any "SCRIPT ERROR" in the output means something is broken.
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+func _find_npc(id: String) -> Npc:
+	for n in get_tree().get_nodes_in_group("interactable"):
+		var npc := n as Npc
+		if npc != null and npc.npc_id == id:
+			return npc
+	return null
+
+
+func _smoke_test() -> void:
+	print("SMOKE: start")
+	if FileAccess.file_exists(Game.SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	Game.new_game()
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	await change_map("town", "start")
+	await _wait(0.5)
+	dialog.close()
+	print("SMOKE: town")
+
+	for npc_id in ["elder", "merchant", "smith", "statue", "brann", "guild"]:
+		var npc := _find_npc(npc_id)
+		if npc == null:
+			print("SMOKE: missing npc ", npc_id)
+			continue
+		interact(npc)
+		await _wait(0.1)
+		dialog.close()
+	_buy("red_potion", 1, 25)
+	dialog.close()
+	print("SMOKE: npcs")
+
+	open_menu()
+	for t in ["status", "equip", "cards", "items", "help"]:
+		menu._set_tab(t)
+		await _wait(0.05)
+	Game.add_card("mochi_card")
+	Game.slot_card(str(Game.equipment["armor"]), "mochi_card")
+	menu._set_tab("equip")
+	await _wait(0.05)
+	close_menu()
+	print("SMOKE: menu")
+
+	Game.use_touch = true
+	touch.visible = true
+	await _wait(0.2)
+	touch.visible = false
+	Game.use_touch = false
+
+	set_companion(true)
+	await change_map("field", "west")
+	player.invuln = 9999.0
+	Game.gain_xp(1500)
+	await _wait(0.3)
+	print("SMOKE: field")
+
+	for j in Data.JOB_ORDER:
+		var jid := str(j)
+		Game.change_job(jid)
+		Game.job_levels[jid] = 3
+		await _wait(0.1)
+		var e := player._nearest_enemy(99999.0)
+		if e != null:
+			player.position = e.global_position + Vector2(40.0, 0.0)
+			await _wait(0.1)
+		player._basic_attack()
+		await _wait(0.3)
+		for sid in player.skill_ids():
+			player.skill_cd[str(sid)] = 0.0
+			player.sp = player.max_sp
+			player.use_skill(str(sid))
+			await _wait(0.5)
+		print("SMOKE: job ", jid)
+
+	for i in 12:
+		var target := player._nearest_enemy(99999.0)
+		if target == null:
+			break
+		player.position = target.global_position + Vector2(30.0, 0.0)
+		await _wait(0.6)
+		if is_instance_valid(target) and not target.is_dead:
+			target.receive_hit(99999.0, "neutral", 0.0, Vector2.ZERO)
+		await _wait(0.2)
+	await _wait(2.0)
+	print("SMOKE: fights")
+
+	Game.change_job("swordsman")
+	await change_map("grove", "south")
+	player.invuln = 9999.0
+	await _wait(4.0)
+	var boss = Game.boss_ref
+	if boss != null and is_instance_valid(boss):
+		boss.hp = boss.max_hp * 0.4
+		await _wait(4.0)
+		boss.receive_hit(999999.0, "neutral", 0.0, Vector2.ZERO)
+	else:
+		print("SMOKE: boss missing")
+	await _wait(3.6)
+	dialog.close()
+	print("SMOKE: boss")
+
+	await change_map("town", "respawn")
+	var elder := _find_npc("elder")
+	if elder != null:
+		interact(elder)
+		await _wait(0.1)
+		dialog.close()
+	Game.save_game()
+	if not Game.load_game():
+		print("SMOKE: load failed")
+	print("SMOKE TEST OK")
+	get_tree().quit(0)
