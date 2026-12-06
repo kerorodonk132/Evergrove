@@ -74,6 +74,8 @@ func _draw() -> void:
 	_draw_boss()
 	_draw_quest()
 	_draw_toasts()
+	if Game.show_fps:
+		_text(Vector2(0.0, size.y - 8.0), "FPS %d" % Engine.get_frames_per_second(), 14, Color(0.7, 1.0, 0.7), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 12.0)
 	if map_name_time > 0.0:
 		var a := clampf(map_name_time / 0.8, 0.0, 1.0)
 		_text(Vector2(0.0, size.y * 0.32), map_name, 40, Color(1.0, 0.95, 0.8, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)

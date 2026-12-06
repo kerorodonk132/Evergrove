@@ -62,6 +62,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if on_title:
 		return
+	if Input.is_action_just_pressed("toggle_fps"):
+		Game.show_fps = not Game.show_fps
 	if Input.is_action_just_pressed("toggle_touch"):
 		Game.use_touch = not Game.use_touch
 		touch.visible = Game.use_touch and not get_tree().paused

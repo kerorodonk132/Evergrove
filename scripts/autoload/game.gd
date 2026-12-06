@@ -63,6 +63,8 @@ var seen_intro := false
 var main = null
 var boss_ref = null
 var use_touch := false
+## F3 shows a frame-rate counter in the corner.
+var show_fps := false
 var touch_move := Vector2.ZERO
 var in_game := false
 
@@ -631,6 +633,7 @@ func _setup_input() -> void:
 	_add_keys("menu", [KEY_TAB, KEY_ESCAPE])
 	_add_button("menu", JOY_BUTTON_START)
 	_add_keys("toggle_touch", [KEY_F2])
+	_add_keys("toggle_fps", [KEY_F3])
 	# Mouse buttons only on desktop; on phones a tap also sends a mouse click.
 	if not use_touch:
 		_add_mouse("attack", MOUSE_BUTTON_LEFT)

@@ -79,6 +79,10 @@ func _physics_process(delta: float) -> void:
 	tick_common(delta)
 	if is_dead:
 		return
+	if not _awake():
+		# Far off screen and not fighting: rest until the camera comes near.
+		velocity = Vector2.ZERO
+		return
 	anim += delta
 	state_time += delta
 	alert_time = maxf(0.0, alert_time - delta)
@@ -86,7 +90,7 @@ func _physics_process(delta: float) -> void:
 	if stun > 0.0:
 		velocity = Vector2.ZERO
 		move_with_knockback(delta)
-		queue_redraw()
+		_redraw_if_seen()
 		return
 	_pick_target()
 	match ai:
@@ -106,7 +110,22 @@ func _physics_process(delta: float) -> void:
 			_ai_custom(delta)
 	velocity += _separation()
 	move_with_knockback(delta)
-	queue_redraw()
+	_redraw_if_seen()
+
+
+## Monsters that aren't chasing anyone and are well away from the camera
+## skip their AI and movement entirely.
+func _awake() -> bool:
+	if target != null or provoked or aggressive:
+		return true
+	return Fx.near_view(global_position, 450.0)
+
+
+## Redraws only when the camera can see this monster. Off screen, the last
+## drawing just stays where it was and Godot doesn't render it.
+func _redraw_if_seen() -> void:
+	if Fx.near_view(global_position, 220.0):
+		queue_redraw()
 
 
 func _enter(new_state: String) -> void:
@@ -157,13 +176,23 @@ func _on_hurt(_amount: float, _crit: bool) -> void:
 	provoked = true
 
 
+## Every monster pushes away from the others each physics frame, so the list
+## of monsters is looked up once per frame and shared.
+static var _crowd: Array = []
+static var _crowd_frame := -1
+
+
 func _separation() -> Vector2:
+	var frame := Engine.get_physics_frames()
+	if frame != _crowd_frame:
+		_crowd = get_tree().get_nodes_in_group("enemies")
+		_crowd_frame = frame
 	var push := Vector2.ZERO
-	for n in get_tree().get_nodes_in_group("enemies"):
-		if n == self:
+	for n in _crowd:
+		if n == self or not is_instance_valid(n):
 			continue
 		var e := n as Entity
-		if e == null:
+		if e == null or e.is_dead:
 			continue
 		var d := global_position - e.global_position
 		var min_d := radius + e.radius

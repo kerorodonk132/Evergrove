@@ -5,12 +5,23 @@ extends RefCounted
 const OUTLINE := Color(0.13, 0.12, 0.16, 1.0)
 
 
+## Unit circles by point count, built once and reused every frame.
+static var _unit_circles := {}
+
+
+static func _unit_circle(count: int) -> PackedVector2Array:
+	if not _unit_circles.has(count):
+		var pts := PackedVector2Array()
+		for i in count:
+			var a := TAU * float(i) / float(count)
+			pts.append(Vector2(cos(a), sin(a)))
+		_unit_circles[count] = pts
+	return _unit_circles[count]
+
+
 static func ellipse_points(center: Vector2, rx: float, ry: float, count: int = 24) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in count:
-		var a := TAU * float(i) / float(count)
-		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
-	return pts
+	# Scaling a cached unit circle runs in the engine instead of a script loop.
+	return Transform2D(0.0, Vector2(rx, ry), 0.0, center) * _unit_circle(count)
 
 
 static func ellipse(ci: CanvasItem, center: Vector2, rx: float, ry: float, color: Color) -> void:

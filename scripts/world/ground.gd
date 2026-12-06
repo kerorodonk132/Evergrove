@@ -1,6 +1,11 @@
 class_name Ground
 extends Node2D
-## Draws the floor of a map once: base colour, paths, plazas and small decorations.
+## Draws the floor of a map: base colour, paths, plazas and small decorations.
+## The hundreds of grass tufts, flowers and patches are baked into BakedMesh
+## chunks, so each chunk is one draw call and chunks off screen are skipped.
+
+## Size of one decoration chunk, in pixels.
+const CHUNK := 512.0
 
 var bounds := Rect2(0.0, 0.0, 1000.0, 1000.0)
 var base_color := Color(0.42, 0.68, 0.36)
@@ -14,6 +19,49 @@ var decos: Array = []
 
 func _ready() -> void:
 	z_index = -20
+	_bake()
+
+
+func _bake() -> void:
+	# Layers, bottom to top: grass (-2), grass patches (-1), paths and plazas
+	# (this node, 0), tufts and flowers (+1).
+	var base := BakedMesh.new()
+	base.name = "Grass"
+	base.z_index = -2
+	base.add_rect(bounds.grow(400.0), base_color.darkened(0.35))
+	base.add_rect(bounds, base_color)
+	add_child(base)
+	var under := {}
+	var over := {}
+	for d in decos:
+		var kind := str(d[0])
+		var pos: Vector2 = d[1]
+		var sz: float = d[2]
+		var col: Color = d[3]
+		var key := Vector2i(floori(pos.x / CHUNK), floori(pos.y / CHUNK))
+		if kind == "patch":
+			_chunk(under, key, -1).add_ellipse(pos, sz, sz * 0.6, col, 20)
+		elif kind == "tuft":
+			var t := _chunk(over, key, 1)
+			t.add_line(pos, pos + Vector2(-3.0, -6.0) * sz, 2.0, col)
+			t.add_line(pos, pos + Vector2(0.0, -8.0) * sz, 2.0, col)
+			t.add_line(pos, pos + Vector2(3.0, -6.0) * sz, 2.0, col)
+		elif kind == "flower":
+			var f := _chunk(over, key, 1)
+			for i in 5:
+				var a := TAU * float(i) / 5.0
+				f.add_ellipse(pos + Vector2.from_angle(a) * 2.6 * sz, 2.0 * sz, 2.0 * sz, col, 8)
+			f.add_ellipse(pos, 1.6 * sz, 1.6 * sz, Color(1.0, 0.92, 0.4), 8)
+
+
+func _chunk(layer: Dictionary, key: Vector2i, z: int) -> BakedMesh:
+	if layer.has(key):
+		return layer[key]
+	var m := BakedMesh.new()
+	m.z_index = z
+	layer[key] = m
+	add_child(m)
+	return m
 
 
 func add_path(points: PackedVector2Array, width: float, color: Color) -> void:
@@ -40,11 +88,6 @@ func scatter_decor(rng: RandomNumberGenerator, count: int, flower_colors: Array)
 
 
 func _draw() -> void:
-	draw_rect(bounds.grow(400.0), base_color.darkened(0.35))
-	draw_rect(bounds, base_color)
-	for d in decos:
-		if str(d[0]) == "patch":
-			DrawUtil.ellipse(self, d[1], float(d[2]), float(d[2]) * 0.6, d[3])
 	for p in paths:
 		var pts: PackedVector2Array = p[0]
 		var w: float = p[1]
@@ -63,17 +106,3 @@ func _draw() -> void:
 		draw_circle(center, r, pc)
 		for i in 3:
 			draw_arc(center, r * (0.35 + 0.22 * float(i)), 0.0, TAU, 48, pc.darkened(0.07), 2.0, true)
-	for d in decos:
-		var kind := str(d[0])
-		var pos: Vector2 = d[1]
-		var sz: float = d[2]
-		var col: Color = d[3]
-		if kind == "tuft":
-			draw_line(pos, pos + Vector2(-3.0, -6.0) * sz, col, 2.0, true)
-			draw_line(pos, pos + Vector2(0.0, -8.0) * sz, col, 2.0, true)
-			draw_line(pos, pos + Vector2(3.0, -6.0) * sz, col, 2.0, true)
-		elif kind == "flower":
-			for i in 5:
-				var a := TAU * float(i) / 5.0
-				draw_circle(pos + Vector2.from_angle(a) * 2.6 * sz, 2.0 * sz, col)
-			draw_circle(pos, 1.6 * sz, Color(1.0, 0.92, 0.4))

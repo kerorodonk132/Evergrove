@@ -42,6 +42,7 @@ be played in the browser", viewport 1280 × 720).
 | Talk | E / F | B | TALK |
 | Menu | Tab / Esc | Start | MENU |
 | Toggle touch buttons | F2 | | |
+| Show frame rate (FPS) | F3 | | |
 
 ## What's in the demo
 

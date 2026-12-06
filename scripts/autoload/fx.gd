@@ -9,8 +9,20 @@ var top_fx = null
 var _hitstop := false
 
 
+## The part of the world the camera shows, updated every frame.
+var view_rect := Rect2()
+
+
 func _process(delta: float) -> void:
 	shake_strength = move_toward(shake_strength, 0.0, 30.0 * delta)
+	var vp := get_viewport()
+	if vp != null:
+		view_rect = vp.get_canvas_transform().affine_inverse() * vp.get_visible_rect()
+
+
+## True when pos is on screen or within margin pixels of it.
+func near_view(pos: Vector2, margin: float) -> bool:
+	return view_rect.grow(margin).has_point(pos)
 
 
 func set_layers(p_entities: Node2D, p_ground: Node2D, p_top: Node2D) -> void:
