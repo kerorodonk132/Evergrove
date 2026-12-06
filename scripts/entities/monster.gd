@@ -728,16 +728,18 @@ func _draw_nightwing(c: Color) -> void:
 	var lift := 16.0 + sin(anim * 7.0) * 3.0
 	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 0.9)
 	draw_set_transform(Vector2(0.0, -lift), 0.0, Vector2.ONE)
-	var f := sin(anim * 18.0) * r * 0.6
+	var f := sin(anim * 18.0) * r * 0.45
 	for sgn in [-1.0, 1.0]:
 		var sx: float = sgn
-		var wing := PackedVector2Array([
-			Vector2(sx * r * 0.5, 0.0), Vector2(sx * r * 2.2, -r * 0.8 - f), Vector2(sx * r * 1.6, r * 0.3),
-			Vector2(sx * r * 1.1, -r * 0.1), Vector2(sx * r * 0.8, r * 0.4),
-		])
-		draw_colored_polygon(wing, c.darkened(0.2))
-		wing.append(wing[0])
-		draw_polyline(wing, DrawUtil.OUTLINE, 1.5, true)
+		# Two triangles, so the flapping tip can never fold the shape over itself.
+		var a := Vector2(sx * r * 0.4, -r * 0.1)
+		var tip := Vector2(sx * r * 2.2, -r * 0.9 - f)
+		var low := Vector2(sx * r * 1.5, r * 0.4)
+		var inner := Vector2(sx * r * 0.9, r * 0.45)
+		var notch := Vector2(sx * r * 1.15, r * 0.15)
+		draw_colored_polygon(PackedVector2Array([a, tip, low]), c.darkened(0.2))
+		draw_colored_polygon(PackedVector2Array([a, low, inner]), c.darkened(0.2))
+		draw_polyline(PackedVector2Array([a, tip, low, notch, inner, a]), DrawUtil.OUTLINE, 1.5, true)
 	DrawUtil.circle_outlined(self, Vector2.ZERO, r * 0.8, c)
 	var ear_l := PackedVector2Array([Vector2(-r * 0.55, -r * 0.4), Vector2(-r * 0.35, -r * 1.05), Vector2(-r * 0.1, -r * 0.6)])
 	var ear_r := PackedVector2Array([Vector2(r * 0.55, -r * 0.4), Vector2(r * 0.35, -r * 1.05), Vector2(r * 0.1, -r * 0.6)])
