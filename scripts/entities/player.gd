@@ -4,6 +4,8 @@ extends Entity
 ## Swordsman, Mage, Archer, Acolyte and Thief. Each has its own basic attack,
 ## two skills, outfit and weapon. Switch jobs at the Job Guild in town.
 
+## Heal restores at most this share of each target's max HP.
+const HEAL_CAP := 0.4
 const ROLL_TIME := 0.26
 const SWING_TIME := 0.2
 const SKIN := Color(1.0, 0.86, 0.72)
@@ -404,14 +406,15 @@ func use_skill(id: String) -> void:
 			for n in get_tree().get_nodes_in_group("player_side"):
 				var ally := n as Entity
 				if ally != null and not ally.is_dead and ally.global_position.distance_to(global_position) < 180.0:
-					ally.heal(amount)
+					# Capped so the Acolyte stays a strong survivor, not an unkillable one.
+					ally.heal(minf(amount, ally.max_hp * HEAL_CAP))
 					Fx.burst(ally.global_position, Color(1.0, 0.95, 0.6), 34.0, 0.4)
 		"holy_light":
 			swing_dir = _aim_dir(380.0)
 			swing_time = 0.25
 			swing_total = 0.25
 			swing_kind = "cast"
-			_shoot(swing_dir, 2.6, 520.0, 0.75, 9.0, "holy", Color(1.0, 0.95, 0.6), "orb", true)
+			_shoot(swing_dir, 3.0, 520.0, 0.75, 9.0, "holy", Color(1.0, 0.95, 0.6), "orb", true)
 		"envenom":
 			swing_dir = _aim_dir(150.0)
 			swing_time = 0.22

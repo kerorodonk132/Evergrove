@@ -425,11 +425,11 @@ func _job_dialog(first_time: bool) -> void:
 		var jid := str(j)
 		var ji: Dictionary = Data.job(jid)
 		var tag := "  (current)" if jid == Game.job else ""
-		var text := "%s, Job Lv %d: %s%s" % [str(ji["name"]), Game.job_level(jid), str(ji["role"]), tag]
+		var text := "%s [%s], Job Lv %d: %s%s" % [str(ji["name"]), str(ji["difficulty"]), Game.job_level(jid), str(ji["role"]), tag]
 		options.append({"text": text, "action": _pick_job.bind(jid), "disabled": jid == Game.job and not first_time})
 	if not first_time:
 		options.append({"text": "Not now"})
-	var body := "Every job keeps its own job level and unlocks its second skill at Job Lv 3. Your base level, stats and armor come with you. Switching is free, any time.\n\nSwordsman: tough melee.  Mage: ranged magic and freezing.  Archer: longest range.  Acolyte: heals you and Brann.  Thief: fast crits, poison and stealth."
+	var body := "Every job keeps its own job level and unlocks its second skill at Job Lv 3. Your base level, stats and armor come with you. Switching is free, any time.\n\nEasy: Swordsman (tough melee), Archer (longest range).  Normal: Mage (ranged magic, freezing), Acolyte (heals you and Brann).  Hard: Thief (fast crits, poison and stealth; hits hardest)."
 	if first_time:
 		body = "Welcome to the Job Guild! Pick your first job. You can switch any time by talking to me.\n\n" + body
 	open_dialog("Guild Master Lio", body, options)

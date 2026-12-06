@@ -19,11 +19,11 @@ const STAT_NAMES := {
 	"str": "STR", "agi": "AGI", "vit": "VIT", "int": "INT", "dex": "DEX", "luk": "LUK",
 }
 const STAT_HELP := {
-	"str": "Attack for Swordsman and Acolyte",
-	"agi": "Attack and move speed; attack for Thief. Past 300: damage",
+	"str": "Attack for Swordsman",
+	"agi": "Attack and move speed; attack for Thief. Past 300: damage (other jobs)",
 	"vit": "Max HP (compounds) and defense",
-	"int": "SP, skill power and healing; attack for Mage",
-	"dex": "Shorter cooldowns; attack for Archer. Past 300: skill damage",
+	"int": "SP, skill power and healing; attack for Mage and Acolyte",
+	"dex": "Shorter cooldowns; attack for Archer. Past 300: skill damage (other jobs)",
 	"luk": "Crit chance (up to 300) and crit damage (no limit)",
 }
 const REFINE_BASE_CHANCE := [100, 90, 75, 60, 50]
@@ -266,7 +266,12 @@ func derived() -> Dictionary:
 	d["max_hp"] = (80.0 + s_vit * 12.0 + lv * 10.0) * float(ji["hp_mult"]) * g * CombatMath.vit_power(s_vit)
 	d["max_sp"] = (30.0 + s_int * 6.0 + lv * 3.0) * float(ji["sp_mult"])
 	d["atk"] = ((float(w.get("atk", 0)) + w_ref * 3.0) * (1.0 + w_lv * 0.05) + main_stat * 3.0 + s_str * 0.5 + lv) * g
-	d["atk"] = float(d["atk"]) * CombatMath.stat_power(main_stat) * (1.0 + 0.0025 * maxf(0.0, s_agi - over))
+	# The "past 300" bonuses only come from stats that aren't your main stat:
+	# the main stat already compounds (this keeps Thief and Archer in line).
+	var main_key := str(ji["atk_stat"])
+	var agi_over := 0.0 if main_key == "agi" else maxf(0.0, s_agi - over)
+	var dex_over := 0.0 if main_key == "dex" else maxf(0.0, s_dex - over)
+	d["atk"] = float(d["atk"]) * CombatMath.stat_power(main_stat) * (1.0 + 0.0025 * agi_over)
 	d["def"] = float(a.get("def", 0)) + a_ref * 2.0 + s_vit
 	d["crit"] = 0.03 + 0.7 * luk_c / (luk_c + 100.0) + float(ji["crit_bonus"])
 	d["crit_dmg"] = 1.4 + 0.002 * luk_c + 0.004 * maxf(0.0, s_luk - over)
@@ -275,7 +280,7 @@ func derived() -> Dictionary:
 	d["move_speed"] = 165.0 * (1.0 + 0.6 * agi_c / (agi_c + 100.0))
 	d["stamina_regen"] = 30.0 + 60.0 * agi_c / (agi_c + 100.0)
 	d["sp_regen"] = 1.0 + 15.0 * s_int / (s_int + 100.0)
-	d["skill_power"] = (1.0 + 0.02 * minf(s_int, 30.0) + 0.002 * maxf(0.0, s_int - 30.0)) * (1.0 + 0.0025 * maxf(0.0, s_dex - over))
+	d["skill_power"] = (1.0 + 0.02 * minf(s_int, 30.0) + 0.002 * maxf(0.0, s_int - 30.0)) * (1.0 + 0.0025 * dex_over)
 	d["cd_mult"] = 1.0 / (1.0 + 1.5 * dex_c / (dex_c + 100.0))
 	d["dodge_cost"] = 30.0
 	d["element"] = "neutral"

@@ -48,13 +48,13 @@ be played in the browser", viewport 1280 × 720).
 
 - Five jobs, picked at the start and switchable any time at the Job Guild in town:
 
-| Job | Attack | Skill 1 (Job Lv 1) | Skill 2 (Job Lv 3) | Main stat |
-| --- | --- | --- | --- | --- |
-| Swordsman | Sword swing | Bash | Whirl Strike | STR |
-| Mage | Magic bolt | Fire Bolt | Frost Nova (freezes) | INT |
-| Archer | Arrows, longest range | Double Shot | Arrow Rain | DEX |
-| Acolyte | Mace swing | Heal (you and Brann) | Holy Light | STR / INT |
-| Thief | Fast daggers, high crit | Envenom (poison) | Cloak (stealth, ambush crit) | AGI |
+| Job | Difficulty | Attack | Skill 1 (Job Lv 1) | Skill 2 (Job Lv 3) | Main stat |
+| --- | --- | --- | --- | --- | --- |
+| Swordsman | Easy | Sword swing | Bash | Whirl Strike | STR |
+| Mage | Normal | Magic bolt | Fire Bolt | Frost Nova (freezes) | INT |
+| Archer | Easy | Arrows, longest range | Double Shot | Arrow Rain | DEX |
+| Acolyte | Normal | Mace swing | Heal (you and Brann, up to 40% HP) | Holy Light | INT |
+| Thief | Hard | Fast daggers, high crit | Envenom (poison) | Cloak (stealth, ambush crit) | AGI |
 
 - Each job has its own job level and weapon; base level, stats and armor are shared. Free stat points
   (STR, AGI, VIT, INT, DEX, LUK) and a dodge roll with i-frames.
