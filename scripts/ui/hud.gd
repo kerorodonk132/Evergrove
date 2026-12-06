@@ -122,7 +122,10 @@ func _draw_skills(player) -> void:
 	var keys := ["U", "I"]
 	for i in mini(2, ids.size()):
 		var sid := str(ids[i])
-		slots.append([keys[i], str(Data.SKILLS[sid]["name"]), sid])
+		if sid == "" or not Data.SKILLS.has(sid):
+			slots.append([keys[i], "(empty)", ""])
+		else:
+			slots.append([keys[i], str(Data.SKILLS[sid]["name"]), sid])
 	slots.append(["Q", "Potion x%d" % Game.item_count("red_potion"), ""])
 	var w := 104.0
 	var h := 58.0
@@ -144,11 +147,14 @@ func _draw_skills(player) -> void:
 			if cd > 0.0 and full > 0.0:
 				var frac := clampf(cd / full, 0.0, 1.0)
 				draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * frac)), Color(0.0, 0.0, 0.0, 0.55))
-		var col := Ui.MUTED if locked else Ui.TEXT
+		var empty := str(sl[1]) == "(empty)"
+		var col := Ui.MUTED if locked or empty else Ui.TEXT
 		_text(r.position + Vector2(0.0, 24.0), str(sl[1]), 15, col, HORIZONTAL_ALIGNMENT_CENTER, w)
 		var key := str(sl[0])
 		if locked:
-			key = "Job Lv %d" % int(Data.SKILLS[skill_id]["unlock"])
+			key = "Locked"
+		elif empty:
+			key = "Menu > Skills"
 		_text(r.position + Vector2(0.0, 46.0), key, 13, Ui.ACCENT if not locked else Ui.MUTED, HORIZONTAL_ALIGNMENT_CENTER, w)
 
 

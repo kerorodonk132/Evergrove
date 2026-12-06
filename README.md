@@ -48,14 +48,18 @@ be played in the browser", viewport 1280 × 720).
 
 - Five jobs, picked at the start and switchable any time at the Job Guild in town:
 
-| Job | Difficulty | Attack | Skill 1 (Job Lv 1) | Skill 2 (Job Lv 3) | Main stat |
-| --- | --- | --- | --- | --- | --- |
-| Swordsman | Easy | Sword swing | Bash | Whirl Strike | STR |
-| Mage | Normal | Magic bolt | Fire Bolt | Frost Nova (freezes) | INT |
-| Archer | Easy | Arrows, longest range | Double Shot | Arrow Rain | DEX |
-| Acolyte | Normal | Mace swing | Heal (you and Brann, up to 40% HP) | Holy Light | INT |
-| Thief | Hard | Fast daggers, high crit | Envenom (poison) | Cloak (stealth, ambush crit) | AGI |
+| Job | Difficulty | Main stat | Active skills | Passive skills |
+| --- | --- | --- | --- | --- |
+| Swordsman | Easy | STR | Bash, Whirl Strike, Guard | Sword Mastery, Toughness, Riposte |
+| Mage | Normal | INT | Fire Bolt, Frost Nova, Thunderstorm | Spell Mastery, Mana Flow, Arcane Shield |
+| Archer | Easy | DEX | Double Shot, Arrow Rain, Charge Arrow | Sharp Eye, Steady Aim, Fleet Foot |
+| Acolyte | Normal | INT | Heal, Holy Light, Blessing | Divine Protection, Demon Bane, Mace Mastery |
+| Thief | Hard | AGI | Envenom, Cloak, Backstab | Double Attack, Improve Dodge, Dagger Mastery |
 
+- **Skill points:** every job level gives 1 point (10 per job). Learn skills or raise them to rank 3,
+  then put 2 actives in your slots (U and I). Passives work on their own. At Job Lv 10 a job is
+  mastered and its learned actives can be equipped by your other jobs (a Thief with Heal, a Mage with
+  Bash...). Resetting is free in the menu's Skills tab.
 - Each job has its own job level and weapon; base level, stats and armor are shared. Free stat points
   (STR, AGI, VIT, INT, DEX, LUK) and a dodge roll with i-frames.
 - 14 monsters with telegraphed attacks (hop slam, thorn shot, fan shot, dash, poison cloud, ground smash,

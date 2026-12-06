@@ -32,7 +32,7 @@ func _ready() -> void:
 	panel.add_child(vb)
 	tabs_row = Ui.hbox(8)
 	vb.add_child(tabs_row)
-	for t in [["status", "Status"], ["equip", "Equipment"], ["cards", "Cards"], ["items", "Items"], ["help", "Help"]]:
+	for t in [["status", "Status"], ["skills", "Skills"], ["equip", "Equipment"], ["cards", "Cards"], ["items", "Items"], ["help", "Help"]]:
 		tabs_row.add_child(Ui.button(str(t[1]), _set_tab.bind(str(t[0])), 120.0))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(840.0, 430.0)
@@ -94,6 +94,8 @@ func rebuild() -> void:
 	match tab:
 		"status":
 			_build_status()
+		"skills":
+			_build_skills()
 		"equip":
 			_build_equipment()
 		"cards":
@@ -123,11 +125,11 @@ func _build_status() -> void:
 	content.add_child(Ui.label("Level %d / %d   ·   XP %s / %s" % [Game.level, Game.MAX_LEVEL, CombatMath.fmt_full(float(Game.xp)), need], 20, Ui.ACCENT))
 	var ji: Dictionary = Data.job(Game.job)
 	content.add_child(Ui.label("%s, Job Lv %d  ·  %s" % [Game.job_name(), Game.job_level(), str(ji["role"])], 17, Color(0.6, 0.9, 1.0)))
-	var skill_line := "Skills: "
-	for sid in ji["skills"]:
-		var sk: Dictionary = Data.SKILLS[str(sid)]
-		var lock := "" if Game.skill_unlocked(str(sid)) else " (Job Lv %d)" % int(sk["unlock"])
-		skill_line += "%s%s: %s   " % [str(sk["name"]), lock, str(sk["desc"])]
+	var names: Array = []
+	for sid in Game.loadout():
+		if str(sid) != "" and Data.SKILLS.has(str(sid)):
+			names.append(str(Data.SKILLS[str(sid)]["name"]))
+	var skill_line := "Equipped skills: %s.  Skill points to spend: %d (Skills tab)." % [", ".join(names) if not names.is_empty() else "none", Game.skill_points_free()]
 	content.add_child(Ui.label(skill_line, 14, Ui.MUTED, true))
 	content.add_child(Ui.label("Change job any time at the Job Guild in Tansybrook.", 14, Ui.MUTED))
 	var pts_color := Ui.ACCENT if Game.stat_points > 0 else Ui.MUTED
@@ -166,6 +168,75 @@ func _build_status() -> void:
 		var h2 := _row()
 		h2.add_child(_fixed("Companion: Brann the shield knight", 400.0, 16))
 		h2.add_child(Ui.button("Send Brann back to town", _dismiss_brann, 260.0, 16))
+
+
+# ---------------------------------------------------------------- skills
+
+func _build_skills() -> void:
+	var ji: Dictionary = Data.job(Game.job)
+	var free := Game.skill_points_free()
+	content.add_child(Ui.label("%s skills  ·  Job Lv %d / %d  ·  %d skill point%s to spend" % [Game.job_name(), Game.job_level(), Game.MAX_JOB_LEVEL, free, "" if free == 1 else "s"], 19, Ui.ACCENT if free > 0 else Ui.TEXT))
+	content.add_child(Ui.label("Every job level gives 1 skill point. Learn a skill or raise its rank (max %d). Put 2 active skills in your slots (U and I). Passives work on their own while you're this job. Reach Job Lv %d to master a job: its learned actives can then be equipped by your other jobs. Resetting is free." % [Game.MAX_SKILL_RANK, Game.MAX_JOB_LEVEL], 14, Ui.MUTED, true))
+	var lo: Array = Game.loadout()
+	var slot_names: Array = []
+	for i in 2:
+		var sid := str(lo[i])
+		slot_names.append("%s: %s" % [["U", "I"][i], str(Data.SKILLS[sid]["name"]) if Data.SKILLS.has(sid) else "(empty)"])
+	content.add_child(Ui.label("Slots   " + "     ".join(slot_names), 17, Color(0.6, 0.9, 1.0)))
+	content.add_child(Ui.label("Active skills", 16, Ui.ACCENT))
+	for sid in ji["skills"]:
+		_skill_row(str(sid), true)
+	content.add_child(Ui.label("Passive skills", 16, Ui.ACCENT))
+	for sid in ji["passives"]:
+		_skill_row(str(sid), false)
+	var borrowed := false
+	for j in Data.JOB_ORDER:
+		var jid := str(j)
+		if jid == Game.job or not Game.job_mastered(jid):
+			continue
+		for sid in Data.job(jid)["skills"]:
+			if Game.skill_rank(str(sid)) > 0:
+				if not borrowed:
+					content.add_child(Ui.label("Skills from your mastered jobs", 16, Ui.ACCENT))
+					borrowed = true
+				_skill_row(str(sid), true, true)
+	var h := _row()
+	h.add_child(Ui.button("Reset %s skills (free)" % Game.job_name(), Game.reset_skills.bind(Game.job), 300.0, 15))
+
+
+func _skill_row(sid: String, active: bool, borrowed: bool = false) -> void:
+	var sk: Dictionary = Data.SKILLS[sid]
+	var rank := Game.skill_rank(sid)
+	var h := _row()
+	var title := "%s  %s" % [str(sk["name"]), "(not learned)" if rank == 0 else "Rank %d/%d" % [rank, Game.MAX_SKILL_RANK]]
+	if borrowed:
+		title += "  · %s" % Game.job_name(str(sk["job"]))
+	h.add_child(_fixed(title, 200.0, 16, Ui.TEXT if rank > 0 else Ui.MUTED))
+	var info := Ui.vbox(0)
+	info.custom_minimum_size = Vector2(310.0, 0.0)
+	var desc := str(sk["desc"])
+	if active:
+		desc += "  (%d SP, %.1f s)" % [int(sk["sp"]), float(sk["cd"])]
+	var d1 := Ui.label(desc, 13, Ui.TEXT, true)
+	d1.custom_minimum_size = Vector2(310.0, 0.0)
+	info.add_child(d1)
+	if sk.has("ranks"):
+		var d2 := Ui.label(str(sk["ranks"]), 13, Color(0.6, 1.0, 0.6), true)
+		d2.custom_minimum_size = Vector2(310.0, 0.0)
+		info.add_child(d2)
+	h.add_child(info)
+	if not borrowed:
+		var label := "Learn" if rank == 0 else ("Max" if rank >= Game.MAX_SKILL_RANK else "Rank up")
+		var b := Ui.button(label, Game.learn_skill.bind(sid), 90.0, 14)
+		b.disabled = not Game.can_learn(sid)
+		h.add_child(b)
+	if active:
+		var lo: Array = Game.loadout()
+		for i in 2:
+			var key := "U" if i == 0 else "I"
+			var eb := Ui.button("In %s" % key if str(lo[i]) == sid else "Put in %s" % key, Game.equip_skill.bind(i, sid), 82.0, 14)
+			eb.disabled = str(lo[i]) == sid or not Game.skill_unlocked(sid)
+			h.add_child(eb)
 
 
 func _dismiss_brann() -> void:
@@ -292,7 +363,7 @@ func _build_help() -> void:
 		["Keyboard", "Move WASD or arrows · Attack J or left click · Roll Space · Skill 1 U or right click · Skill 2 I · Potion Q · Talk E · Menu Tab"],
 		["Gamepad", "Move left stick · Attack X · Roll A · Skill 1 Y · Skill 2 RB · Potion LB · Talk B · Menu Start"],
 		["Touch", "Drag on the left half to move. Buttons on the right for attack, roll, skills, potion and talk."],
-		["Jobs", "Swordsman, Mage, Archer, Acolyte and Thief. Each job levels up on its own and unlocks its second skill at Job Lv 3. Base level and stats are shared."],
+		["Jobs", "Swordsman, Mage, Archer, Acolyte and Thief. Each job levels up on its own and earns a skill point every job level (Skills tab). Base level and stats are shared."],
 		["Dodging", "Red circles and lines show where an attack will land. Roll through them: rolling makes you briefly immune."],
 		["Elements", "Fire beats Earth, Earth beats Wind, Wind beats Water, Water beats Fire. A Fire Mochi Card makes your sword Fire."],
 		["Refining", "Gaspar the Smith refines gear with Bright Ore. A failed refine never breaks gear and makes the next try more likely."],

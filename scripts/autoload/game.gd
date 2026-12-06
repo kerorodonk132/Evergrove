@@ -17,6 +17,7 @@ const MAX_WEAPON_LEVEL := 100
 const POINTS_PER_LEVEL := 4
 const FRAGMENTS_PER_CARD := 20
 const MAX_REFINE := 5
+const MAX_SKILL_RANK := 3
 const STAT_KEYS := ["str", "agi", "vit", "int", "dex", "luk"]
 const STAT_NAMES := {
 	"str": "STR", "agi": "AGI", "vit": "VIT", "int": "INT", "dex": "DEX", "luk": "LUK",
@@ -39,6 +40,10 @@ var gold := 60
 var job := "swordsman"
 var job_levels := {}
 var job_xp := {}
+## Skill id -> rank (0-3). Ids are unique, so one dictionary covers every job.
+var skill_ranks := {}
+## Job id -> [slot 1 skill id, slot 2 skill id] ("" = empty slot).
+var loadouts := {}
 var job_weapons := {}
 var weapon_levels := {}
 var tower_floor := 1
@@ -107,6 +112,8 @@ func new_game() -> void:
 	job = "swordsman"
 	job_levels = {}
 	job_xp = {}
+	skill_ranks = {}
+	loadouts = {}
 	job_weapons = {}
 	weapon_levels = {}
 	tower_floor = 1
@@ -121,6 +128,8 @@ func new_game() -> void:
 		var starter := str(Data.job(jid)["starter"])
 		owned[starter] = true
 		job_weapons[jid] = starter
+		loadouts[jid] = ["", ""]
+		_learn_starting_skill(jid)
 	equipment = {"weapon": "training_sword", "armor": "cloth_tunic", "head": ""}
 	refine = {}
 	refine_pity = {}
@@ -155,6 +164,7 @@ func save_game() -> void:
 		"version": 1,
 		"level": level, "xp": xp, "stat_points": stat_points, "stats": stats,
 		"gold": gold, "job": job, "job_levels": job_levels, "job_xp": job_xp,
+		"skill_ranks": skill_ranks, "loadouts": loadouts,
 		"job_weapons": job_weapons, "weapon_levels": weapon_levels,
 		"tower_floor": tower_floor, "tower_best": tower_best, "tower_route": tower_route, "items": items, "owned": owned, "equipment": equipment,
 		"refine": refine, "refine_pity": refine_pity, "slotted": slotted,
@@ -199,6 +209,7 @@ func load_game() -> bool:
 		job_xp[jid] = saved_xp[jid]
 	for jid in saved_weapons:
 		job_weapons[jid] = saved_weapons[jid]
+	_load_skills(data)
 	weapon_levels = _int_dict(data.get("weapon_levels", {}))
 	tower_floor = maxi(1, int(data.get("tower_floor", 1)))
 	tower_best = int(data.get("tower_best", 0))
@@ -312,6 +323,10 @@ func derived() -> Dictionary:
 	d["dmg_mult"] = 1.0
 	d["race_bonus"] = {}
 	d["whirl_radius"] = 84.0
+	d["dmg_taken_mult"] = 1.0
+	d["riposte"] = 0.0
+	d["double_attack"] = 0.0
+	d["roll_bonus"] = 0.0
 
 	for card_id in [str(slotted.get(weapon_id, "")), str(slotted.get(armor_id, ""))]:
 		match card_id:
@@ -349,7 +364,44 @@ func derived() -> Dictionary:
 			"king_mochi_card":
 				d["dmg_mult"] = 1.12
 				d["whirl_radius"] = 84.0 * 1.3
+	_apply_passives(d)
 	return d
+
+
+## Passive skills of the current job. Each rank adds the amount in its description.
+func _apply_passives(d: Dictionary) -> void:
+	for p in Data.job(job)["passives"]:
+		var pid := str(p)
+		var r := float(skill_rank(pid))
+		if r <= 0.0:
+			continue
+		match pid:
+			"sword_mastery", "mace_mastery", "dagger_mastery", "steady_aim":
+				d["atk"] = float(d["atk"]) * (1.0 + 0.08 * r)
+			"toughness":
+				d["max_hp"] = float(d["max_hp"]) * (1.0 + 0.08 * r)
+			"riposte":
+				d["riposte"] = 0.25 * r
+			"spell_mastery":
+				d["skill_power"] = float(d["skill_power"]) * (1.0 + 0.1 * r)
+			"mana_flow":
+				d["sp_regen"] = float(d["sp_regen"]) * (1.0 + 0.3 * r)
+			"arcane_shield", "divine_protection":
+				d["dmg_taken_mult"] = float(d["dmg_taken_mult"]) * (1.0 - 0.06 * r)
+			"sharp_eye":
+				d["crit"] = float(d["crit"]) + 0.05 * r
+			"fleet_foot":
+				d["move_speed"] = float(d["move_speed"]) * (1.0 + 0.06 * r)
+				d["dodge_cost"] = float(d["dodge_cost"]) * (1.0 - 0.1 * r)
+			"demon_bane":
+				var rb: Dictionary = d["race_bonus"]
+				for race in ["undead", "demon"]:
+					rb[race] = float(rb.get(race, 0.0)) + 0.15 * r
+			"double_attack":
+				d["double_attack"] = 0.07 * r
+			"improve_dodge":
+				d["roll_bonus"] = 0.04 * r
+				d["dodge_cost"] = float(d["dodge_cost"]) * (1.0 - 0.08 * r)
 
 
 func xp_to_next() -> int:
@@ -385,11 +437,146 @@ func job_name(job_id: String = "") -> String:
 	return str(Data.job(job_id)["name"])
 
 
+# ---------------------------------------------------------------- skills
+
+func skill_rank(skill_id: String) -> int:
+	return int(skill_ranks.get(skill_id, 0))
+
+
+## Skill points a job has earned: one per job level.
+func skill_points_total(job_id: String = "") -> int:
+	return job_level(job_id)
+
+
+func skill_points_spent(job_id: String = "") -> int:
+	if job_id == "":
+		job_id = job
+	var ji: Dictionary = Data.job(job_id)
+	var n := 0
+	for sid in ji["skills"] + ji["passives"]:
+		n += skill_rank(str(sid))
+	return n
+
+
+func skill_points_free(job_id: String = "") -> int:
+	return skill_points_total(job_id) - skill_points_spent(job_id)
+
+
+## A job at max job level lends its learned actives to every other job.
+func job_mastered(job_id: String) -> bool:
+	return job_level(job_id) >= MAX_JOB_LEVEL
+
+
+## Can the current job put this active skill in a slot (and use it)?
 func skill_unlocked(skill_id: String) -> bool:
+	var sk: Dictionary = Data.SKILLS.get(skill_id, {})
+	if sk.is_empty() or str(sk.get("type", "")) != "active" or skill_rank(skill_id) <= 0:
+		return false
+	var home := str(sk["job"])
+	return home == job or job_mastered(home)
+
+
+func can_learn(skill_id: String) -> bool:
 	var sk: Dictionary = Data.SKILLS.get(skill_id, {})
 	if sk.is_empty():
 		return false
-	return job_level(str(sk["job"])) >= int(sk["unlock"])
+	var home := str(sk["job"])
+	return skill_points_free(home) > 0 and skill_rank(skill_id) < MAX_SKILL_RANK
+
+
+func learn_skill(skill_id: String) -> void:
+	if not can_learn(skill_id):
+		return
+	skill_ranks[skill_id] = skill_rank(skill_id) + 1
+	var sk: Dictionary = Data.SKILLS[skill_id]
+	# A brand-new active drops into an empty slot of its own job.
+	if skill_rank(skill_id) == 1 and str(sk["type"]) == "active":
+		var home := str(sk["job"])
+		var lo: Array = loadout(home)
+		if not lo.has(skill_id):
+			for i in lo.size():
+				if str(lo[i]) == "":
+					lo[i] = skill_id
+					break
+	Sfx.play("pickup")
+	changed.emit()
+
+
+## The 2 equipped actives of a job (empty slots are "").
+func loadout(job_id: String = "") -> Array:
+	if job_id == "":
+		job_id = job
+	if not loadouts.has(job_id):
+		loadouts[job_id] = ["", ""]
+	return loadouts[job_id]
+
+
+func equip_skill(slot: int, skill_id: String) -> void:
+	if slot < 0 or slot > 1 or not skill_unlocked(skill_id):
+		return
+	var lo: Array = loadout()
+	var other := 1 - slot
+	if str(lo[other]) == skill_id:
+		lo[other] = lo[slot]
+	lo[slot] = skill_id
+	changed.emit()
+
+
+## Free reset of one job's skill points (actives, passives and its slots).
+func reset_skills(job_id: String = "") -> void:
+	if job_id == "":
+		job_id = job
+	var ji: Dictionary = Data.job(job_id)
+	var gone: Array = ji["skills"] + ji["passives"]
+	for sid in gone:
+		skill_ranks.erase(str(sid))
+	# Remove those skills from every job's slots (mastered skills lent out too).
+	for jid in loadouts:
+		var lo: Array = loadouts[jid]
+		for i in lo.size():
+			if gone.has(str(lo[i])):
+				lo[i] = ""
+	changed.emit()
+
+
+## New characters start with their first skill learned and equipped.
+func _learn_starting_skill(job_id: String) -> void:
+	var first := str(Data.job(job_id)["skills"][0])
+	if skill_rank(first) == 0:
+		skill_ranks[first] = 1
+		var lo: Array = loadout(job_id)
+		lo[0] = first
+
+
+func _load_skills(data: Dictionary) -> void:
+	skill_ranks = _int_dict(data.get("skill_ranks", {}))
+	var saved_loadouts = data.get("loadouts", {})
+	loadouts = {}
+	for j in Data.JOB_ORDER:
+		var jid := str(j)
+		var lo: Array = ["", ""]
+		if typeof(saved_loadouts) == TYPE_DICTIONARY and saved_loadouts.has(jid) and typeof(saved_loadouts[jid]) == TYPE_ARRAY:
+			var arr: Array = saved_loadouts[jid]
+			for i in mini(2, arr.size()):
+				lo[i] = str(arr[i])
+		loadouts[jid] = lo
+	if not data.has("skill_ranks"):
+		# Saves from before skill points: keep the skills they already had
+		# (first skill at Job Lv 1, second at Job Lv 3), equipped.
+		for j in Data.JOB_ORDER:
+			var jid := str(j)
+			var ji: Dictionary = Data.job(jid)
+			_learn_starting_skill(jid)
+			if job_level(jid) >= 3:
+				var second := str(ji["skills"][1])
+				skill_ranks[second] = 1
+				loadouts[jid][1] = second
+	# Drop anything a save can't use any more.
+	for sid in skill_ranks.keys():
+		if not Data.SKILLS.has(str(sid)):
+			skill_ranks.erase(sid)
+		else:
+			skill_ranks[sid] = clampi(int(skill_ranks[sid]), 0, MAX_SKILL_RANK)
 
 
 func change_job(new_job: String) -> void:
@@ -415,12 +602,10 @@ func _gain_job_xp(amount: int) -> void:
 	while job_level() < MAX_JOB_LEVEL and int(job_xp[job]) >= job_xp_to_next():
 		job_xp[job] = int(job_xp[job]) - job_xp_to_next()
 		job_levels[job] = job_level() + 1
-		var msg := "Job level up! %s Job Lv %d." % [job_name(), job_level()]
+		var msg := "Job level up! %s Job Lv %d. +1 skill point (Menu > Skills)." % [job_name(), job_level()]
+		if job_level() == MAX_JOB_LEVEL:
+			msg = "%s mastered (Job Lv %d)! Its skills can now be equipped by your other jobs too." % [job_name(), MAX_JOB_LEVEL]
 		Sfx.play("levelup", 0.0, -3.0, 1.26)
-		for sid in Data.job(job)["skills"]:
-			var sk: Dictionary = Data.SKILLS[str(sid)]
-			if int(sk["unlock"]) == job_level():
-				msg += " New skill: %s!" % str(sk["name"])
 		toast.emit(msg, Color(0.6, 0.9, 1.0))
 	if job_level() >= MAX_JOB_LEVEL:
 		job_xp[job] = 0

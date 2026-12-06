@@ -450,7 +450,7 @@ func _job_dialog(first_time: bool) -> void:
 		options.append({"text": text, "action": _pick_job.bind(jid), "disabled": jid == Game.job and not first_time})
 	if not first_time:
 		options.append({"text": "Not now"})
-	var body := "Every job keeps its own job level and unlocks its second skill at Job Lv 3. Your base level, stats and armor come with you. Switching is free, any time.\n\nEasy: Swordsman (tough melee), Archer (longest range).  Normal: Mage (ranged magic, freezing), Acolyte (heals you and Brann).  Hard: Thief (fast crits, poison and stealth; hits hardest)."
+	var body := "Every job keeps its own job level and earns a skill point each job level: learn and rank up 3 actives and 3 passives in the menu's Skills tab. A job at Job Lv 10 is mastered and lends its skills to your other jobs. Your base level, stats and armor come with you. Switching is free, any time.\n\nEasy: Swordsman (tough melee), Archer (longest range).  Normal: Mage (ranged magic, freezing), Acolyte (heals you and Brann).  Hard: Thief (fast crits, poison and stealth; hits hardest)."
 	if first_time:
 		body = "Welcome to the Job Guild! Pick your first job. You can switch any time by talking to me.\n\n" + body
 	open_dialog("Guild Master Lio", body, options)
@@ -608,7 +608,7 @@ func _smoke_test() -> void:
 	print("SMOKE: npcs")
 
 	open_menu()
-	for t in ["status", "equip", "cards", "items", "help"]:
+	for t in ["status", "skills", "equip", "cards", "items", "help"]:
 		menu._set_tab(t)
 		await _wait(0.05)
 	Game.add_card("mochi_card")
@@ -634,20 +634,54 @@ func _smoke_test() -> void:
 	for j in Data.JOB_ORDER:
 		var jid := str(j)
 		Game.change_job(jid)
-		Game.job_levels[jid] = 3
+		Game.job_levels[jid] = Game.MAX_JOB_LEVEL
+		var jd: Dictionary = Data.job(jid)
+		# Spend all 10 points: every active and passive once, then rank 3 on the first two actives.
+		for sid in jd["skills"] + jd["passives"]:
+			Game.learn_skill(str(sid))
+		for sid in [jd["skills"][0], jd["skills"][0], jd["skills"][1], jd["skills"][1]]:
+			Game.learn_skill(str(sid))
+		if Game.skill_points_free(jid) != 0:
+			print("SMOKE: unspent skill points ", jid, " ", Game.skill_points_free(jid))
+		player.refresh_stats()
 		await _wait(0.1)
 		var e := player._nearest_enemy(99999.0)
 		if e != null:
 			player.position = e.global_position + Vector2(40.0, 0.0)
 			await _wait(0.1)
 		player._basic_attack()
+		player._try_roll(Vector2.RIGHT)
+		player.invuln = 9999.0
+		await _wait(0.4)
+		player._basic_attack()
 		await _wait(0.3)
-		for sid in player.skill_ids():
+		for sid in jd["skills"]:
+			Game.equip_skill(0, str(sid))
 			player.skill_cd[str(sid)] = 0.0
 			player.sp = player.max_sp
+			var near := player._nearest_enemy(99999.0)
+			if near != null:
+				player.position = near.global_position + Vector2(60.0, 0.0)
 			player.use_skill(str(sid))
 			await _wait(0.5)
-		print("SMOKE: job ", jid)
+		print("SMOKE: job ", jid, " skills ", Game.loadout(jid))
+
+	# Mastered jobs lend their skills: a Thief with Heal and Bash.
+	Game.change_job("thief")
+	Game.equip_skill(0, "heal")
+	Game.equip_skill(1, "bash")
+	player.sp = player.max_sp
+	player.skill_cd.clear()
+	player.use_skill("heal")
+	player.use_skill("bash")
+	print("SMOKE: borrowed skills ", Game.loadout("thief"), " usable ", Game.skill_unlocked("heal"))
+	open_menu()
+	menu._set_tab("skills")
+	await _wait(0.05)
+	Game.reset_skills("thief")
+	await _wait(0.05)
+	Game.learn_skill("envenom")
+	close_menu()
 
 	for i in 12:
 		var target := player._nearest_enemy(99999.0)
