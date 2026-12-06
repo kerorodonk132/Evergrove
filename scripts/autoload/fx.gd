@@ -1,0 +1,127 @@
+extends Node
+## Game-feel helpers: screen shake, hit-stop, floating text, telegraphs and
+## spawning things into the current map's layers.
+
+var shake_strength := 0.0
+var entities = null
+var ground_fx = null
+var top_fx = null
+var _hitstop := false
+
+
+func _process(delta: float) -> void:
+	shake_strength = move_toward(shake_strength, 0.0, 30.0 * delta)
+
+
+func set_layers(p_entities: Node2D, p_ground: Node2D, p_top: Node2D) -> void:
+	entities = p_entities
+	ground_fx = p_ground
+	top_fx = p_top
+
+
+func clear_layers() -> void:
+	entities = null
+	ground_fx = null
+	top_fx = null
+	Engine.time_scale = 1.0
+	_hitstop = false
+	shake_strength = 0.0
+
+
+func _valid(n) -> bool:
+	return n != null and is_instance_valid(n) and n.is_inside_tree()
+
+
+func shake(amount: float) -> void:
+	shake_strength = maxf(shake_strength, amount)
+
+
+func hitstop(duration: float = 0.05) -> void:
+	if _hitstop:
+		return
+	_hitstop = true
+	Engine.time_scale = 0.05
+	await get_tree().create_timer(duration, true, false, true).timeout
+	Engine.time_scale = 1.0
+	_hitstop = false
+
+
+func add_entity(node: Node2D) -> bool:
+	if not _valid(entities):
+		node.queue_free()
+		return false
+	entities.add_child(node)
+	return true
+
+
+func add_ground(node: Node2D) -> bool:
+	if not _valid(ground_fx):
+		node.queue_free()
+		return false
+	ground_fx.add_child(node)
+	return true
+
+
+func add_top(node: Node2D) -> bool:
+	if not _valid(top_fx):
+		node.queue_free()
+		return false
+	top_fx.add_child(node)
+	return true
+
+
+func text(pos: Vector2, txt: String, color: Color = Color.WHITE, font_size: int = 16) -> void:
+	var t := FloatText.new()
+	t.text = txt
+	t.color = color
+	t.font_size = font_size
+	t.position = pos
+	add_top(t)
+
+
+func number(pos: Vector2, amount: int, crit: bool, color: Color) -> void:
+	if crit:
+		text(pos, "%d!" % amount, Color(1.0, 0.85, 0.2), 24)
+	else:
+		text(pos, str(amount), color, 17)
+
+
+func burst(pos: Vector2, color: Color, radius: float = 30.0, duration: float = 0.35) -> void:
+	var b := Burst.new()
+	b.color = color
+	b.max_radius = radius
+	b.duration = duration
+	b.position = pos
+	add_top(b)
+
+
+func telegraph_circle(pos: Vector2, radius: float, duration: float, damage: float,
+		element: String, target_group: String, source) -> Telegraph:
+	var t := Telegraph.new()
+	t.shape = "circle"
+	t.radius = radius
+	t.duration = duration
+	t.damage = damage
+	t.element = element
+	t.target_group = target_group
+	t.source = source
+	t.position = pos
+	add_ground(t)
+	return t
+
+
+func telegraph_line(origin: Vector2, dir: Vector2, length: float, width: float, duration: float,
+		damage: float, element: String, target_group: String, source) -> Telegraph:
+	var t := Telegraph.new()
+	t.shape = "line"
+	t.dir = dir.normalized()
+	t.length = length
+	t.width = width
+	t.duration = duration
+	t.damage = damage
+	t.element = element
+	t.target_group = target_group
+	t.source = source
+	t.position = origin
+	add_ground(t)
+	return t

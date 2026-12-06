@@ -1,0 +1,614 @@
+extends Node
+## The player's progress, derived stats, saving and input setup.
+
+signal changed
+signal toast(text: String, color: Color)
+signal leveled_up(new_level: int)
+signal job_changed(job_id: String)
+
+const SAVE_PATH := "user://evergrove_save.json"
+const MAX_LEVEL := 10
+const MAX_JOB_LEVEL := 10
+const MAX_STAT := 30
+const POINTS_PER_LEVEL := 4
+const FRAGMENTS_PER_CARD := 20
+const MAX_REFINE := 5
+const STAT_KEYS := ["str", "agi", "vit", "int", "dex", "luk"]
+const STAT_NAMES := {
+	"str": "STR", "agi": "AGI", "vit": "VIT", "int": "INT", "dex": "DEX", "luk": "LUK",
+}
+const STAT_HELP := {
+	"str": "Attack for Swordsman and Acolyte",
+	"agi": "Attack speed for all; attack for Thief",
+	"vit": "+12 max HP, +1 defense",
+	"int": "More SP, skill power and healing; attack for Mage",
+	"dex": "Shorter cooldowns; attack for Archer",
+	"luk": "+1% critical chance",
+}
+const REFINE_BASE_CHANCE := [100, 90, 75, 60, 50]
+
+var level := 1
+var xp := 0
+var stat_points := 6
+var stats := {}
+var gold := 60
+var job := "swordsman"
+var job_levels := {}
+var job_xp := {}
+var job_weapons := {}
+var items := {}
+var owned := {}
+var equipment := {}
+var refine := {}
+var refine_pity := {}
+var slotted := {}
+var cards := {}
+var fragments := {}
+var companion_hired := false
+var boss_kills := 0
+var quest_done := false
+var hp := 100.0
+var sp := 30.0
+var current_map := "town"
+var kills := 0
+var play_time := 0.0
+var demo_end_shown := false
+var seen_intro := false
+
+# Runtime only (not saved)
+var main = null
+var boss_ref = null
+var use_touch := false
+var touch_move := Vector2.ZERO
+var in_game := false
+
+
+func _ready() -> void:
+	use_touch = OS.has_feature("mobile") or (OS.has_feature("web") and DisplayServer.is_touchscreen_available())
+	_setup_input()
+	new_game()
+
+
+func _process(delta: float) -> void:
+	if in_game and not get_tree().paused:
+		play_time += delta
+
+
+# ---------------------------------------------------------------- new / save
+
+func new_game() -> void:
+	level = 1
+	xp = 0
+	stat_points = 6
+	stats = {"str": 1, "agi": 1, "vit": 1, "int": 1, "dex": 1, "luk": 1}
+	gold = 60
+	job = "swordsman"
+	job_levels = {}
+	job_xp = {}
+	job_weapons = {}
+	items = {"red_potion": 3}
+	owned = {"cloth_tunic": true}
+	for j in Data.JOB_ORDER:
+		var jid := str(j)
+		job_levels[jid] = 1
+		job_xp[jid] = 0
+		var starter := str(Data.job(jid)["starter"])
+		owned[starter] = true
+		job_weapons[jid] = starter
+	equipment = {"weapon": "training_sword", "armor": "cloth_tunic", "head": ""}
+	refine = {}
+	refine_pity = {}
+	slotted = {}
+	cards = {}
+	fragments = {}
+	companion_hired = false
+	boss_kills = 0
+	quest_done = false
+	current_map = "town"
+	kills = 0
+	play_time = 0.0
+	demo_end_shown = false
+	seen_intro = false
+	var d := derived()
+	hp = d["max_hp"]
+	sp = d["max_sp"]
+	changed.emit()
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+func save_game() -> void:
+	var data := {
+		"version": 1,
+		"level": level, "xp": xp, "stat_points": stat_points, "stats": stats,
+		"gold": gold, "job": job, "job_levels": job_levels, "job_xp": job_xp,
+		"job_weapons": job_weapons, "items": items, "owned": owned, "equipment": equipment,
+		"refine": refine, "refine_pity": refine_pity, "slotted": slotted,
+		"cards": cards, "fragments": fragments, "companion_hired": companion_hired,
+		"boss_kills": boss_kills, "quest_done": quest_done, "hp": hp, "sp": sp,
+		"current_map": current_map, "kills": kills, "play_time": play_time,
+		"demo_end_shown": demo_end_shown, "seen_intro": seen_intro,
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(data))
+	f.close()
+
+
+func load_game() -> bool:
+	if not has_save():
+		return false
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var data: Dictionary = parsed
+	new_game()
+	level = int(data.get("level", 1))
+	xp = int(data.get("xp", 0))
+	stat_points = int(data.get("stat_points", 0))
+	stats = _int_dict(data.get("stats", stats))
+	for k in STAT_KEYS:
+		if not stats.has(k):
+			stats[k] = 1
+	gold = int(data.get("gold", 0))
+	var saved_levels := _int_dict(data.get("job_levels", {}))
+	var saved_xp := _int_dict(data.get("job_xp", {}))
+	var saved_weapons := _str_dict(data.get("job_weapons", {}))
+	for jid in saved_levels:
+		job_levels[jid] = saved_levels[jid]
+	for jid in saved_xp:
+		job_xp[jid] = saved_xp[jid]
+	for jid in saved_weapons:
+		job_weapons[jid] = saved_weapons[jid]
+	job = str(data.get("job", "swordsman"))
+	if not Data.JOBS.has(job):
+		job = "swordsman"
+	items = _int_dict(data.get("items", {}))
+	var saved_owned := _bool_dict(data.get("owned", {}))
+	for oid in saved_owned:
+		owned[oid] = saved_owned[oid]
+	equipment = _str_dict(data.get("equipment", equipment))
+	refine = _int_dict(data.get("refine", {}))
+	refine_pity = _int_dict(data.get("refine_pity", {}))
+	slotted = _str_dict(data.get("slotted", {}))
+	cards = _int_dict(data.get("cards", {}))
+	fragments = _int_dict(data.get("fragments", {}))
+	companion_hired = bool(data.get("companion_hired", false))
+	boss_kills = int(data.get("boss_kills", 0))
+	quest_done = bool(data.get("quest_done", false))
+	current_map = str(data.get("current_map", "town"))
+	kills = int(data.get("kills", 0))
+	play_time = float(data.get("play_time", 0.0))
+	demo_end_shown = bool(data.get("demo_end_shown", false))
+	seen_intro = bool(data.get("seen_intro", true))
+	var d := derived()
+	hp = clampf(float(data.get("hp", d["max_hp"])), 1.0, float(d["max_hp"]))
+	sp = clampf(float(data.get("sp", d["max_sp"])), 0.0, float(d["max_sp"]))
+	changed.emit()
+	return true
+
+
+func _int_dict(v) -> Dictionary:
+	var out := {}
+	if typeof(v) == TYPE_DICTIONARY:
+		for k in v:
+			out[str(k)] = int(v[k])
+	return out
+
+
+func _bool_dict(v) -> Dictionary:
+	var out := {}
+	if typeof(v) == TYPE_DICTIONARY:
+		for k in v:
+			out[str(k)] = bool(v[k])
+	return out
+
+
+func _str_dict(v) -> Dictionary:
+	var out := {}
+	if typeof(v) == TYPE_DICTIONARY:
+		for k in v:
+			out[str(k)] = str(v[k])
+	return out
+
+
+# ---------------------------------------------------------------- stats
+
+func derived() -> Dictionary:
+	var weapon_id: String = str(equipment.get("weapon", ""))
+	var armor_id: String = str(equipment.get("armor", ""))
+	var w: Dictionary = Data.item(weapon_id)
+	var a: Dictionary = Data.item(armor_id)
+	var w_ref := float(refine.get(weapon_id, 0))
+	var a_ref := float(refine.get(armor_id, 0))
+	var s_str := float(stats.get("str", 1))
+	var s_agi := float(stats.get("agi", 1))
+	var s_vit := float(stats.get("vit", 1))
+	var s_int := float(stats.get("int", 1))
+	var s_dex := float(stats.get("dex", 1))
+	var s_luk := float(stats.get("luk", 1))
+	var lv := float(level)
+	var ji: Dictionary = Data.job(job)
+	var main_stat := float(stats.get(str(ji["atk_stat"]), 1))
+
+	var d := {}
+	d["max_hp"] = (80.0 + s_vit * 12.0 + lv * 10.0) * float(ji["hp_mult"])
+	d["max_sp"] = (30.0 + s_int * 6.0 + lv * 3.0) * float(ji["sp_mult"])
+	d["atk"] = float(w.get("atk", 0)) + w_ref * 3.0 + main_stat * 3.0 + s_str * 0.5 + lv
+	d["def"] = float(a.get("def", 0)) + a_ref * 2.0 + s_vit
+	d["crit"] = 0.03 + s_luk * 0.01 + float(ji["crit_bonus"])
+	d["heal_power"] = 40.0 + s_int * 8.0 + lv * 5.0
+	d["aspd"] = 1.0 + s_agi * 0.03
+	d["move_speed"] = 165.0 * (1.0 + s_agi * 0.006)
+	d["stamina_regen"] = 30.0 + s_agi * 1.5
+	d["skill_power"] = 1.0 + s_int * 0.03
+	d["cd_mult"] = 1.0 / (1.0 + s_dex * 0.02)
+	d["dodge_cost"] = 30.0
+	d["element"] = "neutral"
+	d["dmg_mult"] = 1.0
+	d["plant_bonus"] = 0.0
+	d["whirl_radius"] = 84.0
+
+	for card_id in [str(slotted.get(weapon_id, "")), str(slotted.get(armor_id, ""))]:
+		match card_id:
+			"mochi_card":
+				d["max_hp"] = float(d["max_hp"]) * 1.15
+			"fire_mochi_card":
+				d["element"] = "fire"
+			"thornling_card":
+				d["plant_bonus"] = 0.35
+			"buzzbee_card":
+				d["move_speed"] = float(d["move_speed"]) * 1.1
+				d["dodge_cost"] = 22.5
+			"king_mochi_card":
+				d["dmg_mult"] = 1.12
+				d["whirl_radius"] = 84.0 * 1.3
+	return d
+
+
+func xp_to_next() -> int:
+	return int(roundf(30.0 * pow(float(level), 1.35)))
+
+
+func job_level(job_id: String = "") -> int:
+	if job_id == "":
+		job_id = job
+	return int(job_levels.get(job_id, 1))
+
+
+func job_xp_to_next() -> int:
+	return int(roundf(18.0 * pow(float(job_level()), 1.3)))
+
+
+func job_name(job_id: String = "") -> String:
+	if job_id == "":
+		job_id = job
+	return str(Data.job(job_id)["name"])
+
+
+func skill_unlocked(skill_id: String) -> bool:
+	var sk: Dictionary = Data.SKILLS.get(skill_id, {})
+	if sk.is_empty():
+		return false
+	return job_level(str(sk["job"])) >= int(sk["unlock"])
+
+
+func change_job(new_job: String) -> void:
+	if not Data.JOBS.has(new_job) or new_job == job:
+		return
+	job_weapons[job] = str(equipment.get("weapon", ""))
+	job = new_job
+	var w := str(job_weapons.get(new_job, Data.job(new_job)["starter"]))
+	owned[w] = true
+	equipment["weapon"] = w
+	var d := derived()
+	hp = minf(hp, float(d["max_hp"]))
+	sp = minf(sp, float(d["max_sp"]))
+	job_changed.emit(new_job)
+	changed.emit()
+
+
+func _gain_job_xp(amount: int) -> void:
+	var jl := job_level()
+	if jl >= MAX_JOB_LEVEL:
+		return
+	job_xp[job] = int(job_xp.get(job, 0)) + amount
+	while job_level() < MAX_JOB_LEVEL and int(job_xp[job]) >= job_xp_to_next():
+		job_xp[job] = int(job_xp[job]) - job_xp_to_next()
+		job_levels[job] = job_level() + 1
+		var msg := "Job level up! %s Job Lv %d." % [job_name(), job_level()]
+		for sid in Data.job(job)["skills"]:
+			var sk: Dictionary = Data.SKILLS[str(sid)]
+			if int(sk["unlock"]) == job_level():
+				msg += " New skill: %s!" % str(sk["name"])
+		toast.emit(msg, Color(0.6, 0.9, 1.0))
+	if job_level() >= MAX_JOB_LEVEL:
+		job_xp[job] = 0
+
+
+func gain_xp(amount: int) -> void:
+	_gain_job_xp(amount)
+	if level >= MAX_LEVEL:
+		changed.emit()
+		return
+	xp += amount
+	while level < MAX_LEVEL and xp >= xp_to_next():
+		xp -= xp_to_next()
+		level += 1
+		stat_points += POINTS_PER_LEVEL
+		var d := derived()
+		hp = d["max_hp"]
+		sp = d["max_sp"]
+		leveled_up.emit(level)
+		toast.emit("Level up! You are level %d. +%d stat points (open the menu)." % [level, POINTS_PER_LEVEL], Color(1.0, 0.88, 0.35))
+	if level >= MAX_LEVEL:
+		xp = 0
+	changed.emit()
+
+
+func raise_stat(key: String) -> void:
+	if stat_points <= 0:
+		return
+	if int(stats.get(key, 1)) >= MAX_STAT:
+		return
+	stats[key] = int(stats.get(key, 1)) + 1
+	stat_points -= 1
+	changed.emit()
+
+
+func reset_stats() -> void:
+	var refund := 0
+	for k in STAT_KEYS:
+		refund += int(stats.get(k, 1)) - 1
+		stats[k] = 1
+	stat_points += refund
+	var d := derived()
+	hp = minf(hp, float(d["max_hp"]))
+	sp = minf(sp, float(d["max_sp"]))
+	changed.emit()
+
+
+# ---------------------------------------------------------------- inventory
+
+func add_gold(amount: int) -> void:
+	gold += amount
+	changed.emit()
+
+
+func spend_gold(amount: int) -> bool:
+	if gold < amount:
+		return false
+	gold -= amount
+	changed.emit()
+	return true
+
+
+func item_count(id: String) -> int:
+	return int(items.get(id, 0))
+
+
+func add_item(id: String, count: int = 1) -> void:
+	var info: Dictionary = Data.item(id)
+	var t := str(info.get("type", ""))
+	if t == "weapon" or t == "armor" or t == "head":
+		owned[id] = true
+	else:
+		items[id] = item_count(id) + count
+	changed.emit()
+
+
+func remove_item(id: String, count: int = 1) -> bool:
+	if item_count(id) < count:
+		return false
+	items[id] = item_count(id) - count
+	if int(items[id]) <= 0:
+		items.erase(id)
+	changed.emit()
+	return true
+
+
+func owns(id: String) -> bool:
+	return bool(owned.get(id, false))
+
+
+func owned_of_type(t: String) -> Array:
+	var out: Array = []
+	for id in owned.keys():
+		if str(Data.item(str(id)).get("type", "")) == t:
+			out.append(str(id))
+	return out
+
+
+func equip(id: String) -> void:
+	var t := str(Data.item(id).get("type", ""))
+	if t == "":
+		return
+	if t == "weapon":
+		if str(Data.item(id).get("wtype", "")) != str(Data.job(job)["wtype"]):
+			return
+		job_weapons[job] = id
+	equipment[t] = id
+	var d := derived()
+	hp = minf(hp, float(d["max_hp"]))
+	changed.emit()
+
+
+func unequip_head() -> void:
+	equipment["head"] = ""
+	changed.emit()
+
+
+# ---------------------------------------------------------------- cards
+
+func add_card(card_id: String) -> void:
+	cards[card_id] = int(cards.get(card_id, 0)) + 1
+	changed.emit()
+
+
+func add_fragment(monster_id: String) -> void:
+	fragments[monster_id] = int(fragments.get(monster_id, 0)) + 1
+	changed.emit()
+
+
+func can_craft(monster_id: String) -> bool:
+	return int(fragments.get(monster_id, 0)) >= FRAGMENTS_PER_CARD
+
+
+func craft_card(monster_id: String) -> void:
+	if not can_craft(monster_id):
+		return
+	var card_id := str(Data.monster(monster_id).get("card", ""))
+	if card_id == "":
+		return
+	fragments[monster_id] = int(fragments[monster_id]) - FRAGMENTS_PER_CARD
+	add_card(card_id)
+	toast.emit("Crafted %s!" % Data.item_name(card_id), Color(0.85, 0.7, 1.0))
+
+
+func slot_card(item_id: String, card_id: String) -> void:
+	if int(cards.get(card_id, 0)) <= 0:
+		return
+	if int(Data.item(item_id).get("slots", 0)) <= 0:
+		return
+	var old := str(slotted.get(item_id, ""))
+	if old != "":
+		add_card(old)
+	slotted[item_id] = card_id
+	cards[card_id] = int(cards[card_id]) - 1
+	if int(cards[card_id]) <= 0:
+		cards.erase(card_id)
+	var d := derived()
+	hp = minf(hp, float(d["max_hp"]))
+	changed.emit()
+
+
+func unslot_card(item_id: String) -> void:
+	var old := str(slotted.get(item_id, ""))
+	if old == "":
+		return
+	slotted.erase(item_id)
+	add_card(old)
+	var d := derived()
+	hp = minf(hp, float(d["max_hp"]))
+	changed.emit()
+
+
+# ---------------------------------------------------------------- refining
+
+func refine_level(item_id: String) -> int:
+	return int(refine.get(item_id, 0))
+
+
+func refine_chance(item_id: String) -> int:
+	var lvl := refine_level(item_id)
+	if lvl >= MAX_REFINE:
+		return 0
+	var pity := int(refine_pity.get(item_id, 0))
+	return mini(100, int(REFINE_BASE_CHANCE[lvl]) + pity * 10)
+
+
+func refine_cost_ore(item_id: String) -> int:
+	return refine_level(item_id) + 1
+
+
+func refine_cost_gold(item_id: String) -> int:
+	return 30 * (refine_level(item_id) + 1)
+
+
+## Returns "max", "cost", "success" or "fail".
+func try_refine(item_id: String) -> String:
+	if refine_level(item_id) >= MAX_REFINE:
+		return "max"
+	var ore_cost := refine_cost_ore(item_id)
+	var gold_cost := refine_cost_gold(item_id)
+	if item_count("ore") < ore_cost or gold < gold_cost:
+		return "cost"
+	remove_item("ore", ore_cost)
+	spend_gold(gold_cost)
+	if randi_range(1, 100) <= refine_chance(item_id):
+		refine[item_id] = refine_level(item_id) + 1
+		refine_pity[item_id] = 0
+		changed.emit()
+		return "success"
+	refine_pity[item_id] = int(refine_pity.get(item_id, 0)) + 1
+	changed.emit()
+	return "fail"
+
+
+# ---------------------------------------------------------------- input
+
+func _setup_input() -> void:
+	_add_keys("move_left", [KEY_A, KEY_LEFT])
+	_add_keys("move_right", [KEY_D, KEY_RIGHT])
+	_add_keys("move_up", [KEY_W, KEY_UP])
+	_add_keys("move_down", [KEY_S, KEY_DOWN])
+	_add_axis("move_left", JOY_AXIS_LEFT_X, -1.0)
+	_add_axis("move_right", JOY_AXIS_LEFT_X, 1.0)
+	_add_axis("move_up", JOY_AXIS_LEFT_Y, -1.0)
+	_add_axis("move_down", JOY_AXIS_LEFT_Y, 1.0)
+	_add_button("move_left", JOY_BUTTON_DPAD_LEFT)
+	_add_button("move_right", JOY_BUTTON_DPAD_RIGHT)
+	_add_button("move_up", JOY_BUTTON_DPAD_UP)
+	_add_button("move_down", JOY_BUTTON_DPAD_DOWN)
+
+	_add_keys("attack", [KEY_J])
+	_add_button("attack", JOY_BUTTON_X)
+	_add_keys("dodge", [KEY_SPACE, KEY_K, KEY_SHIFT])
+	_add_button("dodge", JOY_BUTTON_A)
+	_add_keys("skill_1", [KEY_U, KEY_1])
+	_add_button("skill_1", JOY_BUTTON_Y)
+	_add_keys("skill_2", [KEY_I, KEY_2])
+	_add_button("skill_2", JOY_BUTTON_RIGHT_SHOULDER)
+	_add_keys("potion", [KEY_Q, KEY_3])
+	_add_button("potion", JOY_BUTTON_LEFT_SHOULDER)
+	_add_keys("interact", [KEY_E, KEY_F])
+	_add_button("interact", JOY_BUTTON_B)
+	_add_keys("menu", [KEY_TAB, KEY_ESCAPE])
+	_add_button("menu", JOY_BUTTON_START)
+	_add_keys("toggle_touch", [KEY_F2])
+	# Mouse buttons only on desktop; on phones a tap also sends a mouse click.
+	if not use_touch:
+		_add_mouse("attack", MOUSE_BUTTON_LEFT)
+		_add_mouse("skill_1", MOUSE_BUTTON_RIGHT)
+
+
+func _ensure_action(action: String) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action, 0.3)
+
+
+func _add_keys(action: String, keys: Array) -> void:
+	_ensure_action(action)
+	for k in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k
+		InputMap.action_add_event(action, ev)
+
+
+func _add_button(action: String, button: int) -> void:
+	_ensure_action(action)
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button
+	InputMap.action_add_event(action, ev)
+
+
+func _add_axis(action: String, axis: int, value: float) -> void:
+	_ensure_action(action)
+	var ev := InputEventJoypadMotion.new()
+	ev.axis = axis
+	ev.axis_value = value
+	InputMap.action_add_event(action, ev)
+
+
+func _add_mouse(action: String, button: int) -> void:
+	_ensure_action(action)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	InputMap.action_add_event(action, ev)

@@ -1,0 +1,61 @@
+class_name Npc
+extends StaticBody2D
+## A townsperson you can talk to. Walk close and press Talk.
+
+var npc_id := ""
+var display_name := ""
+var body_color := Color(0.8, 0.5, 0.5)
+var hair_color := Color(0.4, 0.3, 0.2)
+var highlight := false
+var anim := 0.0
+var has_news := false
+var hide_body := false
+
+
+func _ready() -> void:
+	collision_layer = 1
+	collision_mask = 0
+	add_to_group("interactable")
+	var cs := CollisionShape2D.new()
+	var c := CircleShape2D.new()
+	c.radius = 12.0
+	cs.shape = c
+	add_child(cs)
+	anim = randf() * TAU
+
+
+func _process(delta: float) -> void:
+	anim += delta
+	queue_redraw()
+
+
+func _draw() -> void:
+	if hide_body:
+		DrawUtil.label(self, Vector2(0.0, -96.0), display_name, 12, Color(1.0, 0.95, 0.75))
+		if highlight:
+			var p := "Tap TALK" if Game.use_touch else "[E] Look"
+			DrawUtil.label(self, Vector2(0.0, 30.0), p, 12, Color(1.0, 1.0, 1.0))
+		return
+	var bob := sin(anim * 2.0) * 1.0
+	DrawUtil.shadow(self, Vector2(0.0, 13.0), 13.0)
+	DrawUtil.ellipse_outlined(self, Vector2(0.0, 2.0 + bob), 11.0, 11.0, body_color)
+	var head := Vector2(0.0, -12.0 + bob)
+	DrawUtil.circle_outlined(self, head, 9.5, Color(1.0, 0.86, 0.72))
+	var pts := PackedVector2Array()
+	for i in 13:
+		var a := PI + PI * float(i) / 12.0
+		pts.append(head + Vector2(cos(a), sin(a)) * 10.3)
+	pts.append(head + Vector2(5.0, -3.0))
+	pts.append(head + Vector2(-5.0, -3.0))
+	draw_colored_polygon(pts, hair_color)
+	draw_arc(head, 10.3, PI, TAU, 16, DrawUtil.OUTLINE, 2.0, true)
+	DrawUtil.ellipse(self, head + Vector2(-3.4, 1.0), 1.5, 2.3, DrawUtil.OUTLINE)
+	DrawUtil.ellipse(self, head + Vector2(3.4, 1.0), 1.5, 2.3, DrawUtil.OUTLINE)
+	DrawUtil.label(self, Vector2(0.0, -30.0), display_name, 12, Color(1.0, 0.95, 0.75))
+	if has_news:
+		var y := -48.0 + sin(anim * 4.0) * 2.0
+		DrawUtil.label(self, Vector2(0.0, y), "!", 22, Color(1.0, 0.85, 0.3))
+	if highlight:
+		draw_arc(Vector2(0.0, 13.0), 20.0, 0.0, TAU, 32, Color(1.0, 0.95, 0.5, 0.8), 2.0, true)
+		var prompt := "Tap TALK" if Game.use_touch else "[E] Talk"
+		DrawUtil.label(self, Vector2(0.0, 40.0), prompt, 12, Color(1.0, 1.0, 1.0))

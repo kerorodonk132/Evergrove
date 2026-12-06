@@ -1,0 +1,290 @@
+class_name GameMenu
+extends Control
+## The pause menu: stats, equipment and cards, card crafting, items, help.
+
+signal resume_pressed
+signal title_pressed
+
+const SLOT_NAMES := {"weapon": "Weapon", "armor": "Armor", "head": "Headgear (looks only)"}
+
+var tab := "status"
+var content: VBoxContainer
+var tabs_row: HBoxContainer
+var is_open := false
+var _rebuild_queued := false
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.5)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Ui.panel_style())
+	center.add_child(panel)
+	var vb := Ui.vbox(12)
+	panel.add_child(vb)
+	tabs_row = Ui.hbox(8)
+	vb.add_child(tabs_row)
+	for t in [["status", "Status"], ["equip", "Equipment"], ["cards", "Cards"], ["items", "Items"], ["help", "Help"]]:
+		tabs_row.add_child(Ui.button(str(t[1]), _set_tab.bind(str(t[0])), 120.0))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(840.0, 430.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	content = Ui.vbox(8)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+	var bottom := Ui.hbox(10)
+	bottom.alignment = BoxContainer.ALIGNMENT_END
+	bottom.add_child(Ui.button("Save", _on_save, 120.0))
+	bottom.add_child(Ui.button("Title screen", _on_title, 160.0))
+	bottom.add_child(Ui.button("Resume", _on_resume, 140.0))
+	vb.add_child(bottom)
+	Game.changed.connect(_on_changed)
+
+
+func open() -> void:
+	is_open = true
+	visible = true
+	rebuild()
+	var first := tabs_row.get_child(0) as Button
+	if first != null:
+		first.grab_focus.call_deferred()
+
+
+func close() -> void:
+	is_open = false
+	visible = false
+
+
+func _on_title() -> void:
+	title_pressed.emit()
+
+
+func _on_resume() -> void:
+	resume_pressed.emit()
+
+
+func _set_tab(t: String) -> void:
+	tab = t
+	rebuild()
+
+
+func _on_save() -> void:
+	Game.save_game()
+	Game.toast.emit("Game saved.", Ui.GOOD)
+
+
+func _on_changed() -> void:
+	if is_open and not _rebuild_queued:
+		_rebuild_queued = true
+		rebuild.call_deferred()
+
+
+func rebuild() -> void:
+	_rebuild_queued = false
+	Ui.clear(content)
+	match tab:
+		"status":
+			_build_status()
+		"equip":
+			_build_equipment()
+		"cards":
+			_build_cards()
+		"items":
+			_build_items()
+		_:
+			_build_help()
+
+
+func _row() -> HBoxContainer:
+	var h := Ui.hbox(12)
+	content.add_child(h)
+	return h
+
+
+func _fixed(text: String, width: float, font_size: int = 17, color: Color = Ui.TEXT) -> Label:
+	var l := Ui.label(text, font_size, color)
+	l.custom_minimum_size = Vector2(width, 0.0)
+	return l
+
+
+# ---------------------------------------------------------------- status
+
+func _build_status() -> void:
+	var need := "MAX" if Game.level >= Game.MAX_LEVEL else str(Game.xp_to_next())
+	content.add_child(Ui.label("Level %d   ·   XP %d / %s" % [Game.level, Game.xp, need], 20, Ui.ACCENT))
+	var ji: Dictionary = Data.job(Game.job)
+	content.add_child(Ui.label("%s, Job Lv %d  ·  %s" % [Game.job_name(), Game.job_level(), str(ji["role"])], 17, Color(0.6, 0.9, 1.0)))
+	var skill_line := "Skills: "
+	for sid in ji["skills"]:
+		var sk: Dictionary = Data.SKILLS[str(sid)]
+		var lock := "" if Game.skill_unlocked(str(sid)) else " (Job Lv %d)" % int(sk["unlock"])
+		skill_line += "%s%s: %s   " % [str(sk["name"]), lock, str(sk["desc"])]
+	content.add_child(Ui.label(skill_line, 14, Ui.MUTED, true))
+	content.add_child(Ui.label("Change job any time at the Job Guild in Bloomhaven.", 14, Ui.MUTED))
+	var pts_color := Ui.ACCENT if Game.stat_points > 0 else Ui.MUTED
+	content.add_child(Ui.label("Stat points to spend: %d" % Game.stat_points, 18, pts_color))
+	for k in Game.STAT_KEYS:
+		var key := str(k)
+		var h := _row()
+		h.add_child(_fixed("%s  %d" % [str(Game.STAT_NAMES[key]), int(Game.stats.get(key, 1))], 110.0, 18))
+		h.add_child(_fixed(str(Game.STAT_HELP[key]), 360.0, 15, Ui.MUTED))
+		var b := Ui.button("+1", Game.raise_stat.bind(key), 70.0)
+		b.disabled = Game.stat_points <= 0 or int(Game.stats.get(key, 1)) >= Game.MAX_STAT
+		h.add_child(b)
+	var d := Game.derived()
+	content.add_child(Ui.label(" ", 8))
+	var lines := [
+		"Max HP %d    Max SP %d    Attack %d    Defense %d" % [int(d["max_hp"]), int(d["max_sp"]), int(d["atk"]), int(d["def"])],
+		"Critical %d%%    Attack speed x%.2f    Skill power x%.2f    Element: %s" % [int(float(d["crit"]) * 100.0), float(d["aspd"]), float(d["skill_power"]), str(d["element"]).capitalize()],
+	]
+	for line in lines:
+		content.add_child(Ui.label(str(line), 16, Ui.TEXT))
+	content.add_child(Ui.label("Respec any time for free at the Statue of Beginnings in town.", 14, Ui.MUTED))
+	if Game.companion_hired:
+		var h2 := _row()
+		h2.add_child(_fixed("Companion: Brann the shield knight", 400.0, 16))
+		h2.add_child(Ui.button("Send Brann back to town", _dismiss_brann, 260.0, 16))
+
+
+func _dismiss_brann() -> void:
+	if Game.main != null:
+		Game.main.set_companion(false)
+	rebuild()
+
+
+# ---------------------------------------------------------------- equipment
+
+func _item_line(id: String) -> String:
+	if id == "":
+		return "(nothing)"
+	var info: Dictionary = Data.item(id)
+	var txt := str(info.get("name", id))
+	var lvl := Game.refine_level(id)
+	if lvl > 0:
+		txt = "+%d %s" % [lvl, txt]
+	if info.has("atk"):
+		txt += "   ATK %d" % (int(info["atk"]) + lvl * 3)
+	if info.has("def"):
+		txt += "   DEF %d" % (int(info["def"]) + lvl * 2)
+	return txt
+
+
+func _build_equipment() -> void:
+	for slot in ["weapon", "armor", "head"]:
+		var slot_id := str(slot)
+		var current := str(Game.equipment.get(slot_id, ""))
+		content.add_child(Ui.label(str(SLOT_NAMES[slot_id]), 15, Ui.MUTED))
+		var h := _row()
+		h.add_child(_fixed(_item_line(current), 420.0, 19, Ui.ACCENT))
+		if slot_id == "head" and current != "":
+			h.add_child(Ui.button("Take off", Game.unequip_head, 120.0, 16))
+		for other in Game.owned_of_type(slot_id):
+			var oid := str(other)
+			if slot_id == "weapon" and str(Data.item(oid).get("wtype", "")) != str(Data.job(Game.job)["wtype"]):
+				continue
+			if oid != current:
+				h.add_child(Ui.button("Wear %s" % Data.item_name(oid), Game.equip.bind(oid), 0.0, 16))
+		if slot_id != "head" and current != "":
+			_build_card_slot(slot_id, current)
+		content.add_child(Ui.label(" ", 6))
+
+
+func _build_card_slot(slot_id: String, item_id: String) -> void:
+	var slotted := str(Game.slotted.get(item_id, ""))
+	var h := _row()
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(24.0, 0.0)
+	h.add_child(spacer)
+	if slotted != "":
+		h.add_child(_fixed("Card: %s — %s" % [Data.item_name(slotted), str(Data.card(slotted).get("desc", ""))], 560.0, 15, Color(0.85, 0.72, 1.0)))
+		h.add_child(Ui.button("Remove", Game.unslot_card.bind(item_id), 110.0, 15))
+		return
+	h.add_child(_fixed("Card slot: empty", 160.0, 15, Ui.MUTED))
+	var any := false
+	for c in Game.cards.keys():
+		var cid := str(c)
+		if str(Data.card(cid).get("slot", "")) == slot_id and int(Game.cards[c]) > 0:
+			h.add_child(Ui.button("Insert %s" % Data.item_name(cid), Game.slot_card.bind(item_id, cid), 0.0, 15))
+			any = true
+	if not any:
+		h.add_child(_fixed("No %s cards yet. Craft them in the Cards tab." % slot_id, 420.0, 14, Ui.MUTED))
+
+
+# ---------------------------------------------------------------- cards
+
+func _build_cards() -> void:
+	content.add_child(Ui.label("Every monster you defeat gives 1 fragment of its card. %d fragments craft the card. Cards can also drop on their own." % Game.FRAGMENTS_PER_CARD, 15, Ui.MUTED, true))
+	for cid in Data.CARDS.keys():
+		var card_id := str(cid)
+		var info: Dictionary = Data.CARDS[cid]
+		var mid := str(info["monster"])
+		var frags := int(Game.fragments.get(mid, 0))
+		var owned := int(Game.cards.get(card_id, 0))
+		var h := _row()
+		var vb := Ui.vbox(2)
+		vb.custom_minimum_size = Vector2(560.0, 0.0)
+		vb.add_child(Ui.label("%s  (%s)" % [str(info["name"]), str(info["slot"])], 18, Color(0.88, 0.76, 1.0)))
+		vb.add_child(Ui.label(str(info["desc"]), 14, Ui.TEXT, true))
+		vb.add_child(Ui.label("Fragments %d / %d     In bag: %d" % [frags, Game.FRAGMENTS_PER_CARD, owned], 14, Ui.MUTED))
+		h.add_child(vb)
+		var b := Ui.button("Craft", Game.craft_card.bind(mid), 110.0)
+		b.disabled = not Game.can_craft(mid)
+		h.add_child(b)
+
+
+# ---------------------------------------------------------------- items
+
+func _build_items() -> void:
+	var any := false
+	for id in Game.items.keys():
+		var item_id := str(id)
+		var count := int(Game.items[id])
+		if count <= 0:
+			continue
+		any = true
+		var info: Dictionary = Data.item(item_id)
+		var h := _row()
+		h.add_child(_fixed("%s  x%d" % [str(info.get("name", item_id)), count], 220.0, 18))
+		h.add_child(_fixed(str(info.get("desc", "")), 420.0, 14, Ui.MUTED))
+		if item_id == "red_potion":
+			h.add_child(Ui.button("Drink", _drink, 100.0, 16))
+	if not any:
+		content.add_child(Ui.label("Your bag is empty.", 16, Ui.MUTED))
+	content.add_child(Ui.label(" ", 6))
+	content.add_child(Ui.label("Gold: %d" % Game.gold, 18, Ui.ACCENT))
+	content.add_child(Ui.label("Monsters defeated: %d     Play time: %d min" % [Game.kills, int(Game.play_time / 60.0)], 15, Ui.MUTED))
+
+
+func _drink() -> void:
+	if Game.main != null and Game.main.player != null and is_instance_valid(Game.main.player):
+		Game.main.player.drink_potion()
+
+
+# ---------------------------------------------------------------- help
+
+func _build_help() -> void:
+	var lines := [
+		["Keyboard", "Move WASD or arrows · Attack J or left click · Roll Space · Skill 1 U or right click · Skill 2 I · Potion Q · Talk E · Menu Tab"],
+		["Gamepad", "Move left stick · Attack X · Roll A · Skill 1 Y · Skill 2 RB · Potion LB · Talk B · Menu Start"],
+		["Touch", "Drag on the left half to move. Buttons on the right for attack, roll, skills, potion and talk."],
+		["Jobs", "Swordsman, Mage, Archer, Acolyte and Thief. Each job levels up on its own and unlocks its second skill at Job Lv 3. Base level and stats are shared."],
+		["Dodging", "Red circles and lines show where an attack will land. Roll through them: rolling makes you briefly immune."],
+		["Elements", "Fire beats Earth, Earth beats Wind, Wind beats Water, Water beats Fire. A Fire Mochi Card makes your sword Fire."],
+		["Refining", "Gaspar the Smith refines gear with Bright Ore. A failed refine never breaks gear and makes the next try more likely."],
+		["Fair play", "This game will never sell power. Everything that helps you win is earned by playing."],
+	]
+	for l in lines:
+		var h := _row()
+		h.add_child(_fixed(str(l[0]), 110.0, 16, Ui.ACCENT))
+		var body := Ui.label(str(l[1]), 15, Ui.TEXT, true)
+		body.custom_minimum_size = Vector2(690.0, 0.0)
+		h.add_child(body)

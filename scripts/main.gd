@@ -1,0 +1,425 @@
+extends Node
+## Runs the game: title screen, map changes, UI, NPC conversations, death and the demo ending.
+
+var world_root: Node2D
+var map: GameMap = null
+var player: Player = null
+var companion: Companion = null
+var ui_layer: CanvasLayer
+var hud: Hud
+var touch: TouchControls
+var dialog: DialogBox
+var menu: GameMenu
+var title: TitleScreen
+var fade: ColorRect
+var changing := false
+var on_title := true
+
+
+func _ready() -> void:
+	add_to_group("main")
+	Game.main = self
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	randomize()
+
+	world_root = Node2D.new()
+	world_root.name = "World"
+	world_root.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(world_root)
+
+	ui_layer = CanvasLayer.new()
+	ui_layer.layer = 10
+	add_child(ui_layer)
+	hud = Hud.new()
+	ui_layer.add_child(hud)
+	touch = TouchControls.new()
+	ui_layer.add_child(touch)
+	dialog = DialogBox.new()
+	ui_layer.add_child(dialog)
+	menu = GameMenu.new()
+	ui_layer.add_child(menu)
+	title = TitleScreen.new()
+	ui_layer.add_child(title)
+	fade = ColorRect.new()
+	fade.color = Color(0.0, 0.0, 0.0, 0.0)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui_layer.add_child(fade)
+
+	Game.toast.connect(hud.add_toast)
+	dialog.closed.connect(_on_dialog_closed)
+	menu.resume_pressed.connect(close_menu)
+	menu.title_pressed.connect(_back_to_title)
+	title.new_game_pressed.connect(_start.bind(false))
+	title.continue_pressed.connect(_start.bind(true))
+	show_title()
+
+
+func _process(_delta: float) -> void:
+	if on_title:
+		return
+	if Input.is_action_just_pressed("toggle_touch"):
+		Game.use_touch = not Game.use_touch
+		touch.visible = Game.use_touch and not get_tree().paused
+	if Input.is_action_just_pressed("menu"):
+		if dialog.is_open:
+			dialog.close()
+		elif menu.is_open:
+			close_menu()
+		elif not changing:
+			open_menu()
+	_update_quest()
+
+
+# ---------------------------------------------------------------- flow
+
+func show_title() -> void:
+	on_title = true
+	Game.in_game = false
+	get_tree().paused = false
+	_clear_world()
+	hud.visible = false
+	touch.visible = false
+	menu.close()
+	dialog.visible = false
+	dialog.is_open = false
+	title.visible = true
+	title.refresh()
+
+
+func _start(load_save: bool) -> void:
+	if load_save:
+		if not Game.load_game():
+			Game.new_game()
+	else:
+		Game.new_game()
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	var target_map := Game.current_map
+	var spawn := "default"
+	if not load_save:
+		target_map = "town"
+		spawn = "start"
+	change_map(target_map, spawn)
+
+
+func _back_to_title() -> void:
+	Game.save_game()
+	close_menu()
+	show_title()
+
+
+func _clear_world() -> void:
+	Fx.clear_layers()
+	Game.boss_ref = null
+	for c in world_root.get_children():
+		world_root.remove_child(c)
+		c.queue_free()
+	map = null
+	player = null
+	companion = null
+
+
+func change_map(map_id: String, spawn_id: String) -> void:
+	if changing:
+		return
+	changing = true
+	touch.release_all()
+	await _fade_to(1.0)
+	_clear_world()
+	map = MapBuilder.build(map_id)
+	world_root.add_child(map)
+	Fx.set_layers(map.entities, map.ground_fx, map.top_fx)
+	player = Player.new()
+	player.position = map.get_spawn(spawn_id)
+	map.entities.add_child(player)
+	player.set_camera_limits(map.bounds)
+	if Game.companion_hired:
+		_spawn_companion()
+	map.spawn_all()
+	Game.current_map = map_id
+	Game.save_game()
+	hud.visible = true
+	touch.visible = Game.use_touch
+	hud.show_map_name(map.display_name)
+	var first_visit := map_id == "town" and not Game.seen_intro
+	if first_visit:
+		Game.seen_intro = true
+		hud.show_controls_hint()
+		Game.toast.emit("Welcome to Bloomhaven! Talk to Elder Mira (the ! above her head).", Ui.ACCENT)
+	if map_id == "grove" and Game.level < 5:
+		Game.toast.emit("The King is strong. Level 6 and Brann's help are recommended.", Color(1.0, 0.7, 0.5))
+	await _fade_to(0.0)
+	changing = false
+	if first_visit:
+		_job_dialog(true)
+
+
+func _fade_to(alpha: float) -> void:
+	var tw := create_tween()
+	tw.tween_property(fade, "color:a", alpha, 0.35)
+	await tw.finished
+
+
+func _spawn_companion() -> void:
+	if map == null or player == null:
+		return
+	companion = Companion.new()
+	companion.position = player.position + Vector2(-40.0, 20.0)
+	map.entities.add_child(companion)
+
+
+func set_companion(hired: bool) -> void:
+	Game.companion_hired = hired
+	if hired:
+		if companion == null or not is_instance_valid(companion):
+			_spawn_companion()
+		for n in get_tree().get_nodes_in_group("interactable"):
+			var npc := n as Npc
+			if npc != null and npc.npc_id == "brann":
+				npc.queue_free()
+	else:
+		if companion != null and is_instance_valid(companion):
+			companion.queue_free()
+		companion = null
+		Game.toast.emit("Brann heads back to town. You can hire him again there.", Ui.MUTED)
+	Game.save_game()
+
+
+func on_player_died() -> void:
+	Game.toast.emit("You were knocked out! Back to town. No EXP lost.", Ui.BAD)
+	await get_tree().create_timer(1.6, false).timeout
+	if on_title:
+		return
+	var d := Game.derived()
+	Game.hp = d["max_hp"]
+	Game.sp = d["max_sp"]
+	change_map("town", "respawn")
+
+
+func on_boss_defeated() -> void:
+	Game.toast.emit("King Mochi defeated!", Ui.ACCENT)
+	Game.save_game()
+	await get_tree().create_timer(3.0, false).timeout
+	if on_title or Game.demo_end_shown:
+		return
+	Game.demo_end_shown = true
+	Game.save_game()
+	var mins := int(Game.play_time / 60.0)
+	var body := "You beat the demo in %d minutes at level %d, defeating %d monsters.\n\nThank you for playing Evergrove! The full game adds more jobs, islands, an Endless Tower and castle battles. It stays free, and nothing that helps you win will ever be sold.\n\nYou can keep exploring: monsters respawn and the King can be fought again." % [mins, Game.level, Game.kills]
+	open_dialog("Demo complete!", body, [
+		{"text": "Keep exploring"},
+		{"text": "Back to title", "action": _back_to_title},
+	])
+
+
+# ---------------------------------------------------------------- menus
+
+func open_menu() -> void:
+	if on_title:
+		return
+	get_tree().paused = true
+	touch.release_all()
+	touch.visible = false
+	menu.open()
+
+
+func close_menu() -> void:
+	menu.close()
+	if not dialog.is_open:
+		get_tree().paused = false
+		touch.visible = Game.use_touch and not on_title
+
+
+func open_dialog(title_text: String, body: String, options: Array) -> void:
+	get_tree().paused = true
+	touch.release_all()
+	touch.visible = false
+	dialog.open(title_text, body, options)
+
+
+func _on_dialog_closed() -> void:
+	if not menu.is_open:
+		get_tree().paused = false
+		touch.visible = Game.use_touch and not on_title
+
+
+func _update_quest() -> void:
+	if Game.boss_kills > 0:
+		if Game.quest_done:
+			hud.quest_text = "Demo complete. Explore, craft cards, refine!"
+		else:
+			hud.quest_text = "Return to Elder Mira for your reward."
+	elif Game.level < 6:
+		hud.quest_text = "Grow stronger in Mochi Meadow (Lv %d/6)" % Game.level
+	else:
+		hud.quest_text = "Defeat King Mochi in the Grove (east)"
+
+
+# ---------------------------------------------------------------- NPCs
+
+func interact(target) -> void:
+	var npc := target as Npc
+	if npc == null or dialog.is_open or menu.is_open:
+		return
+	match npc.npc_id:
+		"elder":
+			_talk_elder(npc)
+		"merchant":
+			_talk_merchant()
+		"smith":
+			_talk_smith()
+		"statue":
+			_talk_statue()
+		"brann":
+			_talk_brann()
+		"guild":
+			_job_dialog(false)
+
+
+func _talk_elder(npc: Npc) -> void:
+	if Game.boss_kills > 0 and not Game.quest_done:
+		Game.quest_done = true
+		npc.has_news = false
+		Game.add_gold(200)
+		Game.add_item("red_potion", 3)
+		Game.save_game()
+		open_dialog("Elder Mira", "You did it! The King Mochi is napping again and our gardens are safe.\n\nTake this: 200 gold and 3 Red Potions. Bloomhaven is proud of you.", [{"text": "Thank you!"}])
+		return
+	if Game.quest_done:
+		open_dialog("Elder Mira", "Our hero! Gaspar can refine your sword with Bright Ore, and Pim always has potions. The Grove is open if you want a rematch.", [{"text": "Bye"}])
+		return
+	var body := "Welcome, young %s. The King Mochi has woken in the Grove east of Mochi Meadow, and his children are squashing our gardens.\n\nGrow strong in the Meadow, then defeat the King. Level 6 is wise, and Brann by the fountain is looking for work. Guild Master Lio can teach you other jobs." % Game.job_name()
+	open_dialog("Elder Mira", body, [
+		{"text": "How do cards work?", "action": _explain_cards},
+		{"text": "How do I fight well?", "action": _explain_combat},
+		{"text": "I'm on it."},
+	])
+
+
+func _explain_cards() -> void:
+	open_dialog("Elder Mira", "Every monster you defeat leaves a fragment of its card. Collect 20 and craft the card in your menu (Cards tab).\n\nSlot a card into your weapon or armor in the Equipment tab. Try the Fire Mochi Card: it makes your sword Fire, and Fire beats Earth monsters like the King!", [{"text": "Got it"}])
+
+
+func _explain_combat() -> void:
+	open_dialog("Elder Mira", "Watch the ground. Red circles and lines show where an attack will land. Roll through them: while rolling, nothing can touch you.\n\nSpend your stat points in the menu. STR hits harder, VIT keeps you standing, AGI makes you quick.", [{"text": "Got it"}])
+
+
+func _talk_merchant() -> void:
+	var goo := Game.item_count("mochi_goo")
+	var options: Array = []
+	options.append({"text": "Buy Red Potion (25 g)", "action": _buy.bind("red_potion", 1, 25), "disabled": Game.gold < 25})
+	options.append({"text": "Buy 5 Red Potions (115 g)", "action": _buy.bind("red_potion", 5, 115), "disabled": Game.gold < 115})
+	for id in [str(Data.job(Game.job)["upgrade"]), "leather_vest", "flower_hat"]:
+		var item_id := str(id)
+		if not Game.owns(item_id):
+			var price := int(Data.item(item_id).get("price", 0))
+			options.append({"text": "Buy %s (%d g)" % [Data.item_name(item_id), price], "action": _buy.bind(item_id, 1, price), "disabled": Game.gold < price})
+	if goo > 0:
+		options.append({"text": "Sell %d Mochi Goo (+%d g)" % [goo, goo * 4], "action": _sell_goo})
+	options.append({"text": "Bye"})
+	open_dialog("Pim the Merchant", "Potions, swords and the cutest hat in town! You have %d gold." % Game.gold, options)
+
+
+func _buy(item_id: String, count: int, price: int) -> void:
+	if Game.spend_gold(price):
+		Game.add_item(item_id, count)
+		var t := str(Data.item(item_id).get("type", ""))
+		if t == "weapon" or t == "armor" or t == "head":
+			Game.toast.emit("Bought %s. Wear it from the menu (Equipment)." % Data.item_name(item_id), Ui.GOOD)
+		else:
+			Game.toast.emit("Bought %d %s." % [count, Data.item_name(item_id)], Ui.GOOD)
+	_talk_merchant()
+
+
+func _sell_goo() -> void:
+	var goo := Game.item_count("mochi_goo")
+	if goo > 0:
+		Game.remove_item("mochi_goo", goo)
+		Game.add_gold(goo * 4)
+		Game.toast.emit("Sold %d Mochi Goo for %d gold." % [goo, goo * 4], Ui.GOOD)
+	_talk_merchant()
+
+
+func _talk_smith() -> void:
+	var options: Array = []
+	var lines := "Bring me Bright Ore and gold and I'll refine your gear. A failed refine never breaks anything, and each failure makes the next try more likely.\n\nYou have %d ore and %d gold." % [Game.item_count("ore"), Game.gold]
+	for slot in ["weapon", "armor"]:
+		var item_id := str(Game.equipment.get(str(slot), ""))
+		if item_id == "":
+			continue
+		var lvl := Game.refine_level(item_id)
+		if lvl >= Game.MAX_REFINE:
+			options.append({"text": "%s is at +%d (max in demo)" % [Data.item_name(item_id), lvl], "disabled": true})
+			continue
+		var ore := Game.refine_cost_ore(item_id)
+		var gold := Game.refine_cost_gold(item_id)
+		var can := Game.item_count("ore") >= ore and Game.gold >= gold
+		options.append({
+			"text": "Refine %s +%d → +%d  (%d%%, %d ore, %d g)" % [Data.item_name(item_id), lvl, lvl + 1, Game.refine_chance(item_id), ore, gold],
+			"action": _refine.bind(item_id),
+			"disabled": not can,
+		})
+	options.append({"text": "Bye"})
+	open_dialog("Gaspar the Smith", lines, options)
+
+
+func _refine(item_id: String) -> void:
+	var result := Game.try_refine(item_id)
+	match result:
+		"success":
+			Game.toast.emit("Success! %s is now +%d." % [Data.item_name(item_id), Game.refine_level(item_id)], Ui.GOOD)
+			if player != null:
+				Fx.burst(player.global_position, Color(1.0, 0.85, 0.3), 60.0, 0.5)
+		"fail":
+			Game.toast.emit("It didn't take. Nothing was lost, and the next try is %d%% likely." % Game.refine_chance(item_id), Color(1.0, 0.75, 0.5))
+		"cost":
+			Game.toast.emit("Not enough ore or gold.", Ui.BAD)
+	_talk_smith()
+
+
+func _talk_statue() -> void:
+	var spent := 0
+	for k in Game.STAT_KEYS:
+		spent += int(Game.stats.get(str(k), 1)) - 1
+	open_dialog("Statue of Beginnings", "A calm voice: \"Every path can be walked again.\"\n\nReset all %d spent stat points? It's free." % spent, [
+		{"text": "Reset my stats", "action": _reset_stats, "disabled": spent == 0},
+		{"text": "Not now"},
+	])
+
+
+func _reset_stats() -> void:
+	Game.reset_stats()
+	Game.toast.emit("Stats reset. Spend your points in the menu.", Ui.GOOD)
+
+
+func _job_dialog(first_time: bool) -> void:
+	var options: Array = []
+	for j in Data.JOB_ORDER:
+		var jid := str(j)
+		var ji: Dictionary = Data.job(jid)
+		var tag := "  (current)" if jid == Game.job else ""
+		var text := "%s, Job Lv %d: %s%s" % [str(ji["name"]), Game.job_level(jid), str(ji["role"]), tag]
+		options.append({"text": text, "action": _pick_job.bind(jid), "disabled": jid == Game.job and not first_time})
+	if not first_time:
+		options.append({"text": "Not now"})
+	var body := "Every job keeps its own job level and unlocks its second skill at Job Lv 3. Your base level, stats and armor come with you. Switching is free, any time.\n\nSwordsman: tough melee.  Mage: ranged magic and freezing.  Archer: longest range.  Acolyte: heals you and Brann.  Thief: fast crits, poison and stealth."
+	if first_time:
+		body = "Welcome to the Job Guild! Pick your first job. You can switch any time by talking to me.\n\n" + body
+	open_dialog("Guild Master Lio", body, options)
+
+
+func _pick_job(jid: String) -> void:
+	if jid != Game.job:
+		Game.change_job(jid)
+		var ji: Dictionary = Data.job(jid)
+		Game.toast.emit("You are now a %s. %s" % [str(ji["name"]), str(ji["desc"])], Color(0.6, 0.9, 1.0))
+		Game.save_game()
+
+
+func _talk_brann() -> void:
+	open_dialog("Brann", "Name's Brann. Shield knight, between jobs. I'll keep the monsters busy while you do the hitting.\n\nNo charge, friend. Just share the snacks.", [
+		{"text": "Join me, Brann!", "action": set_companion.bind(true)},
+		{"text": "Maybe later"},
+	])
