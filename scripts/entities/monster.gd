@@ -1,9 +1,15 @@
 class_name Monster
 extends Entity
-## Field monsters. Three behaviours:
+## Field monsters. Behaviours:
 ##   hopper  - hops toward you, then slams the ground around itself
-##   shooter - stands still, aims a line, then fires a thorn
+##   shooter - aims a line (or a fan of 3), then fires; "mobile" ones keep their distance
 ##   charger - circles you, aims a line, then dashes through it
+##   spore   - waddles up and puffs a poison cloud around itself
+##   brute   - walks up and smashes a wide strip in front of it
+##   caster  - keeps away and drops blasts on the spot where you stand
+
+## Emitted for each smaller monster a splitting monster leaves behind.
+signal split_spawned(bit)
 
 var kind := "mochi"
 var info := {}
@@ -28,20 +34,31 @@ var alert_time := 0.0
 var dash_hit := false
 var respawns := true
 var drop_scale := 1.0
+var xp_bonus := 1.0
+var gold_scale := 1.0
 var leash := 520.0
 
 
-func setup(kind_id: String, pos: Vector2) -> void:
+## lvl = 0 keeps the monster at its normal (story) level.
+## A higher level scales HP, attack, defense, XP and gold on the growth curve.
+func setup(kind_id: String, pos: Vector2, lvl: int = 0) -> void:
 	kind = kind_id
 	info = Data.monster(kind_id)
 	ai = str(info["ai"])
 	display_name = str(info["name"])
-	max_hp = float(info["hp"])
+	var base_lv := int(info.get("level", 1))
+	level = base_lv if lvl <= 0 else lvl
+	var hp_mult := CombatMath.monster_hp_scale(level) / CombatMath.monster_hp_scale(base_lv)
+	var atk_mult := CombatMath.monster_atk_scale(level) / CombatMath.monster_atk_scale(base_lv)
+	var def_mult := CombatMath.def_k(level) / CombatMath.def_k(base_lv)
+	var xp_mult := CombatMath.xp_scale(level) / CombatMath.xp_scale(base_lv)
+	gold_scale = pow(float(level) / float(base_lv), 0.8)
+	max_hp = float(info["hp"]) * hp_mult
 	hp = max_hp
-	atk = float(info["atk"])
-	def_value = float(info["def"])
+	atk = float(info["atk"]) * atk_mult
+	def_value = float(info["def"]) * def_mult
 	speed = float(info["speed"])
-	xp_reward = int(info["xp"])
+	xp_reward = int(float(info["xp"]) * xp_mult)
 	element = str(info["element"])
 	race = str(info["race"])
 	body_color = info["color"]
@@ -79,6 +96,12 @@ func _physics_process(delta: float) -> void:
 			_ai_shooter(delta)
 		"charger":
 			_ai_charger(delta)
+		"spore":
+			_ai_spore(delta)
+		"brute":
+			_ai_brute(delta)
+		"caster":
+			_ai_caster(delta)
 		_:
 			_ai_custom(delta)
 	velocity += _separation()
@@ -188,25 +211,44 @@ func _ai_hopper(_delta: float) -> void:
 				wait_time = 0.2
 
 
+func _shot_dirs() -> Array:
+	var n := int(info.get("spread", 1))
+	var out: Array = []
+	for i in n:
+		var off := (float(i) - float(n - 1) * 0.5) * 0.28
+		out.append(aim_dir.rotated(off))
+	return out
+
+
 func _ai_shooter(_delta: float) -> void:
 	velocity = Vector2.ZERO
+	var mobile := bool(info.get("mobile", false))
 	match state:
 		"idle":
+			if mobile and target != null:
+				var to: Vector2 = target.global_position - global_position
+				var want := (to.length() - 200.0)
+				velocity = to.normalized() * clampf(want * 2.0, -speed, speed) + to.normalized().orthogonal() * speed * 0.3
 			if target != null and attack_cd <= 0.0 and _dist_to_target() < 330.0:
 				aim_dir = (target.global_position - global_position).normalized()
-				var t := Fx.telegraph_line(global_position, aim_dir, 330.0, 16.0, 0.7, 0.0, element, "player_side", self)
-				t.deals_damage = false
+				for d in _shot_dirs():
+					var t := Fx.telegraph_line(global_position, d, 330.0, 14.0, 0.7, 0.0, element, "player_side", self)
+					t.deals_damage = false
 				_enter("windup")
 		"windup":
 			if state_time >= 0.7:
-				var p := Projectile.new()
-				p.position = global_position + aim_dir * radius
-				p.vel = aim_dir * 430.0
-				p.life = 0.85
-				p.damage = atk * 1.2
-				p.element = element
-				p.color = Color(0.5, 0.85, 0.35)
-				Fx.add_entity(p)
+				for d in _shot_dirs():
+					var dir: Vector2 = d
+					var p := Projectile.new()
+					p.position = global_position + dir * radius
+					p.vel = dir * 430.0
+					p.life = 0.85
+					p.damage = atk * 1.2
+					p.element = element
+					p.color = Color(1.0, 0.55, 0.25) if element == "fire" else Color(0.5, 0.85, 0.35)
+					if element == "fire":
+						p.style = "orb"
+					Fx.add_entity(p)
 				attack_cd = 2.3
 				_enter("recover")
 		"recover":
@@ -259,6 +301,75 @@ func _ai_charger(_delta: float) -> void:
 				_enter("idle")
 
 
+func _walk_to_target(spd: float) -> void:
+	if target == null:
+		if global_position.distance_to(home) > 60.0:
+			velocity = (home - global_position).normalized() * spd * 0.6
+		return
+	velocity = (target.global_position - global_position).normalized() * spd
+
+
+func _ai_spore(_delta: float) -> void:
+	velocity = Vector2.ZERO
+	match state:
+		"idle":
+			_walk_to_target(speed)
+			if target != null and attack_cd <= 0.0 and _dist_to_target() < 60.0 + radius:
+				var t := Fx.telegraph_circle(global_position, 70.0, 0.8, atk, element, "player_side", self)
+				t.poison_ticks = 4
+				t.color = Color(0.7, 0.4, 0.9)
+				_enter("windup")
+		"windup":
+			if state_time >= 0.8:
+				Fx.burst(global_position, Color(0.75, 0.55, 0.95), 70.0, 0.5)
+				attack_cd = 3.0
+				_enter("recover")
+		"recover":
+			if state_time >= 0.5:
+				_enter("idle")
+
+
+func _ai_brute(_delta: float) -> void:
+	velocity = Vector2.ZERO
+	match state:
+		"idle":
+			_walk_to_target(speed)
+			if target != null and attack_cd <= 0.0 and _dist_to_target() < 70.0 + radius:
+				aim_dir = (target.global_position - global_position).normalized()
+				Fx.telegraph_line(global_position - aim_dir * 10.0, aim_dir, 120.0, 64.0, 0.75, atk * 1.6, element, "player_side", self)
+				_enter("windup")
+		"windup":
+			if state_time >= 0.75:
+				Fx.shake(2.5)
+				attack_cd = 2.0
+				_enter("recover")
+		"recover":
+			if state_time >= 0.5:
+				_enter("idle")
+
+
+func _ai_caster(_delta: float) -> void:
+	velocity = Vector2.ZERO
+	match state:
+		"idle":
+			if target != null:
+				var to: Vector2 = target.global_position - global_position
+				var want := to.length() - 220.0
+				velocity = to.normalized() * clampf(want * 2.0, -speed, speed) + to.normalized().orthogonal() * speed * 0.4
+				if attack_cd <= 0.0 and to.length() < 340.0:
+					Fx.telegraph_circle(target.global_position, 55.0, 0.9, atk * 1.3, element, "player_side", self)
+					_enter("windup")
+			else:
+				_walk_to_target(speed)
+		"windup":
+			if state_time >= 0.9:
+				attack_cd = 2.6
+				_enter("recover")
+		"recover":
+			if state_time >= 0.4:
+				_enter("idle")
+
+
 func _ai_custom(_delta: float) -> void:
 	velocity = Vector2.ZERO
 
@@ -267,16 +378,28 @@ func _ai_custom(_delta: float) -> void:
 
 func _on_death() -> void:
 	Game.kills += 1
-	Game.gain_xp(maxi(1, int(float(xp_reward) * drop_scale)))
+	Game.gain_xp(maxi(1, int(float(xp_reward) * drop_scale * xp_bonus)))
 	var g: Array = info["gold"]
-	var gold_amt := int(float(randi_range(int(g[0]), int(g[1]))) * drop_scale)
+	var gold_amt := int(float(randi_range(int(g[0]), int(g[1]))) * drop_scale * gold_scale)
 	if gold_amt > 0:
 		LootDrop.spawn(global_position, "gold", "", gold_amt)
 	for entry in info["loot"]:
 		if randf() < float(entry[1]) * drop_scale:
 			LootDrop.spawn(global_position, "item", str(entry[0]), 1)
-	Game.add_fragment(kind)
-	Fx.text(global_position + Vector2(0.0, -52.0), "+1 %s fragment" % display_name, Color(0.82, 0.72, 1.0), 13)
+	var frag := str(info.get("fragment", kind))
+	Game.add_fragment(frag)
+	Fx.text(global_position + Vector2(0.0, -52.0), "+1 %s fragment" % str(Data.monster(frag).get("name", display_name)), Color(0.82, 0.72, 1.0), 13)
+	var split := str(info.get("splits_into", ""))
+	if split != "":
+		for i in 2:
+			var bit := Monster.new()
+			bit.setup(split, global_position + Vector2(-14.0 + 28.0 * float(i), 0.0), maxi(1, level - 1))
+			bit.respawns = false
+			bit.provoked = true
+			bit.xp_bonus = xp_bonus
+			bit.knock_velocity = Vector2(-120.0 + 240.0 * float(i), -40.0)
+			split_spawned.emit(bit)
+			Fx.add_entity(bit)
 	if randf() < 0.02:
 		LootDrop.spawn(global_position, "card", str(info["card"]), 1)
 	Fx.burst(global_position, body_color, radius * 2.4, 0.4)
@@ -292,12 +415,32 @@ func _draw() -> void:
 			_draw_thornling(c)
 		"buzzbee":
 			_draw_bee(c)
+		"hopkin":
+			_draw_hopkin(c)
+		"shroomp":
+			_draw_shroomp(c)
+		"pebblet":
+			_draw_pebblet(c)
+		"cactling":
+			_draw_cactling(c)
+		"clackle":
+			_draw_clackle(c)
+		"wisp":
+			_draw_wisp(c)
+		"nightwing":
+			_draw_nightwing(c)
+		"skelly_pup":
+			_draw_skelly(c)
+		"ember_imp":
+			_draw_imp(c)
 		_:
 			_draw_mochi_default(c)
 	draw_status_effects()
 	if alert_time > 0.0:
 		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 16.0), "!", 20, Color(1.0, 0.85, 0.3))
 	draw_hp_bar(-radius * 2.0 - 8.0)
+	if hp_bar_timer > 0.0:
+		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 12.0), "Lv %d" % level, 11, Color(0.9, 0.9, 1.0))
 
 
 func _draw_mochi_default(c: Color) -> void:
@@ -319,6 +462,11 @@ func _draw_mochi_default(c: Color) -> void:
 		sx = 0.85
 		sy = 1.2
 	draw_mochi(radius, lift, sx, sy, 0.0, c, angry, false)
+	if kind == "twin_mochi":
+		var top := Vector2(radius * 0.55, -radius * 1.35 - lift)
+		DrawUtil.ellipse_outlined(self, top, radius * 0.45, radius * 0.38, c.lightened(0.1), DrawUtil.OUTLINE, 1.5)
+		DrawUtil.ellipse(self, top + Vector2(-radius * 0.15, 0.0), 1.2, 1.8, DrawUtil.OUTLINE)
+		DrawUtil.ellipse(self, top + Vector2(radius * 0.15, 0.0), 1.2, 1.8, DrawUtil.OUTLINE)
 	if kind == "fire_mochi":
 		var f := sin(anim * 14.0) * 1.5
 		var top := Vector2(0.0, -radius * 1.25 - lift)
@@ -415,4 +563,241 @@ func _draw_bee(c: Color) -> void:
 	])
 	draw_colored_polygon(sting, DrawUtil.OUTLINE)
 	DrawUtil.ellipse(self, Vector2(radius * 0.55, -radius * 0.15), radius * 0.13, radius * 0.2, DrawUtil.OUTLINE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+
+# ---------------------------------------------------------------- new monster art
+
+func _face_side() -> float:
+	if target != null and is_instance_valid(target):
+		return 1.0 if target.global_position.x >= global_position.x else -1.0
+	return 1.0 if move_dir.x >= 0.0 else -1.0
+
+
+func _walk_bob() -> float:
+	if velocity.length() > 5.0:
+		return absf(sin(anim * 9.0)) * 2.0
+	return 0.0
+
+
+func _draw_hopkin(c: Color) -> void:
+	var r := radius
+	var lift := 0.0
+	if state == "hop":
+		lift = sin(hop_t * PI) * 12.0
+	var y := -lift
+	var side := _face_side()
+	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r)
+	DrawUtil.ellipse_outlined(self, Vector2(side * r * 0.2, -r * 1.75 + y), r * 0.3, r * 0.8, c, DrawUtil.OUTLINE, 1.5)
+	DrawUtil.ellipse_outlined(self, Vector2(side * r * 0.75, -r * 1.65 + y), r * 0.3, r * 0.8, c, DrawUtil.OUTLINE, 1.5)
+	DrawUtil.ellipse(self, Vector2(side * r * 0.2, -r * 1.7 + y), r * 0.13, r * 0.55, Color(1.0, 0.7, 0.78))
+	DrawUtil.ellipse(self, Vector2(side * r * 0.75, -r * 1.6 + y), r * 0.13, r * 0.55, Color(1.0, 0.7, 0.78))
+	DrawUtil.circle_outlined(self, Vector2(-side * r * 1.05, y), r * 0.3, Color.WHITE, DrawUtil.OUTLINE, 1.5)
+	DrawUtil.ellipse_outlined(self, Vector2(0.0, y), r * 1.1, r * 0.85, c)
+	var head := Vector2(side * r * 0.55, -r * 0.65 + y)
+	DrawUtil.circle_outlined(self, head, r * 0.65, c)
+	DrawUtil.ellipse(self, head + Vector2(side * r * 0.25, -r * 0.05), r * 0.1, r * 0.17, DrawUtil.OUTLINE)
+	draw_circle(head + Vector2(side * r * 0.55, r * 0.12), r * 0.1, Color(1.0, 0.55, 0.65))
+
+
+func _draw_shroomp(c: Color) -> void:
+	var r := radius
+	var bob := _walk_bob()
+	var puff := 1.0
+	if state == "windup":
+		puff = 1.0 + 0.3 * clampf(state_time / 0.8, 0.0, 1.0)
+	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r)
+	var stem := Rect2(-r * 0.55, -r * 0.6 - bob, r * 1.1, r * 1.3)
+	draw_rect(stem, Color(0.98, 0.92, 0.8))
+	draw_rect(stem, DrawUtil.OUTLINE, false, 2.0)
+	DrawUtil.ellipse(self, Vector2(-r * 0.22, -r * 0.05 - bob), r * 0.09, r * 0.15, DrawUtil.OUTLINE)
+	DrawUtil.ellipse(self, Vector2(r * 0.22, -r * 0.05 - bob), r * 0.09, r * 0.15, DrawUtil.OUTLINE)
+	var center := Vector2(0.0, -r * 0.55 - bob)
+	var cap := PackedVector2Array()
+	for i in 17:
+		var a := PI + PI * float(i) / 16.0
+		cap.append(center + Vector2(cos(a) * r * 1.4 * puff, sin(a) * r * 1.05 * puff))
+	draw_colored_polygon(cap, c)
+	cap.append(cap[0])
+	draw_polyline(cap, DrawUtil.OUTLINE, 2.0, true)
+	draw_circle(center + Vector2(-r * 0.6, -r * 0.4) * puff, r * 0.2, Color(1.0, 0.97, 0.92))
+	draw_circle(center + Vector2(r * 0.15, -r * 0.75) * puff, r * 0.24, Color(1.0, 0.97, 0.92))
+	draw_circle(center + Vector2(r * 0.75, -r * 0.3) * puff, r * 0.16, Color(1.0, 0.97, 0.92))
+
+
+func _draw_pebblet(c: Color) -> void:
+	var r := radius
+	var bob := _walk_bob()
+	var side := _face_side()
+	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 1.15)
+	var center := Vector2(0.0, -r * 0.55 - bob)
+	var radii := [1.0, 0.86, 1.05, 0.9, 1.0, 0.88, 1.03, 0.92]
+	var rock := PackedVector2Array()
+	for i in radii.size():
+		var a := TAU * float(i) / float(radii.size()) + 0.2
+		rock.append(center + Vector2(cos(a), sin(a) * 0.9) * r * 1.1 * float(radii[i]))
+	var arm_y := -r * 0.25
+	var arm_x := side * r * 1.25
+	if state == "windup":
+		arm_y = -r * 1.4
+		arm_x = side * r * 0.9
+	DrawUtil.circle_outlined(self, Vector2(-side * r * 1.2, -r * 0.25 - bob), r * 0.42, c.darkened(0.1))
+	draw_colored_polygon(rock, c)
+	rock.append(rock[0])
+	draw_polyline(rock, DrawUtil.OUTLINE, 2.0, true)
+	DrawUtil.ellipse(self, center + Vector2(-r * 0.2, -r * 0.85), r * 0.5, r * 0.18, Color(0.45, 0.7, 0.4))
+	draw_circle(center + Vector2(side * r * 0.15 - r * 0.25, -r * 0.1), r * 0.13, Color(1.0, 0.9, 0.4))
+	draw_circle(center + Vector2(side * r * 0.15 + r * 0.25, -r * 0.1), r * 0.13, Color(1.0, 0.9, 0.4))
+	DrawUtil.circle_outlined(self, Vector2(arm_x, arm_y - bob), r * 0.45, c.darkened(0.05))
+
+
+func _draw_cactling(c: Color) -> void:
+	var r := radius
+	var sway := sin(anim * 2.0) * 0.06
+	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 0.9)
+	draw_set_transform(Vector2.ZERO, sway, Vector2.ONE)
+	DrawUtil.ellipse_outlined(self, Vector2(-r * 0.85, -r * 0.9), r * 0.25, r * 0.45, c.darkened(0.1))
+	DrawUtil.ellipse_outlined(self, Vector2(r * 0.85, -r * 1.15), r * 0.25, r * 0.45, c.darkened(0.1))
+	DrawUtil.ellipse_outlined(self, Vector2(0.0, -r * 0.8), r * 0.65, r * 1.15, c)
+	for i in 6:
+		var p := Vector2(-r * 0.4 + r * 0.8 * float(i % 2), -r * 1.5 + r * 0.45 * float(i / 2))
+		draw_line(p, p + Vector2(-3.0 if i % 2 == 0 else 3.0, -2.0), Color(1.0, 0.98, 0.85), 1.5)
+	var top := Vector2(0.0, -r * 1.95)
+	for i in 5:
+		draw_circle(top + Vector2.from_angle(TAU * float(i) / 5.0) * 3.0, 2.6, Color(1.0, 0.55, 0.75))
+	draw_circle(top, 2.0, Color(1.0, 0.9, 0.35))
+	DrawUtil.ellipse(self, Vector2(-r * 0.25, -r * 0.9), r * 0.09, r * 0.15, DrawUtil.OUTLINE)
+	DrawUtil.ellipse(self, Vector2(r * 0.25, -r * 0.9), r * 0.09, r * 0.15, DrawUtil.OUTLINE)
+	var open := 0.05
+	if state == "windup":
+		open = 0.05 + 0.2 * clampf(state_time / 0.7, 0.0, 1.0)
+	DrawUtil.ellipse(self, Vector2(0.0, -r * 0.55), r * 0.2, r * open + 1.0, Color(0.35, 0.12, 0.15))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_clackle(c: Color) -> void:
+	var r := radius
+	var side := _face_side()
+	var bob := _walk_bob()
+	DrawUtil.shadow(self, Vector2(0.0, r * 0.7), r * 1.3)
+	for i in 3:
+		var lx := -r * 0.6 + r * 0.6 * float(i)
+		var wig := sin(anim * 14.0 + float(i)) * 2.0
+		draw_line(Vector2(lx - r * 0.3, -r * 0.2 - bob), Vector2(lx - r * 0.75, r * 0.5 + wig), DrawUtil.OUTLINE, 2.0)
+		draw_line(Vector2(lx + r * 0.3, -r * 0.2 - bob), Vector2(lx + r * 0.75, r * 0.5 - wig), DrawUtil.OUTLINE, 2.0)
+	DrawUtil.ellipse_outlined(self, Vector2(0.0, -r * 0.4 - bob), r * 1.2, r * 0.72, c)
+	var snap := 0.0
+	if state == "windup" or state == "dash":
+		snap = absf(sin(anim * 20.0)) * 0.5
+	for sgn in [-1.0, 1.0]:
+		var cp := Vector2(float(sgn) * r * 1.4, -r * 0.85 - bob)
+		DrawUtil.circle_outlined(self, cp, r * 0.5, c.lightened(0.05))
+		draw_line(cp, cp + Vector2(float(sgn) * r * 0.5, -r * (0.15 + snap)), DrawUtil.OUTLINE, 2.0)
+	draw_line(Vector2(-r * 0.3, -r * 0.9 - bob), Vector2(-r * 0.35, -r * 1.45 - bob), DrawUtil.OUTLINE, 2.0)
+	draw_line(Vector2(r * 0.3, -r * 0.9 - bob), Vector2(r * 0.35, -r * 1.45 - bob), DrawUtil.OUTLINE, 2.0)
+	DrawUtil.circle_outlined(self, Vector2(-r * 0.35 + side * 1.5, -r * 1.55 - bob), r * 0.18, Color.WHITE, DrawUtil.OUTLINE, 1.5)
+	DrawUtil.circle_outlined(self, Vector2(r * 0.35 + side * 1.5, -r * 1.55 - bob), r * 0.18, Color.WHITE, DrawUtil.OUTLINE, 1.5)
+
+
+func _draw_wisp(c: Color) -> void:
+	var r := radius
+	var lift := 14.0 + sin(anim * 4.0) * 4.0
+	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 0.8)
+	draw_set_transform(Vector2(0.0, -lift), 0.0, Vector2.ONE)
+	draw_circle(Vector2.ZERO, r * 1.8, Color(c.r, c.g, c.b, 0.18))
+	var body := PackedVector2Array()
+	for i in 13:
+		var a := PI * float(i) / 12.0
+		body.append(Vector2(cos(a) * r, sin(a) * r))
+	body.append(Vector2(sin(anim * 9.0) * 3.0, -r * 2.1))
+	draw_colored_polygon(body, c)
+	var inner := PackedVector2Array()
+	for i in 13:
+		var a2 := PI * float(i) / 12.0
+		inner.append(Vector2(cos(a2) * r * 0.55, sin(a2) * r * 0.55 + r * 0.15))
+	inner.append(Vector2(sin(anim * 11.0) * 2.0, -r * 1.1))
+	draw_colored_polygon(inner, Color(0.92, 0.97, 1.0, 0.85))
+	DrawUtil.ellipse(self, Vector2(-r * 0.3, r * 0.1), r * 0.1, r * 0.16, DrawUtil.OUTLINE)
+	DrawUtil.ellipse(self, Vector2(r * 0.3, r * 0.1), r * 0.1, r * 0.16, DrawUtil.OUTLINE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_nightwing(c: Color) -> void:
+	var r := radius
+	var lift := 16.0 + sin(anim * 7.0) * 3.0
+	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 0.9)
+	draw_set_transform(Vector2(0.0, -lift), 0.0, Vector2.ONE)
+	var f := sin(anim * 18.0) * r * 0.6
+	for sgn in [-1.0, 1.0]:
+		var sx: float = sgn
+		var wing := PackedVector2Array([
+			Vector2(sx * r * 0.5, 0.0), Vector2(sx * r * 2.2, -r * 0.8 - f), Vector2(sx * r * 1.6, r * 0.3),
+			Vector2(sx * r * 1.1, -r * 0.1), Vector2(sx * r * 0.8, r * 0.4),
+		])
+		draw_colored_polygon(wing, c.darkened(0.2))
+		wing.append(wing[0])
+		draw_polyline(wing, DrawUtil.OUTLINE, 1.5, true)
+	DrawUtil.circle_outlined(self, Vector2.ZERO, r * 0.8, c)
+	var ear_l := PackedVector2Array([Vector2(-r * 0.55, -r * 0.4), Vector2(-r * 0.35, -r * 1.05), Vector2(-r * 0.1, -r * 0.6)])
+	var ear_r := PackedVector2Array([Vector2(r * 0.55, -r * 0.4), Vector2(r * 0.35, -r * 1.05), Vector2(r * 0.1, -r * 0.6)])
+	draw_colored_polygon(ear_l, c)
+	draw_colored_polygon(ear_r, c)
+	draw_circle(Vector2(-r * 0.28, -r * 0.1), r * 0.13, Color(1.0, 0.3, 0.35))
+	draw_circle(Vector2(r * 0.28, -r * 0.1), r * 0.13, Color(1.0, 0.3, 0.35))
+	draw_colored_polygon(PackedVector2Array([Vector2(-r * 0.2, r * 0.3), Vector2(-r * 0.12, r * 0.55), Vector2(-r * 0.04, r * 0.3)]), Color.WHITE)
+	draw_colored_polygon(PackedVector2Array([Vector2(r * 0.04, r * 0.3), Vector2(r * 0.12, r * 0.55), Vector2(r * 0.2, r * 0.3)]), Color.WHITE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_skelly(c: Color) -> void:
+	var r := radius
+	var side := _face_side()
+	var bob := _walk_bob()
+	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 1.2)
+	for i in 4:
+		var lx := -r * 0.8 + r * 0.53 * float(i)
+		var step := sin(anim * 12.0 + float(i) * 1.6) * 2.5 if velocity.length() > 5.0 else 0.0
+		draw_line(Vector2(lx, -r * 0.3 - bob), Vector2(lx + step, r * 0.6), DrawUtil.OUTLINE, 4.0)
+		draw_line(Vector2(lx, -r * 0.3 - bob), Vector2(lx + step, r * 0.6), c, 2.0)
+	draw_line(Vector2(-side * r * 1.0, -r * 0.5 - bob), Vector2(-side * r * 1.6, -r * 1.0 - bob), c, 3.0, true)
+	DrawUtil.ellipse_outlined(self, Vector2(0.0, -r * 0.45 - bob), r * 1.0, r * 0.5, Color(c.r, c.g, c.b, 0.35))
+	for i in 3:
+		var rx := -r * 0.5 + r * 0.5 * float(i)
+		draw_line(Vector2(rx, -r * 0.85 - bob), Vector2(rx, -r * 0.05 - bob), c, 2.5)
+	var head := Vector2(side * r * 1.05, -r * 0.95 - bob)
+	if state == "windup":
+		head += Vector2(side * 3.0, -2.0)
+	DrawUtil.ellipse_outlined(self, head, r * 0.6, r * 0.48, c)
+	DrawUtil.ellipse_outlined(self, head + Vector2(side * r * 0.5, r * 0.15), r * 0.3, r * 0.22, c, DrawUtil.OUTLINE, 1.5)
+	draw_circle(head + Vector2(side * r * 0.1 - r * 0.15, -r * 0.05), r * 0.13, Color(0.2, 0.15, 0.3))
+	draw_circle(head + Vector2(side * r * 0.1 + r * 0.15, -r * 0.05), r * 0.13, Color(0.2, 0.15, 0.3))
+	var ear := PackedVector2Array([head + Vector2(-side * r * 0.4, -r * 0.3), head + Vector2(-side * r * 0.55, -r * 0.85), head + Vector2(-side * r * 0.1, -r * 0.4)])
+	draw_colored_polygon(ear, c)
+
+
+func _draw_imp(c: Color) -> void:
+	var r := radius
+	var lift := 6.0 + sin(anim * 5.0) * 2.0
+	var side := _face_side()
+	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 0.9)
+	draw_set_transform(Vector2(0.0, -lift), 0.0, Vector2.ONE)
+	var f := sin(anim * 16.0) * r * 0.3
+	for sgn in [-1.0, 1.0]:
+		var sx: float = sgn
+		var wing := PackedVector2Array([Vector2(sx * r * 0.6, -r * 0.3), Vector2(sx * r * 1.5, -r * 1.0 - f), Vector2(sx * r * 1.2, 0.0)])
+		draw_colored_polygon(wing, c.darkened(0.35))
+	draw_line(Vector2(-side * r * 0.7, r * 0.4), Vector2(-side * r * 1.4, r * 0.1), c.darkened(0.2), 2.5, true)
+	draw_colored_polygon(PackedVector2Array([Vector2(-side * r * 1.4, r * 0.1) + Vector2(0.0, -4.0), Vector2(-side * r * 1.4, r * 0.1) + Vector2(-side * 6.0, 0.0), Vector2(-side * r * 1.4, r * 0.1) + Vector2(0.0, 4.0)]), c.darkened(0.2))
+	DrawUtil.circle_outlined(self, Vector2.ZERO, r, c)
+	var horn_l := PackedVector2Array([Vector2(-r * 0.65, -r * 0.55), Vector2(-r * 0.8, -r * 1.35), Vector2(-r * 0.3, -r * 0.8)])
+	var horn_r := PackedVector2Array([Vector2(r * 0.65, -r * 0.55), Vector2(r * 0.8, -r * 1.35), Vector2(r * 0.3, -r * 0.8)])
+	draw_colored_polygon(horn_l, Color(1.0, 0.9, 0.6))
+	draw_colored_polygon(horn_r, Color(1.0, 0.9, 0.6))
+	draw_circle(Vector2(side * r * 0.15 - r * 0.3, -r * 0.15), r * 0.14, Color(1.0, 0.92, 0.3))
+	draw_circle(Vector2(side * r * 0.15 + r * 0.3, -r * 0.15), r * 0.14, Color(1.0, 0.92, 0.3))
+	draw_arc(Vector2(side * r * 0.15, r * 0.2), r * 0.35, 0.3, PI - 0.3, 10, DrawUtil.OUTLINE, 2.0, true)
+	if state == "windup":
+		var glow := clampf(state_time / 0.7, 0.0, 1.0)
+		draw_circle(Vector2(side * r * 1.1, 0.0), r * 0.5 * glow, Color(1.0, 0.6, 0.2, 0.8))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

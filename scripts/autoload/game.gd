@@ -7,9 +7,10 @@ signal leveled_up(new_level: int)
 signal job_changed(job_id: String)
 
 const SAVE_PATH := "user://evergrove_save.json"
-const MAX_LEVEL := 10
+const MAX_LEVEL := 500
 const MAX_JOB_LEVEL := 10
-const MAX_STAT := 30
+const MAX_STAT := 999
+const MAX_WEAPON_LEVEL := 100
 const POINTS_PER_LEVEL := 4
 const FRAGMENTS_PER_CARD := 20
 const MAX_REFINE := 5
@@ -19,11 +20,11 @@ const STAT_NAMES := {
 }
 const STAT_HELP := {
 	"str": "Attack for Swordsman and Acolyte",
-	"agi": "Attack speed for all; attack for Thief",
+	"agi": "Attack and move speed for all; attack for Thief",
 	"vit": "+12 max HP, +1 defense",
 	"int": "More SP, skill power and healing; attack for Mage",
 	"dex": "Shorter cooldowns; attack for Archer",
-	"luk": "+1% critical chance",
+	"luk": "Critical chance (up to +70%)",
 }
 const REFINE_BASE_CHANCE := [100, 90, 75, 60, 50]
 
@@ -36,6 +37,9 @@ var job := "swordsman"
 var job_levels := {}
 var job_xp := {}
 var job_weapons := {}
+var weapon_levels := {}
+var tower_floor := 1
+var tower_best := 0
 var items := {}
 var owned := {}
 var equipment := {}
@@ -86,6 +90,9 @@ func new_game() -> void:
 	job_levels = {}
 	job_xp = {}
 	job_weapons = {}
+	weapon_levels = {}
+	tower_floor = 1
+	tower_best = 0
 	items = {"red_potion": 3}
 	owned = {"cloth_tunic": true}
 	for j in Data.JOB_ORDER:
@@ -124,7 +131,8 @@ func save_game() -> void:
 		"version": 1,
 		"level": level, "xp": xp, "stat_points": stat_points, "stats": stats,
 		"gold": gold, "job": job, "job_levels": job_levels, "job_xp": job_xp,
-		"job_weapons": job_weapons, "items": items, "owned": owned, "equipment": equipment,
+		"job_weapons": job_weapons, "weapon_levels": weapon_levels,
+		"tower_floor": tower_floor, "tower_best": tower_best, "items": items, "owned": owned, "equipment": equipment,
 		"refine": refine, "refine_pity": refine_pity, "slotted": slotted,
 		"cards": cards, "fragments": fragments, "companion_hired": companion_hired,
 		"boss_kills": boss_kills, "quest_done": quest_done, "hp": hp, "sp": sp,
@@ -167,6 +175,9 @@ func load_game() -> bool:
 		job_xp[jid] = saved_xp[jid]
 	for jid in saved_weapons:
 		job_weapons[jid] = saved_weapons[jid]
+	weapon_levels = _int_dict(data.get("weapon_levels", {}))
+	tower_floor = maxi(1, int(data.get("tower_floor", 1)))
+	tower_best = int(data.get("tower_best", 0))
 	job = str(data.get("job", "swordsman"))
 	if not Data.JOBS.has(job):
 		job = "swordsman"
@@ -238,22 +249,28 @@ func derived() -> Dictionary:
 	var ji: Dictionary = Data.job(job)
 	var main_stat := float(stats.get(str(ji["atk_stat"]), 1))
 
+	var g := CombatMath.growth(level)
+	var w_lv := float(weapon_levels.get(weapon_id, 0))
+
+	# Above level 10 everything big is multiplied by the growth curve (g).
+	# Speed, crit and cooldowns use soft caps so huge stats can't break them.
 	var d := {}
-	d["max_hp"] = (80.0 + s_vit * 12.0 + lv * 10.0) * float(ji["hp_mult"])
+	d["max_hp"] = (80.0 + s_vit * 12.0 + lv * 10.0) * float(ji["hp_mult"]) * g
 	d["max_sp"] = (30.0 + s_int * 6.0 + lv * 3.0) * float(ji["sp_mult"])
-	d["atk"] = float(w.get("atk", 0)) + w_ref * 3.0 + main_stat * 3.0 + s_str * 0.5 + lv
+	d["atk"] = ((float(w.get("atk", 0)) + w_ref * 3.0) * (1.0 + w_lv * 0.05) + main_stat * 3.0 + s_str * 0.5 + lv) * g
 	d["def"] = float(a.get("def", 0)) + a_ref * 2.0 + s_vit
-	d["crit"] = 0.03 + s_luk * 0.01 + float(ji["crit_bonus"])
-	d["heal_power"] = 40.0 + s_int * 8.0 + lv * 5.0
-	d["aspd"] = 1.0 + s_agi * 0.03
-	d["move_speed"] = 165.0 * (1.0 + s_agi * 0.006)
-	d["stamina_regen"] = 30.0 + s_agi * 1.5
-	d["skill_power"] = 1.0 + s_int * 0.03
-	d["cd_mult"] = 1.0 / (1.0 + s_dex * 0.02)
+	d["crit"] = 0.03 + 0.7 * s_luk / (s_luk + 100.0) + float(ji["crit_bonus"])
+	d["heal_power"] = (40.0 + s_int * 8.0 + lv * 5.0) * g
+	d["aspd"] = 1.0 + 3.0 * s_agi / (s_agi + 100.0)
+	d["move_speed"] = 165.0 * (1.0 + 0.6 * s_agi / (s_agi + 100.0))
+	d["stamina_regen"] = 30.0 + 60.0 * s_agi / (s_agi + 100.0)
+	d["sp_regen"] = 1.0 + 15.0 * s_int / (s_int + 100.0)
+	d["skill_power"] = 1.0 + s_int * 0.02
+	d["cd_mult"] = 1.0 / (1.0 + 1.5 * s_dex / (s_dex + 100.0))
 	d["dodge_cost"] = 30.0
 	d["element"] = "neutral"
 	d["dmg_mult"] = 1.0
-	d["plant_bonus"] = 0.0
+	d["race_bonus"] = {}
 	d["whirl_radius"] = 84.0
 
 	for card_id in [str(slotted.get(weapon_id, "")), str(slotted.get(armor_id, ""))]:
@@ -263,7 +280,29 @@ func derived() -> Dictionary:
 			"fire_mochi_card":
 				d["element"] = "fire"
 			"thornling_card":
-				d["plant_bonus"] = 0.35
+				d["race_bonus"]["plant"] = 0.35
+			"twin_mochi_card":
+				d["race_bonus"]["jelly"] = 0.25
+			"skelly_pup_card":
+				d["race_bonus"]["undead"] = 0.35
+			"hopkin_card":
+				d["move_speed"] = float(d["move_speed"]) * 1.08
+				d["stamina_regen"] = float(d["stamina_regen"]) * 1.25
+			"shroomp_card":
+				d["max_sp"] = float(d["max_sp"]) * 1.25
+			"pebblet_card":
+				d["def"] = float(d["def"]) + 12.0
+			"cactling_card":
+				d["skill_power"] = float(d["skill_power"]) * 1.2
+			"clackle_card":
+				d["max_hp"] = float(d["max_hp"]) * 1.08
+				d["def"] = float(d["def"]) + 5.0
+			"wisp_card":
+				d["element"] = "water"
+			"nightwing_card":
+				d["crit"] = float(d["crit"]) + 0.08
+			"ember_imp_card":
+				d["aspd"] = float(d["aspd"]) * 1.12
 			"buzzbee_card":
 				d["move_speed"] = float(d["move_speed"]) * 1.1
 				d["dodge_cost"] = 22.5
@@ -274,7 +313,20 @@ func derived() -> Dictionary:
 
 
 func xp_to_next() -> int:
-	return int(roundf(30.0 * pow(float(level), 1.35)))
+	return int(roundf(30.0 * pow(float(level), 1.35) * CombatMath.growth(level)))
+
+
+func weapon_level(item_id: String) -> int:
+	return int(weapon_levels.get(item_id, 0))
+
+
+## Clearing a Nether Tower floor levels up the weapon you're holding.
+func add_weapon_level(amount: int = 1) -> void:
+	var wid := str(equipment.get("weapon", ""))
+	if wid == "":
+		return
+	weapon_levels[wid] = mini(MAX_WEAPON_LEVEL, weapon_level(wid) + amount)
+	changed.emit()
 
 
 func job_level(job_id: String = "") -> int:
@@ -339,27 +391,33 @@ func gain_xp(amount: int) -> void:
 		changed.emit()
 		return
 	xp += amount
+	var gained := 0
 	while level < MAX_LEVEL and xp >= xp_to_next():
 		xp -= xp_to_next()
 		level += 1
+		gained += 1
 		stat_points += POINTS_PER_LEVEL
+	if gained > 0:
 		var d := derived()
 		hp = d["max_hp"]
 		sp = d["max_sp"]
 		leveled_up.emit(level)
-		toast.emit("Level up! You are level %d. +%d stat points (open the menu)." % [level, POINTS_PER_LEVEL], Color(1.0, 0.88, 0.35))
+		if gained == 1:
+			toast.emit("Level up! You are level %d. +%d stat points (open the menu)." % [level, POINTS_PER_LEVEL], Color(1.0, 0.88, 0.35))
+		else:
+			toast.emit("+%d levels! You are level %d. +%d stat points (open the menu)." % [gained, level, gained * POINTS_PER_LEVEL], Color(1.0, 0.88, 0.35))
 	if level >= MAX_LEVEL:
 		xp = 0
 	changed.emit()
 
 
-func raise_stat(key: String) -> void:
-	if stat_points <= 0:
+func raise_stat(key: String, amount: int = 1) -> void:
+	var room := MAX_STAT - int(stats.get(key, 1))
+	var n := mini(amount, mini(stat_points, room))
+	if n <= 0:
 		return
-	if int(stats.get(key, 1)) >= MAX_STAT:
-		return
-	stats[key] = int(stats.get(key, 1)) + 1
-	stat_points -= 1
+	stats[key] = int(stats.get(key, 1)) + n
+	stat_points -= n
 	changed.emit()
 
 

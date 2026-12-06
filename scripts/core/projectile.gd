@@ -11,7 +11,7 @@ var life := 2.2
 var color := Color(0.45, 0.8, 0.35)
 var spin := 0.0
 var crit_chance := 0.0
-var plant_bonus := 0.0
+var race_bonus := {}
 var knock := 160.0
 ## "thorn" (monster shot), "orb" (magic) or "arrow"
 var style := "thorn"
@@ -34,8 +34,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		if e.global_position.distance_to(global_position) < radius + e.radius:
 			var dmg := damage
-			if e.race == "plant":
-				dmg *= 1.0 + plant_bonus
+			dmg *= 1.0 + float(race_bonus.get(e.race, 0.0))
 			e.receive_hit(dmg, element, crit_chance, vel.normalized() * knock)
 			Fx.burst(global_position, color, 16.0, 0.2)
 			queue_free()

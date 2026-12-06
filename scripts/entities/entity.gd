@@ -6,6 +6,7 @@ extends CharacterBody2D
 signal died(entity)
 
 var display_name := ""
+var level := 1
 var max_hp := 100.0
 var hp := 100.0
 var def_value := 0.0
@@ -49,13 +50,13 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 		# Critical hits ignore defense, like the classics.
 		amount *= 1.4
 	else:
-		amount = CombatMath.mitigate(amount, def_value)
+		amount = CombatMath.mitigate(amount, def_value, level)
 	amount = maxf(1.0, roundf(amount * randf_range(0.92, 1.08)))
 	hp -= amount
 	flash = 0.12
 	hp_bar_timer = 3.0
 	knock_velocity += knock
-	Fx.number(global_position + Vector2(0.0, -radius - 18.0), int(amount), crit, number_color)
+	Fx.number(global_position + Vector2(0.0, -radius - 18.0), amount, crit, number_color)
 	_on_hurt(amount, crit)
 	if hp <= 0.0:
 		hp = 0.0
@@ -68,9 +69,9 @@ func heal(amount: float) -> void:
 		return
 	var before := hp
 	hp = minf(max_hp, hp + amount)
-	var gained := int(roundf(hp - before))
-	if gained > 0:
-		Fx.text(global_position + Vector2(0.0, -radius - 18.0), "+%d" % gained, Color(0.45, 1.0, 0.5), 17)
+	var gained := hp - before
+	if gained >= 1.0:
+		Fx.text(global_position + Vector2(0.0, -radius - 18.0), "+" + CombatMath.fmt_full(gained), Color(0.45, 1.0, 0.5), 17)
 
 
 func die() -> void:
@@ -124,7 +125,7 @@ func true_damage(amount: float, color: Color) -> void:
 		return
 	hp -= amount
 	hp_bar_timer = 3.0
-	Fx.text(global_position + Vector2(0.0, -radius - 18.0), str(int(amount)), color, 15)
+	Fx.text(global_position + Vector2(0.0, -radius - 18.0), CombatMath.fmt_full(amount), color, 15)
 	if hp <= 0.0:
 		hp = 0.0
 		die()

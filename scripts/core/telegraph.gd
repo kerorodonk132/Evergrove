@@ -17,6 +17,7 @@ var knock := 220.0
 var source = null
 var cancel_with_source := true
 var deals_damage := true
+var poison_ticks := 0
 var color := Color(1.0, 0.25, 0.2)
 
 
@@ -63,6 +64,8 @@ func _apply() -> void:
 			if shape == "line":
 				push = dir
 			e.receive_hit(damage, element, 0.0, push.normalized() * knock)
+			if poison_ticks > 0:
+				e.apply_poison(damage * 0.25, poison_ticks)
 	if shape == "circle":
 		Fx.burst(global_position, color.lightened(0.3), radius, 0.3)
 

@@ -156,7 +156,7 @@ func _summon(count: int) -> void:
 	for i in count:
 		var m := Monster.new()
 		var off := Vector2.from_angle(TAU * float(i) / float(count) + randf()) * (radius + 50.0)
-		m.setup("mochi", global_position + off)
+		m.setup("mochi", global_position + off, maxi(1, level - 6))
 		m.aggressive = true
 		m.provoked = true
 		m.respawns = false
@@ -173,7 +173,7 @@ func _on_death() -> void:
 	var first := Game.boss_kills == 1
 	Game.gain_xp(xp_reward)
 	for i in 6:
-		LootDrop.spawn(global_position, "gold", "", randi_range(20, 32))
+		LootDrop.spawn(global_position, "gold", "", int(float(randi_range(20, 32)) * gold_scale))
 	for i in 3:
 		LootDrop.spawn(global_position, "item", "ore", 1)
 	LootDrop.spawn(global_position, "item", "red_potion", 1)
@@ -217,5 +217,6 @@ func _draw() -> void:
 		sy = 1.0 - w
 	draw_mochi(radius, lift, sx, sy, roll_angle, c, phase == 2 or state != "idle", true)
 	draw_status_effects()
+	DrawUtil.label(self, Vector2(0.0, -radius * 2.3 - 10.0), "Lv %d" % level, 13, Color(1.0, 0.85, 0.75))
 	if state == "intro":
 		DrawUtil.label(self, Vector2(0.0, -radius * 2.2), "z z z", 18, Color(0.9, 0.9, 1.0))

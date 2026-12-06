@@ -97,11 +97,11 @@ func _draw_status(player) -> void:
 	var msp: float = player.max_sp
 	var st: float = player.stamina
 	var mst: float = player.max_stamina
-	_bar(Rect2(x + 14.0, y + 38.0, 292.0, 18.0), hp, mhp, Color(0.9, 0.3, 0.32), "HP %d / %d" % [int(hp), int(mhp)])
+	_bar(Rect2(x + 14.0, y + 38.0, 292.0, 18.0), hp, mhp, Color(0.9, 0.3, 0.32), "HP %s / %s" % [CombatMath.fmt_short(hp), CombatMath.fmt_short(mhp)])
 	_bar(Rect2(x + 14.0, y + 62.0, 292.0, 14.0), sp, msp, Color(0.35, 0.6, 1.0), "SP %d / %d" % [int(sp), int(msp)])
 	_bar(Rect2(x + 14.0, y + 82.0, 292.0, 8.0), st, mst, Color(0.95, 0.85, 0.35), "")
 	var need := float(Game.xp_to_next())
-	var xp_label := "MAX LEVEL" if Game.level >= Game.MAX_LEVEL else "XP %d / %d" % [Game.xp, int(need)]
+	var xp_label := "MAX LEVEL" if Game.level >= Game.MAX_LEVEL else "XP %s / %s" % [CombatMath.fmt_short(float(Game.xp)), CombatMath.fmt_short(need)]
 	_bar(Rect2(x + 14.0, y + 98.0, 292.0, 12.0), float(Game.xp), need, Color(0.7, 0.5, 0.95), xp_label)
 	var jneed := float(Game.job_xp_to_next())
 	var jxp := float(Game.job_xp.get(Game.job, 0))
@@ -156,7 +156,7 @@ func _draw_boss() -> void:
 		return
 	var w := minf(560.0, size.x - 120.0)
 	var r := Rect2((size.x - w) * 0.5, 22.0, w, 18.0)
-	_text(Vector2(0.0, 16.0), "KING MOCHI", 16, Color(1.0, 0.75, 0.6), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	_text(Vector2(0.0, 16.0), "KING MOCHI  Lv %d" % int(b.level), 16, Color(1.0, 0.75, 0.6), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	var bhp: float = b.hp
 	var bmax: float = b.max_hp
 	_bar(r, bhp, bmax, Color(0.95, 0.35, 0.3), "")

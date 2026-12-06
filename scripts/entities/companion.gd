@@ -29,9 +29,11 @@ func _ready() -> void:
 
 
 func refresh() -> void:
-	max_hp = 220.0 + float(Game.level) * 30.0
+	level = Game.level
+	var g := CombatMath.growth(Game.level)
+	max_hp = (220.0 + float(Game.level) * 30.0) * g
 	def_value = 12.0 + float(Game.level) * 2.0
-	atk = 10.0 + float(Game.level) * 3.0
+	atk = (10.0 + float(Game.level) * 3.0) * g
 	hp = minf(hp, max_hp)
 
 

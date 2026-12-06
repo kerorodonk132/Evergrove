@@ -119,8 +119,8 @@ func _fixed(text: String, width: float, font_size: int = 17, color: Color = Ui.T
 # ---------------------------------------------------------------- status
 
 func _build_status() -> void:
-	var need := "MAX" if Game.level >= Game.MAX_LEVEL else str(Game.xp_to_next())
-	content.add_child(Ui.label("Level %d   ·   XP %d / %s" % [Game.level, Game.xp, need], 20, Ui.ACCENT))
+	var need := "MAX" if Game.level >= Game.MAX_LEVEL else CombatMath.fmt_full(float(Game.xp_to_next()))
+	content.add_child(Ui.label("Level %d / %d   ·   XP %s / %s" % [Game.level, Game.MAX_LEVEL, CombatMath.fmt_full(float(Game.xp)), need], 20, Ui.ACCENT))
 	var ji: Dictionary = Data.job(Game.job)
 	content.add_child(Ui.label("%s, Job Lv %d  ·  %s" % [Game.job_name(), Game.job_level(), str(ji["role"])], 17, Color(0.6, 0.9, 1.0)))
 	var skill_line := "Skills: "
@@ -136,14 +136,16 @@ func _build_status() -> void:
 		var key := str(k)
 		var h := _row()
 		h.add_child(_fixed("%s  %d" % [str(Game.STAT_NAMES[key]), int(Game.stats.get(key, 1))], 110.0, 18))
-		h.add_child(_fixed(str(Game.STAT_HELP[key]), 360.0, 15, Ui.MUTED))
-		var b := Ui.button("+1", Game.raise_stat.bind(key), 70.0)
-		b.disabled = Game.stat_points <= 0 or int(Game.stats.get(key, 1)) >= Game.MAX_STAT
-		h.add_child(b)
+		h.add_child(_fixed(str(Game.STAT_HELP[key]), 340.0, 15, Ui.MUTED))
+		var full := Game.stat_points <= 0 or int(Game.stats.get(key, 1)) >= Game.MAX_STAT
+		for amt in [1, 10, 100]:
+			var b := Ui.button("+%d" % int(amt), Game.raise_stat.bind(key, int(amt)), 64.0, 16)
+			b.disabled = full
+			h.add_child(b)
 	var d := Game.derived()
 	content.add_child(Ui.label(" ", 8))
 	var lines := [
-		"Max HP %d    Max SP %d    Attack %d    Defense %d" % [int(d["max_hp"]), int(d["max_sp"]), int(d["atk"]), int(d["def"])],
+		"Max HP %s    Max SP %d    Attack %s    Defense %d" % [CombatMath.fmt_full(float(d["max_hp"])), int(d["max_sp"]), CombatMath.fmt_full(float(d["atk"])), int(d["def"])],
 		"Critical %d%%    Attack speed x%.2f    Skill power x%.2f    Element: %s" % [int(float(d["crit"]) * 100.0), float(d["aspd"]), float(d["skill_power"]), str(d["element"]).capitalize()],
 	]
 	for line in lines:
@@ -171,8 +173,11 @@ func _item_line(id: String) -> String:
 	var lvl := Game.refine_level(id)
 	if lvl > 0:
 		txt = "+%d %s" % [lvl, txt]
+	var wl := Game.weapon_level(id)
+	if wl > 0:
+		txt += "  (weapon Lv %d)" % wl
 	if info.has("atk"):
-		txt += "   ATK %d" % (int(info["atk"]) + lvl * 3)
+		txt += "   ATK %d" % int((float(info["atk"]) + float(lvl) * 3.0) * (1.0 + float(wl) * 0.05))
 	if info.has("def"):
 		txt += "   DEF %d" % (int(info["def"]) + lvl * 2)
 	return txt

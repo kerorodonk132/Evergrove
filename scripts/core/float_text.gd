@@ -30,6 +30,6 @@ func _draw() -> void:
 	var pop := 1.0 + maxf(0.0, 0.12 - age) * 3.0
 	var size := int(float(font_size) * pop)
 	var font := ThemeDB.fallback_font
-	var pos := Vector2(-80.0, 0.0)
-	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 160.0, size, 5, Color(0.0, 0.0, 0.0, 0.8 * fade))
-	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 160.0, size, Color(color.r, color.g, color.b, fade))
+	var pos := Vector2(-160.0, 0.0)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 320.0, size, 5, Color(0.0, 0.0, 0.0, 0.8 * fade))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 320.0, size, Color(color.r, color.g, color.b, fade))

@@ -14,7 +14,7 @@ func _ready() -> void:
 	seed_value = fposmod(position.x * 0.37 + position.y * 0.11, 1.0)
 	var cs := CollisionShape2D.new()
 	match kind:
-		"tree", "pine":
+		"tree", "pine", "deadtree":
 			var c := CircleShape2D.new()
 			c.radius = 12.0 * size
 			cs.shape = c
@@ -76,6 +76,23 @@ func _draw() -> void:
 				draw_colored_polygon(tri, pg.lightened(float(i) * 0.06))
 				tri.append(tri[0])
 				draw_polyline(tri, o, 2.0, true)
+		"deadtree":
+			var s3 := size
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 26.0 * s3)
+			var bark := Color(0.32, 0.26, 0.3).lerp(Color(0.4, 0.32, 0.34), seed_value)
+			var trunk := PackedVector2Array([Vector2(-9.0, 2.0) * s3, Vector2(-5.0, -70.0) * s3, Vector2(5.0, -70.0) * s3, Vector2(9.0, 2.0) * s3])
+			draw_colored_polygon(trunk, bark)
+			trunk.append(trunk[0])
+			draw_polyline(trunk, o, 2.0, true)
+			draw_line(Vector2(0.0, -40.0) * s3, Vector2(-26.0, -66.0) * s3, o, 6.0 * s3)
+			draw_line(Vector2(0.0, -40.0) * s3, Vector2(-26.0, -66.0) * s3, bark, 3.5 * s3)
+			draw_line(Vector2(0.0, -55.0) * s3, Vector2(24.0, -82.0) * s3, o, 6.0 * s3)
+			draw_line(Vector2(0.0, -55.0) * s3, Vector2(24.0, -82.0) * s3, bark, 3.5 * s3)
+			draw_line(Vector2(-1.0, -68.0) * s3, Vector2(-8.0, -92.0) * s3, o, 5.0 * s3)
+			draw_line(Vector2(-1.0, -68.0) * s3, Vector2(-8.0, -92.0) * s3, bark, 3.0 * s3)
+			draw_circle(Vector2(-1.5, -30.0) * s3, 3.0 * s3, Color(0.1, 0.08, 0.12))
+			draw_circle(Vector2(18.0, -6.0) * s3, 5.0 * s3, Color(0.55, 0.85, 1.0, 0.85))
+			draw_circle(Vector2(18.0, -6.0) * s3, 9.0 * s3, Color(0.55, 0.85, 1.0, 0.18))
 		"rock":
 			DrawUtil.shadow(self, Vector2(0.0, 4.0), 20.0 * size)
 			DrawUtil.ellipse_outlined(self, Vector2(0.0, -8.0 * size), 18.0 * size, 13.0 * size, Color(0.6, 0.6, 0.64))

@@ -127,6 +127,8 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	if changing:
 		return
 	changing = true
+	if map_id == "tower_next":
+		map_id = "tower"
 	touch.release_all()
 	await _fade_to(1.0)
 	_clear_world()
@@ -150,6 +152,10 @@ func change_map(map_id: String, spawn_id: String) -> void:
 		Game.seen_intro = true
 		hud.show_controls_hint()
 		Game.toast.emit("Welcome to Bloomhaven! Talk to Elder Mira (the ! above her head).", Ui.ACCENT)
+	if map_id == "tower":
+		Game.toast.emit("Nether Tower floor %d: monsters are level %d. Defeat them all to go up." % [map.tower_floor, map.tower_level], Color(0.8, 0.65, 1.0))
+	if map_id == "hollow" and Game.level < 6:
+		Game.toast.emit("Hollow Woods monsters are level 6-7. Bring potions!", Color(0.6, 0.85, 1.0))
 	if map_id == "grove" and Game.level < 5:
 		Game.toast.emit("The King is strong. Level 6 and Brann's help are recommended.", Color(1.0, 0.7, 0.5))
 	await _fade_to(0.0)
@@ -209,7 +215,7 @@ func on_boss_defeated() -> void:
 	Game.demo_end_shown = true
 	Game.save_game()
 	var mins := int(Game.play_time / 60.0)
-	var body := "You beat the demo in %d minutes at level %d, defeating %d monsters.\n\nThank you for playing Evergrove! The full game adds more jobs, islands, an Endless Tower and castle battles. It stays free, and nothing that helps you win will ever be sold.\n\nYou can keep exploring: monsters respawn and the King can be fought again." % [mins, Game.level, Game.kills]
+	var body := "You beat the demo in %d minutes at level %d, defeating %d monsters.\n\nThank you for playing Evergrove! The full game adds more jobs, islands, an Endless Tower and castle battles. It stays free, and nothing that helps you win will ever be sold.\n\nYou can keep exploring: the Nether Tower is now open west of town (talk to Vex). Level cap in the demo: %d." % [mins, Game.level, Game.kills, Game.MAX_LEVEL]
 	open_dialog("Demo complete!", body, [
 		{"text": "Keep exploring"},
 		{"text": "Back to title", "action": _back_to_title},
@@ -248,6 +254,12 @@ func _on_dialog_closed() -> void:
 
 
 func _update_quest() -> void:
+	if map != null and is_instance_valid(map) and map.is_tower:
+		if map.cleared:
+			hud.quest_text = "Floor %d cleared! Step on the portal." % map.tower_floor
+		else:
+			hud.quest_text = "Tower floor %d · Lv %d · %d left" % [map.tower_floor, map.tower_level, map.alive]
+		return
 	if Game.boss_kills > 0:
 		if Game.quest_done:
 			hud.quest_text = "Demo complete. Explore, craft cards, refine!"
@@ -278,6 +290,8 @@ func interact(target) -> void:
 			_talk_brann()
 		"guild":
 			_job_dialog(false)
+		"keeper":
+			_talk_keeper()
 
 
 func _talk_elder(npc: Npc) -> void:
@@ -420,6 +434,31 @@ func _pick_job(jid: String) -> void:
 		Game.save_game()
 
 
+func _talk_keeper() -> void:
+	if Game.boss_kills <= 0:
+		open_dialog("Nether Keeper Vex", "Beyond this gate stands the Nether Tower, where monsters grow stronger with every floor.\n\nIt opens only for those who have beaten the King Mochi. Come back when you have.", [{"text": "I'll be back"}])
+		return
+	var options: Array = []
+	options.append({"text": "Start at floor 1  (Lv %d)" % GameMap.floor_level(1), "action": _set_tower_floor.bind(1)})
+	if Game.tower_best > 0:
+		var nxt := mini(Game.tower_best + 1, GameMap.TOWER_TOP_FLOOR)
+		options.append({"text": "Continue at floor %d  (Lv %d)" % [nxt, GameMap.floor_level(nxt)], "action": _set_tower_floor.bind(nxt)})
+	options.append({"text": "Bye"})
+	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are 6 levels higher than the last, with a King Mochi every 10 floors.\n\nClear a floor and your weapon gains a level. Beat monsters above your level and you can gain dozens of levels at once. Level cap: %d.\n\nBest floor so far: %d. The gate west of here will take you to floor %d." % [GameMap.TOWER_TOP_FLOOR, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor]
+	open_dialog("Nether Keeper Vex", body, options)
+
+
+func _set_tower_floor(f: int) -> void:
+	Game.tower_floor = f
+	Game.save_game()
+	Game.toast.emit("The gate now leads to floor %d. It's west of Vex." % f, Color(0.8, 0.65, 1.0))
+	if map != null and map.map_id == "town":
+		for n in map.ground_fx.get_children():
+			var p := n as Portal
+			if p != null and p.target_map == "tower":
+				p.label = "Nether Tower  (Floor %d)" % f
+
+
 func _talk_brann() -> void:
 	open_dialog("Brann", "Name's Brann. Shield knight, between jobs. I'll keep the monsters busy while you do the hitting.\n\nNo charge, friend. Just share the snacks.", [
 		{"text": "Join me, Brann!", "action": set_companion.bind(true)},
@@ -442,6 +481,14 @@ func _find_npc(id: String) -> Npc:
 		if npc != null and npc.npc_id == id:
 			return npc
 	return null
+
+
+func _smoke_kill_all() -> void:
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var e := n as Entity
+		if e != null and is_instance_valid(e) and not e.is_dead:
+			e.invuln = 0.0
+			e.receive_hit(1.0e18, "neutral", 0.0, Vector2.ZERO)
 
 
 func _smoke_test() -> void:
@@ -523,6 +570,37 @@ func _smoke_test() -> void:
 	await _wait(2.0)
 	print("SMOKE: fights")
 
+	# Every new enemy: spawn it next to the (invulnerable) player, let it attack, then defeat it.
+	for k in ["hopkin", "twin_mochi", "shroomp", "pebblet", "cactling", "clackle", "wisp", "nightwing", "skelly_pup", "ember_imp"]:
+		var kind := str(k)
+		var mon := Monster.new()
+		mon.setup(kind, player.global_position + Vector2(120.0, 0.0))
+		mon.provoked = true
+		Fx.add_entity(mon)
+		await _wait(2.4)
+		if is_instance_valid(mon) and not mon.is_dead:
+			mon.receive_hit(999999.0, "neutral", 0.0, Vector2.ZERO)
+		await _wait(0.3)
+		_smoke_kill_all()
+		await _wait(0.2)
+		print("SMOKE: monster ", kind)
+
+	await change_map("hollow", "south")
+	player.invuln = 9999.0
+	await _wait(1.0)
+	for i in 4:
+		var foe := player._nearest_enemy(99999.0)
+		if foe == null:
+			break
+		player.position = foe.global_position + Vector2(40.0, 0.0)
+		await _wait(0.8)
+		player._basic_attack()
+		await _wait(0.3)
+	await change_map("field", "north")
+	if map.map_id != "field":
+		print("SMOKE: hollow return failed")
+	print("SMOKE: hollow")
+
 	Game.change_job("swordsman")
 	await change_map("grove", "south")
 	player.invuln = 9999.0
@@ -544,6 +622,69 @@ func _smoke_test() -> void:
 		interact(elder)
 		await _wait(0.1)
 		dialog.close()
+
+	# Nether Tower: floor 1, its next-floor portal, then a King Mochi floor.
+	var keeper := _find_npc("keeper")
+	if keeper != null:
+		interact(keeper)
+		await _wait(0.1)
+		dialog.close()
+	else:
+		print("SMOKE: missing npc keeper")
+	_set_tower_floor(1)
+	await change_map("tower", "start")
+	player.invuln = 9999.0
+	await _wait(1.0)
+	_smoke_kill_all()
+	await _wait(0.5)
+	_smoke_kill_all()
+	await _wait(0.5)
+	if not map.cleared:
+		print("SMOKE: tower floor 1 not cleared, left ", map.alive)
+	await change_map("tower_next", "start")
+	print("SMOKE: tower floor ", map.tower_floor)
+	_set_tower_floor(10)
+	await change_map("tower", "start")
+	player.invuln = 9999.0
+	await _wait(1.5)
+	for i in 4:
+		_smoke_kill_all()
+		await _wait(0.5)
+	if not map.cleared:
+		print("SMOKE: tower floor 10 not cleared, left ", map.alive)
+	await _wait(3.2)
+	dialog.close()
+	print("SMOKE: tower")
+
+	# Level 500 and huge stats.
+	for i in 30:
+		Game.gain_xp(2000000000)
+	print("SMOKE: level ", Game.level, " atk ", CombatMath.fmt_full(float(Game.derived()["atk"])))
+	if Game.level != Game.MAX_LEVEL:
+		print("SMOKE: level cap not reached")
+	open_menu()
+	menu._set_tab("status")
+	await _wait(0.05)
+	Game.raise_stat("str", 100)
+	Game.raise_stat("agi", 100)
+	Game.raise_stat("dex", 100)
+	menu._set_tab("status")
+	await _wait(0.05)
+	menu._set_tab("equip")
+	await _wait(0.05)
+	close_menu()
+	_set_tower_floor(GameMap.TOWER_TOP_FLOOR)
+	await change_map("tower", "start")
+	player.invuln = 9999.0
+	await _wait(1.0)
+	var big := player._nearest_enemy(99999.0)
+	if big != null:
+		player.position = big.global_position + Vector2(40.0, 0.0)
+		await _wait(0.2)
+		player._basic_attack()
+		await _wait(0.5)
+	await change_map("town", "respawn")
+	print("SMOKE: level 500")
 	Game.save_game()
 	if not Game.load_game():
 		print("SMOKE: load failed")

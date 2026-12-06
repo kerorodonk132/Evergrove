@@ -69,6 +69,7 @@ func set_camera_limits(rect: Rect2) -> void:
 
 func refresh_stats() -> void:
 	s = Game.derived()
+	level = Game.level
 	job = Game.job
 	jinfo = Data.job(job)
 	max_hp = s["max_hp"]
@@ -149,7 +150,7 @@ func _tick_timers(delta: float) -> void:
 	for k in skill_cd.keys():
 		skill_cd[k] = maxf(0.0, float(skill_cd[k]) - delta)
 	stamina = minf(max_stamina, stamina + float(s["stamina_regen"]) * delta)
-	sp = minf(max_sp, sp + (1.0 + float(Game.stats.get("int", 1)) * 0.15) * delta)
+	sp = minf(max_sp, sp + float(s["sp_regen"]) * delta)
 	if combat_timer <= 0.0:
 		hp = minf(max_hp, hp + max_hp * 0.02 * delta)
 
@@ -269,8 +270,8 @@ func _hit_feel(hits: int, is_skill: bool) -> void:
 
 func _deal(target: Entity, mult: float, knock: Vector2, is_skill: bool, element_override: String) -> void:
 	var raw := _raw(mult, is_skill)
-	if target.race == "plant":
-		raw *= 1.0 + float(s["plant_bonus"])
+	var rb: Dictionary = s["race_bonus"]
+	raw *= 1.0 + float(rb.get(target.race, 0.0))
 	var el := element_override if element_override != "" else str(s["element"])
 	target.receive_hit(raw, el, _crit(), knock)
 	var spark: Color = Data.ELEMENT_COLORS.get(el, Color.WHITE)
@@ -286,7 +287,7 @@ func _shoot(dir: Vector2, mult: float, speed: float, life: float, size: float,
 	p.radius = size
 	p.damage = _raw(mult, is_skill)
 	p.crit_chance = _crit()
-	p.plant_bonus = float(s["plant_bonus"])
+	p.race_bonus = s["race_bonus"]
 	p.element = el
 	p.color = color
 	p.style = style
@@ -554,6 +555,7 @@ func _draw() -> void:
 
 	if not back_view:
 		_draw_weapon(side, y)
+	draw_status_effects()
 
 	if swing_time > 0.0 and (swing_kind == "slash" or swing_kind == "bash"):
 		var p := 1.0 - swing_time / swing_total

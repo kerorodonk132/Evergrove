@@ -1,7 +1,8 @@
 class_name MapBuilder
 extends RefCounted
-## Builds the three demo maps in code: Bloomhaven (town), Mochi Meadow (field)
-## and the Grove of the King (boss arena). Layouts use a fixed random seed so
+## Builds the demo maps in code: Bloomhaven (town), Mochi Meadow (field),
+## Hollow Woods (north of the field), the Grove of the King (boss arena) and
+## the Nether Tower. Layouts use a fixed random seed so
 ## they look the same every time.
 
 const STONE := Color(0.82, 0.78, 0.68)
@@ -14,6 +15,10 @@ static func build(id: String) -> GameMap:
 		return _field()
 	if id == "grove":
 		return _grove()
+	if id == "tower":
+		return _tower()
+	if id == "hollow":
+		return _hollow()
 	return _town()
 
 
@@ -64,6 +69,7 @@ static func _town() -> GameMap:
 	m.ground.add_path(PackedVector2Array([Vector2(750.0, 330.0), Vector2(750.0, 230.0)]), 50.0, DIRT)
 	m.ground.add_path(PackedVector2Array([Vector2(540.0, 560.0), Vector2(320.0, 560.0), Vector2(320.0, 330.0)]), 50.0, DIRT)
 	m.ground.add_path(PackedVector2Array([Vector2(320.0, 560.0), Vector2(320.0, 900.0)]), 50.0, DIRT)
+	m.ground.add_path(PackedVector2Array([Vector2(320.0, 560.0), Vector2(0.0, 560.0)]), 50.0, DIRT)
 	m.ground.add_plaza(Vector2(750.0, 560.0), 230.0, STONE)
 	m.ground.scatter_decor(rng, 380, FLOWERS)
 
@@ -80,7 +86,7 @@ static func _town() -> GameMap:
 	m.add_prop("tree", Vector2(960.0, 290.0))
 	m.add_prop("tree", Vector2(600.0, 900.0), 1.1)
 	m.add_prop("tree", Vector2(920.0, 920.0))
-	_border_trees(m, rng, [Rect2(1300.0, 470.0, 260.0, 190.0)], "tree")
+	_border_trees(m, rng, [Rect2(1300.0, 470.0, 260.0, 190.0), Rect2(-40.0, 470.0, 200.0, 190.0)], "tree")
 
 	var elder := m.add_npc("elder", "Elder Mira", Vector2(640.0, 420.0), Color(0.62, 0.45, 0.78), Color(0.92, 0.92, 0.95))
 	elder.has_news = not Game.quest_done
@@ -93,11 +99,15 @@ static func _town() -> GameMap:
 		m.add_npc("brann", "Brann", Vector2(880.0, 420.0), Color(0.72, 0.75, 0.82), Color(0.4, 0.26, 0.16))
 
 	m.add_portal(Vector2(1455.0, 565.0), "field", "west", "Mochi Meadow")
+	m.add_npc("keeper", "Nether Keeper Vex", Vector2(190.0, 470.0), Color(0.4, 0.25, 0.55), Color(0.85, 0.3, 0.45))
+	if Game.boss_kills > 0:
+		m.add_portal(Vector2(70.0, 560.0), "tower", "start", "Nether Tower  (Floor %d)" % Game.tower_floor)
 	m.spawns = {
 		"default": Vector2(750.0, 720.0),
 		"start": Vector2(750.0, 720.0),
 		"respawn": Vector2(750.0, 720.0),
 		"east": Vector2(1350.0, 600.0),
+		"west": Vector2(190.0, 620.0),
 	}
 	return m
 
@@ -113,17 +123,22 @@ static func _field() -> GameMap:
 		Vector2(0.0, 900.0), Vector2(400.0, 880.0), Vector2(800.0, 960.0), Vector2(1200.0, 900.0),
 		Vector2(1600.0, 820.0), Vector2(2000.0, 900.0), Vector2(2400.0, 960.0), Vector2(2800.0, 900.0),
 	])
+	var north_path := PackedVector2Array([Vector2(1400.0, 0.0), Vector2(1430.0, 400.0), Vector2(1560.0, 840.0)])
 	m.ground.add_path(path, 64.0, DIRT)
+	m.ground.add_path(north_path, 54.0, DIRT)
 	m.ground.scatter_decor(rng, 950, FLOWERS)
-	_border_trees(m, rng, [Rect2(-40.0, 800.0, 140.0, 200.0), Rect2(2700.0, 800.0, 140.0, 200.0)], "tree")
+	_border_trees(m, rng, [Rect2(-40.0, 800.0, 140.0, 200.0), Rect2(2700.0, 800.0, 140.0, 200.0), Rect2(1300.0, -40.0, 200.0, 170.0)], "tree")
 
-	var keep_clear := [Vector2(160.0, 900.0), Vector2(2620.0, 900.0), Vector2(60.0, 900.0), Vector2(2740.0, 900.0)]
+	var keep_clear := [
+		Vector2(160.0, 900.0), Vector2(2620.0, 900.0), Vector2(60.0, 900.0), Vector2(2740.0, 900.0),
+		Vector2(1400.0, 60.0), Vector2(1400.0, 170.0),
+	]
 	var placed := 0
 	var tries := 0
 	while placed < 85 and tries < 2000:
 		tries += 1
 		var pos := Vector2(rng.randf_range(120.0, 2680.0), rng.randf_range(140.0, 1680.0))
-		if _dist_to_path(pos, path) < 75.0:
+		if _dist_to_path(pos, path) < 75.0 or _dist_to_path(pos, north_path) < 65.0:
 			continue
 		var blocked := false
 		for k in keep_clear:
@@ -138,24 +153,123 @@ static func _field() -> GameMap:
 	m.add_prop("sign", Vector2(2600.0, 830.0))
 	m.add_portal(Vector2(60.0, 900.0), "town", "east", "Bloomhaven")
 	m.add_portal(Vector2(2740.0, 900.0), "grove", "south", "Grove of the King (Lv 6+)")
+	m.add_portal(Vector2(1400.0, 60.0), "hollow", "south", "Hollow Woods (Lv 6+)")
 	m.spawns = {
 		"default": Vector2(170.0, 900.0),
 		"west": Vector2(170.0, 900.0),
 		"east": Vector2(2610.0, 900.0),
+		"north": Vector2(1400.0, 175.0),
 	}
 
-	_zone(m, rng, "mochi", 8, Rect2(320.0, 300.0, 650.0, 1200.0))
-	_zone(m, rng, "mochi", 3, Rect2(1000.0, 400.0, 650.0, 1000.0))
-	_zone(m, rng, "fire_mochi", 5, Rect2(1000.0, 400.0, 650.0, 1000.0))
-	_zone(m, rng, "thornling", 5, Rect2(1750.0, 180.0, 800.0, 520.0))
-	_zone(m, rng, "buzzbee", 5, Rect2(1750.0, 1100.0, 800.0, 520.0))
+	# Zone A (west, easiest), zone B (middle), zone C (north-east), zone D (south-east).
+	var zone_a := Rect2(320.0, 300.0, 650.0, 1200.0)
+	var zone_b := Rect2(1000.0, 400.0, 650.0, 1000.0)
+	var zone_c := Rect2(1750.0, 180.0, 800.0, 520.0)
+	var zone_d := Rect2(1750.0, 1100.0, 800.0, 520.0)
+	_zone(m, rng, "mochi", 6, zone_a)
+	_zone(m, rng, "hopkin", 5, zone_a)
+	_zone(m, rng, "twin_mochi", 3, zone_a)
+	_zone(m, rng, "mochi", 2, zone_b)
+	_zone(m, rng, "fire_mochi", 4, zone_b)
+	_zone(m, rng, "shroomp", 3, zone_b)
+	_zone(m, rng, "clackle", 2, zone_b)
+	_zone(m, rng, "thornling", 4, zone_c)
+	_zone(m, rng, "cactling", 3, zone_c)
+	_zone(m, rng, "pebblet", 2, zone_c)
+	_zone(m, rng, "buzzbee", 4, zone_d)
+	_zone(m, rng, "clackle", 3, zone_d)
 	return m
 
 
-static func _zone(m: GameMap, rng: RandomNumberGenerator, kind: String, count: int, area: Rect2) -> void:
+static func _zone(m: GameMap, rng: RandomNumberGenerator, kind: String, count: int, area: Rect2, lvl: int = 0) -> void:
 	for i in count:
 		var pos := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
-		m.add_monster_spawn(kind, pos)
+		m.add_monster_spawn(kind, pos, lvl)
+
+
+# ---------------------------------------------------------------- hollow woods
+
+static func _hollow() -> GameMap:
+	var m := GameMap.new()
+	m.setup("hollow", "Hollow Woods", Rect2(0.0, 0.0, 2200.0, 1500.0), Color(0.26, 0.36, 0.34))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5005
+	var path := PackedVector2Array([
+		Vector2(1100.0, 1500.0), Vector2(1060.0, 1150.0), Vector2(1150.0, 800.0),
+		Vector2(1000.0, 500.0), Vector2(1100.0, 250.0),
+	])
+	m.ground.add_path(path, 58.0, Color(0.42, 0.36, 0.33))
+	m.ground.add_plaza(Vector2(1100.0, 300.0), 180.0, Color(0.32, 0.3, 0.38))
+	m.ground.scatter_decor(rng, 620, [Color(0.55, 0.85, 1.0), Color(0.75, 0.55, 1.0), Color(0.4, 0.55, 0.45)])
+	_border_trees(m, rng, [Rect2(1000.0, 1380.0, 200.0, 200.0)], "deadtree")
+
+	var keep_clear := [Vector2(1100.0, 1440.0), Vector2(1100.0, 1330.0), Vector2(1100.0, 300.0)]
+	var placed := 0
+	var tries := 0
+	while placed < 70 and tries < 2000:
+		tries += 1
+		var pos := Vector2(rng.randf_range(120.0, 2080.0), rng.randf_range(150.0, 1380.0))
+		if _dist_to_path(pos, path) < 70.0:
+			continue
+		var blocked := false
+		for k in keep_clear:
+			if pos.distance_to(k) < 190.0:
+				blocked = true
+		if blocked:
+			continue
+		var roll := rng.randf()
+		var kind := "deadtree"
+		if roll > 0.85:
+			kind = "rock"
+		elif roll > 0.6:
+			kind = "pine"
+		m.add_prop(kind, pos, rng.randf_range(0.85, 1.3))
+		placed += 1
+
+	m.add_portal(Vector2(1100.0, 1440.0), "field", "north", "Back to Mochi Meadow")
+	m.spawns = {
+		"default": Vector2(1100.0, 1330.0),
+		"south": Vector2(1100.0, 1330.0),
+	}
+	# Spookier things live here, a few levels above the Meadow.
+	_zone(m, rng, "wisp", 5, Rect2(250.0, 250.0, 650.0, 500.0))
+	_zone(m, rng, "nightwing", 5, Rect2(1300.0, 250.0, 650.0, 500.0))
+	_zone(m, rng, "skelly_pup", 4, Rect2(250.0, 800.0, 650.0, 450.0))
+	_zone(m, rng, "ember_imp", 4, Rect2(1300.0, 800.0, 650.0, 450.0))
+	_zone(m, rng, "pebblet", 2, Rect2(800.0, 500.0, 600.0, 400.0), 7)
+	_zone(m, rng, "shroomp", 3, Rect2(300.0, 600.0, 1600.0, 300.0), 7)
+	return m
+
+
+# ---------------------------------------------------------------- nether tower
+
+static func _tower() -> GameMap:
+	var m := GameMap.new()
+	var f := maxi(1, Game.tower_floor)
+	m.setup("tower", "Nether Tower  ·  Floor %d" % f, Rect2(0.0, 0.0, 1300.0, 1000.0), Color(0.3, 0.24, 0.38))
+	m.is_tower = true
+	m.tower_floor = f
+	m.tower_level = GameMap.floor_level(f)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4004 + f
+	m.ground.add_plaza(Vector2(650.0, 480.0), 360.0, Color(0.38, 0.3, 0.48))
+	m.ground.scatter_decor(rng, 260, [Color(0.85, 0.5, 1.0), Color(0.5, 0.9, 1.0)])
+	_border_trees(m, rng, [Rect2(560.0, 880.0, 180.0, 200.0)], "pine")
+	for i in 6:
+		var a := TAU * float(i) / 6.0 + 0.5
+		m.add_prop("rock", Vector2(650.0, 480.0) + Vector2(cos(a) * 250.0, sin(a) * 200.0), rng.randf_range(0.9, 1.3))
+	m.add_portal(Vector2(650.0, 950.0), "town", "west", "Leave the tower")
+	m.spawns = {
+		"default": Vector2(650.0, 860.0),
+		"start": Vector2(650.0, 860.0),
+	}
+	m.boss_spawn = Vector2(650.0, 380.0)
+	m.tower_spots = [
+		Vector2(400.0, 300.0), Vector2(650.0, 240.0), Vector2(900.0, 300.0), Vector2(320.0, 520.0),
+		Vector2(980.0, 520.0), Vector2(520.0, 420.0), Vector2(780.0, 420.0), Vector2(650.0, 560.0),
+		Vector2(250.0, 700.0), Vector2(1050.0, 700.0), Vector2(450.0, 650.0), Vector2(850.0, 650.0),
+	]
+	return m
 
 
 # ---------------------------------------------------------------- grove

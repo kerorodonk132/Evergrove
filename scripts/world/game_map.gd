@@ -16,6 +16,25 @@ var top_fx: Node2D
 var monster_spawns: Array = []
 var boss_spawn := Vector2.ZERO
 var has_boss := false
+# Nether Tower floors
+var is_tower := false
+var tower_floor := 1
+var tower_level := 1
+var tower_spots: Array = []
+var alive := 0
+var cleared := false
+
+const TOWER_KINDS := [
+	"mochi", "fire_mochi", "thornling", "buzzbee", "hopkin", "twin_mochi", "shroomp", "pebblet",
+	"cactling", "clackle", "wisp", "nightwing", "skelly_pup", "ember_imp",
+]
+const TOWER_TOP_FLOOR := 100
+const TOWER_XP_BONUS := 3.0
+
+
+## Monster level on a tower floor. Floor 1 = Lv 16, floor 82 = Lv 502.
+static func floor_level(f: int) -> int:
+	return 10 + 6 * f
 
 
 func setup(id: String, p_name: String, rect: Rect2, grass: Color) -> void:
@@ -101,13 +120,16 @@ func add_portal(pos: Vector2, target_map: String, target_spawn: String, label: S
 	return p
 
 
-func add_monster_spawn(kind: String, pos: Vector2) -> void:
-	monster_spawns.append([kind, pos])
+func add_monster_spawn(kind: String, pos: Vector2, lvl: int = 0) -> void:
+	monster_spawns.append([kind, pos, lvl])
 
 
 func spawn_all() -> void:
+	if is_tower:
+		_spawn_tower_floor()
+		return
 	for entry in monster_spawns:
-		_spawn_monster(str(entry[0]), entry[1])
+		_spawn_monster(str(entry[0]), entry[1], int(entry[2]))
 	if has_boss and Game.boss_ref == null:
 		var b := KingMochi.new()
 		b.setup("king_mochi", boss_spawn)
@@ -115,19 +137,76 @@ func spawn_all() -> void:
 		entities.add_child(b)
 
 
-func _spawn_monster(kind: String, pos: Vector2) -> void:
+func _spawn_tower_floor() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7000 + tower_floor
+	alive = 0
+	cleared = false
+	var count := 6 + mini(6, tower_floor / 5)
+	if tower_floor % 10 == 0:
+		var b := KingMochi.new()
+		b.setup("king_mochi", boss_spawn, tower_level)
+		b.arena = bounds
+		b.xp_bonus = TOWER_XP_BONUS
+		b.died.connect(_on_tower_monster_died)
+		entities.add_child(b)
+		alive += 1
+		count = 2
+	for i in count:
+		var kind := str(TOWER_KINDS[rng.randi_range(0, TOWER_KINDS.size() - 1)])
+		var pos: Vector2 = tower_spots[i % tower_spots.size()]
+		pos += Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
+		var m := Monster.new()
+		m.setup(kind, pos, tower_level + rng.randi_range(-2, 2))
+		m.respawns = false
+		m.aggressive = true
+		m.xp_bonus = TOWER_XP_BONUS
+		m.died.connect(_on_tower_monster_died)
+		if str(Data.monster(kind).get("splits_into", "")) != "":
+			# The two halves it splits into must also fall before the floor is clear.
+			alive += 2
+			m.split_spawned.connect(_on_tower_split)
+		entities.add_child(m)
+		alive += 1
+
+
+func _on_tower_split(bit) -> void:
+	var b := bit as Monster
+	b.aggressive = true
+	b.died.connect(_on_tower_monster_died)
+
+
+func _on_tower_monster_died(_m) -> void:
+	alive -= 1
+	if alive > 0 or cleared:
+		return
+	cleared = true
+	Game.tower_best = maxi(Game.tower_best, tower_floor)
+	Game.add_weapon_level(1)
+	var wid := str(Game.equipment.get("weapon", ""))
+	Game.toast.emit("Floor %d cleared! %s is now weapon Lv %d." % [tower_floor, Data.item_name(wid), Game.weapon_level(wid)], Color(0.75, 0.6, 1.0))
+	LootDrop.spawn(bounds.get_center(), "gold", "", int(50.0 * pow(float(tower_level), 0.8)))
+	if tower_floor >= TOWER_TOP_FLOOR:
+		Game.toast.emit("You reached the top of the demo's Nether Tower!", Ui.ACCENT)
+	else:
+		add_portal(bounds.get_center() + Vector2(0.0, 40.0), "tower_next", "start", "Floor %d  (Lv %d)" % [tower_floor + 1, floor_level(tower_floor + 1)])
+	Game.tower_floor = mini(tower_floor + 1, TOWER_TOP_FLOOR)
+	Game.save_game()
+
+
+func _spawn_monster(kind: String, pos: Vector2, lvl: int = 0) -> void:
 	var m := Monster.new()
-	m.setup(kind, pos)
-	m.died.connect(_on_monster_died.bind(kind, pos))
+	m.setup(kind, pos, lvl)
+	m.died.connect(_on_monster_died.bind(kind, pos, lvl))
 	entities.add_child(m)
 
 
-func _on_monster_died(_m, kind: String, pos: Vector2) -> void:
+func _on_monster_died(_m, kind: String, pos: Vector2, lvl: int) -> void:
 	var timer := get_tree().create_timer(RESPAWN_TIME, false)
-	timer.timeout.connect(_respawn.bind(kind, pos))
+	timer.timeout.connect(_respawn.bind(kind, pos, lvl))
 
 
-func _respawn(kind: String, pos: Vector2) -> void:
+func _respawn(kind: String, pos: Vector2, lvl: int = 0) -> void:
 	if not is_inside_tree():
 		return
 	var p := get_tree().get_first_node_in_group("player") as Node2D
@@ -135,7 +214,7 @@ func _respawn(kind: String, pos: Vector2) -> void:
 	if p != null and p.global_position.distance_to(pos) < 260.0:
 		# Don't pop a monster right on top of the player: try again shortly.
 		var timer := get_tree().create_timer(5.0, false)
-		timer.timeout.connect(_respawn.bind(kind, pos))
+		timer.timeout.connect(_respawn.bind(kind, pos, lvl))
 		return
-	_spawn_monster(kind, at)
+	_spawn_monster(kind, at, lvl)
 	Fx.burst(at, Color(0.8, 1.0, 0.8), 26.0, 0.3)

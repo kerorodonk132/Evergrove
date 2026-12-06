@@ -79,11 +79,17 @@ func text(pos: Vector2, txt: String, color: Color = Color.WHITE, font_size: int 
 	add_top(t)
 
 
-func number(pos: Vector2, amount: int, crit: bool, color: Color) -> void:
+## Damage numbers get bigger as they grow, Disgaea-style.
+func number(pos: Vector2, amount: float, crit: bool, color: Color) -> void:
+	var txt := CombatMath.fmt_full(amount)
+	var digits := str(int(absf(amount))).length()
+	var size := 17 + maxi(0, digits - 3) * 2
 	if crit:
-		text(pos, "%d!" % amount, Color(1.0, 0.85, 0.2), 24)
+		text(pos, txt + "!", Color(1.0, 0.85, 0.2), size + 7)
 	else:
-		text(pos, str(amount), color, 17)
+		text(pos, txt, color, size)
+	if amount >= 1000000.0:
+		shake(3.0)
 
 
 func burst(pos: Vector2, color: Color, radius: float = 30.0, duration: float = 0.35) -> void:

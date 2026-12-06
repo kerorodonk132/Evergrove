@@ -1,11 +1,12 @@
-# Evergrove — Demo v0.2
+# Evergrove — Demo v0.3
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
 files to buy or download; swap in pixel art later.
 
-**Demo length:** about 20–30 minutes.
-Bloomhaven (town) → Mochi Meadow (field, levels 1–6) → Grove of the King (boss).
+**Demo length:** about 20–30 minutes for the story, then as long as you like in the Nether Tower.
+Bloomhaven (town) → Mochi Meadow (field, levels 1–6) → Hollow Woods (north, levels 6–7)
+→ Grove of the King (boss) → Nether Tower (post-game, 100 floors).
 
 ## Run it on your PC
 
@@ -56,10 +57,14 @@ be played in the browser", viewport 1280 × 720).
 
 - Each job has its own job level and weapon; base level, stats and armor are shared. Free stat points
   (STR, AGI, VIT, INT, DEX, LUK) and a dodge roll with i-frames.
-- 4 field monsters with telegraphed attacks (hop slam, thorn shot, dash) and the King Mochi boss
-  (slam, roll, summon; faster in phase 2).
+- 14 monsters with telegraphed attacks (hop slam, thorn shot, fan shot, dash, poison cloud, ground smash,
+  targeted blasts) and the King Mochi boss (slam, roll, summon; faster in phase 2). Twin Mochi splits in two.
+- **Level cap 500, Disgaea-style.** Big damage numbers (thousands, millions and up), multi-level jumps,
+  stats up to 999 with +1/+10/+100 buttons. No rebirth in the demo.
+- **Nether Tower** (west of town, opens after the boss; talk to Vex). 100 floors, each 6 monster levels
+  higher than the last, a King Mochi every 10 floors, 3× XP. Every cleared floor gives your weapon +1 weapon level.
 - Card system: 1 fragment per defeat, 20 fragments craft the card, rare card drops; slot cards into weapon/armor.
-- Elements: Fire > Earth > Wind > Water > Fire.
+- Elements: Fire > Earth > Wind > Water > Fire, and Holy ↔ Shadow.
 - Safe refining +0 to +5 (failures never break gear and raise the next chance).
 - Brann, a free AI companion who tanks for you.
 - Shop, smith, free stat reset, cosmetic headgear (Flower Hat, Mochi Crown).
@@ -73,7 +78,7 @@ be played in the browser", viewport 1280 × 720).
 | `scripts/autoload/game.gd` | Player progress, stat formulas, saving, controls. |
 | `scripts/core/combat_math.gd` | The damage formula and element table. |
 | `scripts/entities/` | Player, monsters, the boss, Brann. |
-| `scripts/world/map_builder.gd` | The three maps' layouts. |
+| `scripts/world/map_builder.gd` | The maps' layouts (town, meadow, Hollow Woods, grove, tower). |
 | `scripts/ui/` | HUD, menu, dialogs, touch controls, title screen. |
 | `scripts/main.gd` | Game flow, NPC conversations, death and the demo ending. |
 
