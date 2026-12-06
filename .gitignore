@@ -7,3 +7,4 @@ build/
 *.exe
 *.pck
 *.zip
+build_info.txt

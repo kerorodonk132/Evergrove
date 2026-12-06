@@ -62,6 +62,11 @@ func _ready() -> void:
 	if not test_run:
 		_check_last_session()
 	show_title()
+	if not test_run:
+		var updater := Updater.new()
+		add_child(updater)
+		updater.update_found.connect(title.show_update)
+		updater.check()
 	if "--audio-check" in OS.get_cmdline_user_args():
 		# Used by the build to make sure the exported game really contains the audio files.
 		var loaded := 0
@@ -964,6 +969,21 @@ func _smoke_test() -> void:
 	close_menu()
 	_notification(NOTIFICATION_APPLICATION_RESUMED)
 	print("SMOKE: back opens menu ", opened, ", closes ", not menu.is_open, ", pause opens menu ", paused_menu)
+
+	# Updater: feed it a fake "latest release" answer and check it picks this platform's file.
+	var upd := Updater.new()
+	add_child(upd)
+	upd.local_build = 5
+	var found := [0, ""]
+	upd.update_found.connect(func(b: int, u: String, _n: String) -> void:
+		found[0] = b
+		found[1] = u)
+	var fake := {"tag_name": "build-7", "body": "Test notes", "html_url": "https://example.com/release",
+		"assets": [{"name": Updater.platform_asset(), "browser_download_url": "https://example.com/file"}]}
+	upd._on_done(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(fake).to_utf8_buffer())
+	title.show_update(7, "https://example.com/file", "Test notes")
+	print("SMOKE: updater found build ", found[0], " url ", found[1])
+	upd.queue_free()
 	_show_unexpected_close()
 	await _wait(0.05)
 	dialog.close()
