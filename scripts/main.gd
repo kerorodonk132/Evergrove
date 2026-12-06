@@ -143,6 +143,14 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	changing = true
 	if map_id == "tower_next":
 		map_id = "tower"
+	elif map_id == "tower_goto":
+		# Route portal: spawn_id is "floor:route".
+		var parts := spawn_id.split(":")
+		Game.tower_floor = clampi(int(parts[0]), 1, GameMap.TOWER_TOP_FLOOR)
+		if parts.size() > 1:
+			Game.tower_route = int(parts[1])
+		map_id = "tower"
+		spawn_id = "start"
 	touch.release_all()
 	Sfx.play("portal")
 	await _fade_to(1.0)
@@ -278,7 +286,7 @@ func _on_dialog_closed() -> void:
 func _update_quest() -> void:
 	if map != null and is_instance_valid(map) and map.is_tower:
 		if map.cleared:
-			hud.quest_text = "Floor %d cleared! Step on the portal." % map.tower_floor
+			hud.quest_text = "Floor %d cleared! Pick a portal: next floor or jump ahead." % map.tower_floor
 		else:
 			hud.quest_text = "Tower floor %d · Lv %d · %d left" % [map.tower_floor, map.tower_level, map.alive]
 		return
@@ -461,24 +469,31 @@ func _talk_keeper() -> void:
 		open_dialog("Nether Keeper Vex", "Beyond this gate stands the Nether Tower, where monsters grow stronger with every floor.\n\nIt opens only for those who have beaten the King Mochi. Come back when you have.", [{"text": "I'll be back"}])
 		return
 	var options: Array = []
-	options.append({"text": "Start at floor 1  (Lv %d)" % GameMap.floor_level(1), "action": _set_tower_floor.bind(1)})
+	options.append({"text": "Start at floor 1  (Lv %d)" % GameMap.floor_level(1), "action": _set_tower_floor.bind(1, 1)})
 	if Game.tower_best > 0:
-		var nxt := mini(Game.tower_best + 1, GameMap.TOWER_TOP_FLOOR)
-		options.append({"text": "Continue at floor %d  (Lv %d)" % [nxt, GameMap.floor_level(nxt)], "action": _set_tower_floor.bind(nxt)})
 		# Risk you choose: jump ahead for more XP. Skipped floors still count
 		# towards weapon levels once you clear the floor you jumped to.
-		for jump in [5, 10]:
-			var far := mini(Game.tower_best + int(jump), GameMap.TOWER_TOP_FLOOR)
-			if far > nxt:
-				var risk := "risky" if int(jump) == 5 else "very risky"
-				options.append({"text": "Jump to floor %d  (Lv %d, %s)" % [far, GameMap.floor_level(far), risk], "action": _set_tower_floor.bind(far)})
+		var seen := {}
+		for r in GameMap.ROUTES:
+			var step := int(r)
+			var to := GameMap.jump_target(Game.tower_best, step)
+			if seen.has(to) or to <= Game.tower_best:
+				continue
+			seen[to] = true
+			var text := "Continue at floor %d  (Lv %d)" % [to, GameMap.floor_level(to)]
+			if step > 1 and to - Game.tower_best > 1:
+				text = "Take the %s to floor %d  (Lv %d)" % [str(GameMap.ROUTE_NAMES[step]), to, GameMap.floor_level(to)]
+			options.append({"text": text, "action": _set_tower_floor.bind(to, step)})
+		if Game.tower_best >= GameMap.TOWER_TOP_FLOOR:
+			options.append({"text": "Return to the top floor %d" % GameMap.TOWER_TOP_FLOOR, "action": _set_tower_floor.bind(GameMap.TOWER_TOP_FLOOR, 1)})
 	options.append({"text": "Bye"})
-	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are 3 levels higher than the last, with a King Mochi every 10 floors. Every 40 floors the monsters learn a new trick.\n\nClear a floor and your weapon gains a level. Feeling strong? Jump up to 10 floors ahead: tougher monsters, much more XP, and you still get the weapon levels for the floors you skipped. You are level %d. Level cap: %d.\n\nBest floor so far: %d. The gate west of here will take you to floor %d." % [GameMap.TOWER_TOP_FLOOR, Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor]
+	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are 3 levels higher than the last. Every 10th floor is a King Mochi: a real fight where level-ups don't heal you, so bring potions. Every 40 floors the monsters learn a new trick.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon levels for floors you skip. Routes stop at the next King Mochi. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s)." % [GameMap.TOWER_TOP_FLOOR, Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
 	open_dialog("Nether Keeper Vex", body, options)
 
 
-func _set_tower_floor(f: int) -> void:
+func _set_tower_floor(f: int, route: int = 1) -> void:
 	Game.tower_floor = f
+	Game.tower_route = route
 	Game.save_game()
 	Game.toast.emit("The gate now leads to floor %d. It's west of Vex." % f, Color(0.8, 0.65, 1.0))
 	if map != null and map.map_id == "town":
@@ -763,6 +778,30 @@ func _smoke_test() -> void:
 	await _wait(3.2)
 	dialog.close()
 	print("SMOKE: jumped to floor ", jump_to, " cleared ", map.cleared, " weapon Lv +", Game.weapon_level(wid) - wl_before)
+
+	# Route portals after a cleared floor, then stay on the risky route without leaving.
+	var routes := 0
+	for n in map.ground_fx.get_children():
+		if n is Portal and (n as Portal).target_map == "tower_goto":
+			routes += 1
+	print("SMOKE: route portals ", routes)
+	await change_map("tower_goto", "%d:5" % (jump_to + 5))
+	player.invuln = 9999.0
+	await _wait(1.0)
+	for i in 4:
+		_smoke_kill_all()
+		await _wait(0.5)
+	print("SMOKE: risky route floor ", map.tower_floor, " -> next ", Game.tower_floor, " route ", Game.tower_route)
+	# Boss floor: level-ups don't heal while the King is alive.
+	await change_map("tower_goto", "%d:5" % Game.tower_floor)
+	player.invuln = 9999.0
+	await _wait(1.0)
+	print("SMOKE: boss floor ", map.tower_floor, " boss fight active ", Game.boss_fight_active())
+	for i in 4:
+		_smoke_kill_all()
+		await _wait(0.5)
+	await _wait(3.2)
+	dialog.close()
 
 	# Sound: every sound and track loaded, music switches, toggles work.
 	var missing := 0

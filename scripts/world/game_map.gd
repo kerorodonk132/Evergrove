@@ -32,6 +32,9 @@ const TOWER_KINDS := [
 ]
 const TOWER_TOP_FLOOR := 170
 const TOWER_XP_BONUS := 3.0
+## Tower routes: how many floors each portal jumps. Jumps never pass a King Mochi floor.
+const ROUTES := [1, 5, 10]
+const ROUTE_NAMES := {1: "next floor", 5: "risky route", 10: "very risky route"}
 
 
 ## Monster level on a tower floor. Floor 1 = Lv 16, floor 82 = Lv 502.
@@ -148,6 +151,12 @@ func _spawn_tower_floor() -> void:
 	if tower_floor % 10 == 0:
 		var b := KingMochi.new()
 		b.setup("king_mochi", boss_spawn, tower_level)
+		# Boss floors are the tower's real fights (about 20-50 seconds for a
+		# player at the floor's level). Level-ups don't heal while he's alive,
+		# so dodging and potions decide it.
+		b.max_hp *= 10.0 + float(tower_floor) / 12.0
+		b.hp = b.max_hp
+		b.atk *= 4.0 + float(tower_floor) / 100.0
 		b.arena = bounds
 		b.xp_bonus = TOWER_XP_BONUS
 		b.died.connect(_on_tower_monster_died)
@@ -194,10 +203,49 @@ func _on_tower_monster_died(_m) -> void:
 	LootDrop.spawn(bounds.get_center(), "gold", "", int(50.0 * pow(float(tower_level), 0.8)))
 	if tower_floor >= TOWER_TOP_FLOOR:
 		Game.toast.emit("You reached the top of the demo's Nether Tower!", Ui.ACCENT)
+		Game.tower_floor = TOWER_TOP_FLOOR
 	else:
-		add_portal(bounds.get_center() + Vector2(0.0, 40.0), "tower_next", "start", "Floor %d  (Lv %d)" % [tower_floor + 1, floor_level(tower_floor + 1)])
-	Game.tower_floor = mini(tower_floor + 1, TOWER_TOP_FLOOR)
+		_add_route_portals()
 	Game.save_game()
+
+
+## The floor a route leads to from [param from_floor]: [param step] floors up,
+## but never past the next King Mochi floor (bosses can't be skipped).
+static func jump_target(from_floor: int, step: int) -> int:
+	var next_boss := (from_floor / 10 + 1) * 10
+	return mini(mini(from_floor + step, next_boss), TOWER_TOP_FLOOR)
+
+
+## One portal per route. Your current route's portal sits in the middle, and
+## the town gate follows it too, so you can keep taking the risky route
+## without going back to Vex.
+func _add_route_portals() -> void:
+	var targets := {}
+	for r in ROUTES:
+		var step := int(r)
+		var to := jump_target(tower_floor, step)
+		if not targets.has(to) or step == Game.tower_route:
+			targets[to] = step
+	var order: Array = targets.keys()
+	order.sort()
+	var mine := jump_target(tower_floor, Game.tower_route)
+	var spots := [Vector2(0.0, 40.0), Vector2(-190.0, 60.0), Vector2(190.0, 60.0)]
+	var i := 1
+	for to in order:
+		var floor_to := int(to)
+		var step := int(targets[floor_to])
+		var label := "Floor %d  (Lv %d)" % [floor_to, floor_level(floor_to)]
+		if floor_to % 10 == 0:
+			label += "  King Mochi"
+		if step > 1 and floor_to - tower_floor > 1:
+			label += "  · " + str(ROUTE_NAMES[step])
+		var pos: Vector2 = spots[0] if floor_to == mine else spots[mini(i, 2)]
+		if floor_to != mine:
+			i += 1
+		if floor_to == mine and order.size() > 1:
+			label += "  (your route)"
+		add_portal(bounds.get_center() + pos, "tower_goto", "%d:%d" % [floor_to, step], label)
+	Game.tower_floor = mine
 
 
 func _spawn_monster(kind: String, pos: Vector2, lvl: int = 0) -> void:

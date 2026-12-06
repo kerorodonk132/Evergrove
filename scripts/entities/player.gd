@@ -93,9 +93,12 @@ func skill_ids() -> Array:
 
 func _on_level_up(_lvl: int) -> void:
 	refresh_stats()
-	hp = max_hp
 	sp = max_sp
 	Fx.burst(global_position, Color(1.0, 0.85, 0.3), 70.0, 0.6)
+	if Game.boss_fight_active():
+		Fx.text(global_position + Vector2(0.0, -56.0), "LEVEL UP! (no heal in boss fights)", Color(1.0, 0.85, 0.3), 20)
+		return
+	hp = max_hp
 	Fx.text(global_position + Vector2(0.0, -56.0), "LEVEL UP!", Color(1.0, 0.85, 0.3), 24)
 
 

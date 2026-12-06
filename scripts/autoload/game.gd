@@ -43,6 +43,8 @@ var job_weapons := {}
 var weapon_levels := {}
 var tower_floor := 1
 var tower_best := 0
+## 1 = climb floor by floor, 5 = risky route, 10 = very risky route.
+var tower_route := 1
 var items := {}
 var owned := {}
 var equipment := {}
@@ -109,6 +111,7 @@ func new_game() -> void:
 	weapon_levels = {}
 	tower_floor = 1
 	tower_best = 0
+	tower_route = 1
 	items = {"red_potion": 3}
 	owned = {"cloth_tunic": true}
 	for j in Data.JOB_ORDER:
@@ -138,6 +141,11 @@ func new_game() -> void:
 	changed.emit()
 
 
+## True while a tower King Mochi is alive: level-ups don't heal then.
+func boss_fight_active() -> bool:
+	return current_map == "tower" and boss_ref != null and is_instance_valid(boss_ref)
+
+
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 
@@ -148,7 +156,7 @@ func save_game() -> void:
 		"level": level, "xp": xp, "stat_points": stat_points, "stats": stats,
 		"gold": gold, "job": job, "job_levels": job_levels, "job_xp": job_xp,
 		"job_weapons": job_weapons, "weapon_levels": weapon_levels,
-		"tower_floor": tower_floor, "tower_best": tower_best, "items": items, "owned": owned, "equipment": equipment,
+		"tower_floor": tower_floor, "tower_best": tower_best, "tower_route": tower_route, "items": items, "owned": owned, "equipment": equipment,
 		"refine": refine, "refine_pity": refine_pity, "slotted": slotted,
 		"cards": cards, "fragments": fragments, "companion_hired": companion_hired,
 		"boss_kills": boss_kills, "quest_done": quest_done, "hp": hp, "sp": sp,
@@ -194,6 +202,9 @@ func load_game() -> bool:
 	weapon_levels = _int_dict(data.get("weapon_levels", {}))
 	tower_floor = maxi(1, int(data.get("tower_floor", 1)))
 	tower_best = int(data.get("tower_best", 0))
+	tower_route = int(data.get("tower_route", 1))
+	if not tower_route in [1, 5, 10]:
+		tower_route = 1
 	job = str(data.get("job", "swordsman"))
 	if not Data.JOBS.has(job):
 		job = "swordsman"
@@ -429,7 +440,8 @@ func gain_xp(amount: int) -> void:
 		stat_points += POINTS_PER_LEVEL
 	if gained > 0:
 		var d := derived()
-		hp = d["max_hp"]
+		if not boss_fight_active():
+			hp = d["max_hp"]
 		sp = d["max_sp"]
 		leveled_up.emit(level)
 		Sfx.play("levelup")
