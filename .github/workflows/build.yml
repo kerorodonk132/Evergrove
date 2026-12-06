@@ -64,3 +64,13 @@ jobs:
             exit 1
           fi
           grep -q "SMOKE TEST OK" smoke.log || { echo "::error::The smoke test did not finish."; exit 1; }
+
+      # Renders the busiest maps on a software GPU and prints frame rates.
+      # Only for comparing versions; it never fails the build.
+      - name: Performance check
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq > /dev/null
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          timeout 150 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 --resolution 1280x720 -- --bench 2>&1 | tee bench.log || true
+          grep "BENCH" bench.log || echo "No benchmark output."

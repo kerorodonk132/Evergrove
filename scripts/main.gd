@@ -55,6 +55,8 @@ func _ready() -> void:
 	show_title()
 	if "--smoke-test" in OS.get_cmdline_user_args():
 		_smoke_test()
+	elif "--bench" in OS.get_cmdline_user_args():
+		_bench()
 
 
 func _process(_delta: float) -> void:
@@ -481,6 +483,53 @@ func _find_npc(id: String) -> Npc:
 		if npc != null and npc.npc_id == id:
 			return npc
 	return null
+
+
+# Run with:  godot --path . -- --bench
+# Stands in each busy map for a few seconds and prints frame times.
+func _bench() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	if FileAccess.file_exists(Game.SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	Game.new_game()
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	Game.seen_intro = true
+	for spot in [["town", "start", Vector2.ZERO], ["field", "west", Vector2(1400.0, 900.0)], ["field", "west", Vector2(500.0, 900.0)], ["hollow", "south", Vector2(1100.0, 800.0)]]:
+		await change_map(str(spot[0]), str(spot[1]))
+		dialog.close()
+		player.invuln = 99999.0
+		var at: Vector2 = spot[2]
+		if at != Vector2.ZERO:
+			player.position = at
+		await _wait(2.0)
+		await _bench_sample("%s @ %d,%d" % [spot[0], int(at.x), int(at.y)])
+	print("BENCH done")
+	get_tree().quit(0)
+
+
+func _bench_sample(label: String) -> void:
+	var frames := 0
+	var proc := 0.0
+	var phys := 0.0
+	var draws := 0.0
+	var prims := 0.0
+	var start := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - start < 5000000:
+		await get_tree().process_frame
+		player.invuln = 99999.0
+		frames += 1
+		proc += Performance.get_monitor(Performance.TIME_PROCESS)
+		phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		prims += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	var secs := float(Time.get_ticks_usec() - start) / 1000000.0
+	var n := float(maxi(1, frames))
+	print("BENCH %s | fps %.1f | process %.2f ms | physics %.2f ms | draw calls %d | primitives %d | enemies %d" % [
+		label, float(frames) / secs, proc / n * 1000.0, phys / n * 1000.0, int(draws / n), int(prims / n),
+		get_tree().get_nodes_in_group("enemies").size()])
 
 
 func _smoke_kill_all() -> void:
