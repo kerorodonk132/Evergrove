@@ -135,8 +135,8 @@ var MONSTERS := {
 }
 
 var ITEMS := {
-	"red_potion": {"name": "Red Potion", "type": "use", "heal": 70, "price": 25,
-		"desc": "Restores 70 HP. Quick key: Q."},
+	"red_potion": {"name": "Red Potion", "type": "use", "heal": 70, "heal_pct": 0.1, "price": 25,
+		"desc": "Restores 10% of max HP (at least 70). Quick key: Q."},
 	"mochi_goo": {"name": "Mochi Goo", "type": "junk", "sell": 4,
 		"desc": "Sticky. Merchants buy it."},
 	"ore": {"name": "Bright Ore", "type": "material", "sell": 10,

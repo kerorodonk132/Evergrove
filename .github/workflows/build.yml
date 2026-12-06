@@ -55,6 +55,13 @@ jobs:
           name: thistlewake-web
           path: build/web
 
+      # Makes sure the exported game (not just the project) contains all the audio.
+      - name: Check exported audio
+        run: |
+          chmod +x build/linux/Thistlewake.x86_64
+          timeout 60 ./build/linux/Thistlewake.x86_64 --headless -- --audio-check 2>&1 | tee audio.log || true
+          grep -q "AUDIO CHECK 20/20" audio.log || { echo "::error::The exported game is missing audio files."; exit 1; }
+
       # Plays through the whole demo without a screen and fails on any script error.
       - name: Smoke test
         run: |

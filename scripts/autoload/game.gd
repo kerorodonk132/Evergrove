@@ -405,6 +405,7 @@ func _gain_job_xp(amount: int) -> void:
 		job_xp[job] = int(job_xp[job]) - job_xp_to_next()
 		job_levels[job] = job_level() + 1
 		var msg := "Job level up! %s Job Lv %d." % [job_name(), job_level()]
+		Sfx.play("levelup", 0.0, -3.0, 1.26)
 		for sid in Data.job(job)["skills"]:
 			var sk: Dictionary = Data.SKILLS[str(sid)]
 			if int(sk["unlock"]) == job_level():
@@ -431,6 +432,7 @@ func gain_xp(amount: int) -> void:
 		hp = d["max_hp"]
 		sp = d["max_sp"]
 		leveled_up.emit(level)
+		Sfx.play("levelup")
 		if gained == 1:
 			toast.emit("Level up! You are level %d. +%d stat points (open the menu)." % [level, POINTS_PER_LEVEL], Color(1.0, 0.88, 0.35))
 		else:

@@ -53,6 +53,15 @@ func _ready() -> void:
 	title.new_game_pressed.connect(_start.bind(false))
 	title.continue_pressed.connect(_start.bind(true))
 	show_title()
+	if "--audio-check" in OS.get_cmdline_user_args():
+		# Used by the build to make sure the exported game really contains the audio files.
+		var loaded := 0
+		for n in Sfx.SOUNDS + Sfx.TRACKS:
+			if Sfx._streams.get(n) != null:
+				loaded += 1
+		print("AUDIO CHECK %d/%d" % [loaded, Sfx.SOUNDS.size() + Sfx.TRACKS.size()])
+		get_tree().quit(0)
+		return
 	if "--smoke-test" in OS.get_cmdline_user_args():
 		_smoke_test()
 	elif "--bench" in OS.get_cmdline_user_args():
@@ -81,6 +90,7 @@ func _process(_delta: float) -> void:
 
 func show_title() -> void:
 	on_title = true
+	Sfx.play_music("town")
 	Game.in_game = false
 	get_tree().paused = false
 	_clear_world()
@@ -134,9 +144,11 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	if map_id == "tower_next":
 		map_id = "tower"
 	touch.release_all()
+	Sfx.play("portal")
 	await _fade_to(1.0)
 	_clear_world()
 	map = MapBuilder.build(map_id)
+	Sfx.play_music(Sfx.track_for_map(map_id))
 	world_root.add_child(map)
 	Fx.set_layers(map.entities, map.ground_fx, map.top_fx)
 	Fx.squad = map.squad
@@ -159,7 +171,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 		Game.toast.emit("Welcome to Tansybrook! Talk to Elder Mira (the ! above her head).", Ui.ACCENT)
 	if map_id == "tower":
 		Game.toast.emit("Nether Tower floor %d: monsters are level %d. Defeat them all to go up." % [map.tower_floor, map.tower_level], Color(0.8, 0.65, 1.0))
-		if map.tower_floor == 1 or map.tower_floor % 20 == 0:
+		if map.tower_floor == 1 or Squad.tier_for_floor(map.tower_floor) != Squad.tier_for_floor(map.tower_floor - 1):
 			Game.toast.emit(str(Squad.TIER_NAMES[map.squad.tactics]), Color(1.0, 0.75, 0.55))
 	if map_id == "hollow":
 		Game.toast.emit(str(Squad.TIER_NAMES[1]), Color(1.0, 0.75, 0.55))
@@ -216,6 +228,7 @@ func on_player_died() -> void:
 
 
 func on_boss_defeated() -> void:
+	Sfx.play("fanfare")
 	Game.toast.emit("King Mochi defeated!", Ui.ACCENT)
 	Game.save_game()
 	await get_tree().create_timer(3.0, false).timeout
@@ -452,8 +465,15 @@ func _talk_keeper() -> void:
 	if Game.tower_best > 0:
 		var nxt := mini(Game.tower_best + 1, GameMap.TOWER_TOP_FLOOR)
 		options.append({"text": "Continue at floor %d  (Lv %d)" % [nxt, GameMap.floor_level(nxt)], "action": _set_tower_floor.bind(nxt)})
+		# Risk you choose: jump ahead for more XP. Skipped floors still count
+		# towards weapon levels once you clear the floor you jumped to.
+		for jump in [5, 10]:
+			var far := mini(Game.tower_best + int(jump), GameMap.TOWER_TOP_FLOOR)
+			if far > nxt:
+				var risk := "risky" if int(jump) == 5 else "very risky"
+				options.append({"text": "Jump to floor %d  (Lv %d, %s)" % [far, GameMap.floor_level(far), risk], "action": _set_tower_floor.bind(far)})
 	options.append({"text": "Bye"})
-	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are 6 levels higher than the last, with a King Mochi every 10 floors. Every 20 floors the monsters learn a new trick.\n\nClear a floor and your weapon gains a level. Beat monsters above your level and you can gain dozens of levels at once. Level cap: %d.\n\nBest floor so far: %d. The gate west of here will take you to floor %d." % [GameMap.TOWER_TOP_FLOOR, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor]
+	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are 3 levels higher than the last, with a King Mochi every 10 floors. Every 40 floors the monsters learn a new trick.\n\nClear a floor and your weapon gains a level. Feeling strong? Jump up to 10 floors ahead: tougher monsters, much more XP, and you still get the weapon levels for the floors you skipped. You are level %d. Level cap: %d.\n\nBest floor so far: %d. The gate west of here will take you to floor %d." % [GameMap.TOWER_TOP_FLOOR, Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor]
 	open_dialog("Nether Keeper Vex", body, options)
 
 
@@ -722,6 +742,44 @@ func _smoke_test() -> void:
 	await _wait(3.2)
 	dialog.close()
 	print("SMOKE: tower")
+
+	# Jumping 10 floors ahead at Vex: clearing it pays the skipped weapon levels.
+	await change_map("town", "respawn")
+	var vex := _find_npc("keeper")
+	if vex != null:
+		interact(vex)
+		await _wait(0.1)
+		dialog.close()
+	var wid := str(Game.equipment.get("weapon", ""))
+	var wl_before := Game.weapon_level(wid)
+	var jump_to := Game.tower_best + 10
+	_set_tower_floor(jump_to)
+	await change_map("tower", "start")
+	player.invuln = 9999.0
+	await _wait(1.0)
+	for i in 4:
+		_smoke_kill_all()
+		await _wait(0.5)
+	await _wait(3.2)
+	dialog.close()
+	print("SMOKE: jumped to floor ", jump_to, " cleared ", map.cleared, " weapon Lv +", Game.weapon_level(wid) - wl_before)
+
+	# Sound: every sound and track loaded, music switches, toggles work.
+	var missing := 0
+	for n in Sfx.SOUNDS + Sfx.TRACKS:
+		if Sfx._streams.get(n) == null:
+			missing += 1
+			print("SMOKE: missing audio ", n)
+	open_menu()
+	menu._set_tab("help")
+	await _wait(0.05)
+	menu._toggle_music()
+	menu._toggle_sounds()
+	await _wait(0.05)
+	menu._toggle_music()
+	menu._toggle_sounds()
+	close_menu()
+	print("SMOKE: audio ", Sfx.SOUNDS.size() + Sfx.TRACKS.size() - missing, " loaded, music ", Sfx.current_track)
 
 	# Level 500 and huge stats.
 	for i in 30:

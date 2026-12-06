@@ -44,15 +44,18 @@ func _collect() -> void:
 	match kind:
 		"gold":
 			Game.add_gold(amount)
+			Sfx.play("coin", 0.05, -4.0)
 			Fx.text(at, "+%d g" % amount, Color(1.0, 0.85, 0.3), 15)
 		"item":
 			Game.add_item(item_id, amount)
+			Sfx.play("pickup", 0.05)
 			Fx.text(at, "+ %s" % Data.item_name(item_id), Color(0.85, 0.95, 1.0), 14)
 			var t := str(Data.item(item_id).get("type", ""))
 			if t == "weapon" or t == "armor" or t == "head":
 				Game.toast.emit("New gear: %s! Wear it from the menu (Equipment)." % Data.item_name(item_id), Color(1.0, 0.85, 0.4))
 		"card":
 			Game.add_card(item_id)
+			Sfx.play("fanfare", 0.0, -2.0)
 			Fx.text(at, "%s!" % Data.item_name(item_id), Color(0.85, 0.6, 1.0), 20)
 			Game.toast.emit("You found the %s! Slot it in the menu (Equipment)." % Data.item_name(item_id), Color(0.85, 0.7, 1.0))
 			Fx.burst(global_position, Color(0.85, 0.6, 1.0), 40.0, 0.5)

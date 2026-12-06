@@ -22,6 +22,7 @@ config/icon="res://icon.svg"
 Data="*res://scripts/autoload/data.gd"
 Game="*res://scripts/autoload/game.gd"
 Fx="*res://scripts/autoload/fx.gd"
+Sfx="*res://scripts/autoload/sfx.gd"
 
 [display]
 

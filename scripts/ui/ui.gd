@@ -35,6 +35,7 @@ static func _button_style(bg: Color, border: Color) -> StyleBoxFlat:
 
 static func button(text: String, cb: Callable, min_width: float = 0.0, font_size: int = 18) -> Button:
 	var b := Button.new()
+	b.pressed.connect(Sfx.play.bind("click"))
 	b.text = text
 	b.custom_minimum_size = Vector2(min_width, 44.0)
 	b.add_theme_font_size_override("font_size", font_size)

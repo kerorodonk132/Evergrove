@@ -57,6 +57,10 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 	hp_bar_timer = 3.0
 	knock_velocity += knock
 	Fx.number(global_position + Vector2(0.0, -radius - 18.0), amount, crit, number_color)
+	if is_in_group("player"):
+		Sfx.play("hurt", 0.06)
+	elif is_in_group("enemies"):
+		Sfx.play("crit" if crit else "hit", 0.1)
 	_on_hurt(amount, crit)
 	if hp <= 0.0:
 		hp = 0.0

@@ -6,10 +6,10 @@ extends RefCounted
 ##
 ## Tactics tiers (higher tiers include everything below):
 ##   0  Mochi Meadow, Grove: attack turns only (plus pack "assist" and "cast sensor" monsters)
-##   1  Hollow Woods, Tower 1-19: flanking, aimed shots, retreat when badly hurt
-##   2  Tower 20-39: wait out your dodge roll, then strike as it ends
-##   3  Tower 40-59: rush you when you drink a potion; aim ahead more often
-##   4  Tower 60+: four attackers at once
+##   1  Hollow Woods, Tower 1-39: flanking, aimed shots, retreat when badly hurt
+##   2  Tower 40-79: wait out your dodge roll, then strike as it ends
+##   3  Tower 80-119: rush you when you drink a potion; aim ahead more often
+##   4  Tower 120+: four attackers at once
 
 const TIER_NAMES := [
 	"Monsters take turns to attack.",
@@ -27,7 +27,7 @@ var _spots := {}
 
 
 static func tier_for_floor(f: int) -> int:
-	return clampi(1 + f / 20, 1, 4)
+	return clampi(1 + f / 40, 1, 4)
 
 
 func max_attackers() -> int:

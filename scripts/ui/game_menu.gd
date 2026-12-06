@@ -298,9 +298,23 @@ func _build_help() -> void:
 		["Refining", "Gaspar the Smith refines gear with Bright Ore. A failed refine never breaks gear and makes the next try more likely."],
 		["Fair play", "This game will never sell power. Everything that helps you win is earned by playing."],
 	]
+	var audio := _row()
+	audio.add_child(_fixed("Sound", 110.0, 16, Ui.ACCENT))
+	audio.add_child(Ui.button("Music: %s" % ("On" if Sfx.music_on else "Off"), _toggle_music, 170.0, 16))
+	audio.add_child(Ui.button("Sounds: %s" % ("On" if Sfx.sounds_on else "Off"), _toggle_sounds, 170.0, 16))
 	for l in lines:
 		var h := _row()
 		h.add_child(_fixed(str(l[0]), 110.0, 16, Ui.ACCENT))
 		var body := Ui.label(str(l[1]), 15, Ui.TEXT, true)
 		body.custom_minimum_size = Vector2(690.0, 0.0)
 		h.add_child(body)
+
+
+func _toggle_music() -> void:
+	Sfx.set_music_on(not Sfx.music_on)
+	rebuild()
+
+
+func _toggle_sounds() -> void:
+	Sfx.set_sounds_on(not Sfx.sounds_on)
+	rebuild()

@@ -6,6 +6,12 @@ extends Entity
 
 ## Heal restores at most this share of each target's max HP.
 const HEAL_CAP := 0.4
+const SKILL_SOUNDS := {
+	"bash": "swing", "whirl": "swing", "envenom": "swing", "cloak": "dodge",
+	"fire_bolt": "magic", "frost_nova": "magic", "holy_light": "magic", "heal": "heal",
+	"double_shot": "bow", "arrow_rain": "bow",
+}
+const ATTACK_SOUNDS := {"bolt": "magic", "arrow": "bow"}
 const ROLL_TIME := 0.26
 const SWING_TIME := 0.2
 const SKIN := Color(1.0, 0.86, 0.72)
@@ -309,6 +315,7 @@ func _basic_attack() -> void:
 	var el := str(s["element"])
 	swing_time = SWING_TIME
 	swing_total = SWING_TIME
+	Sfx.play(str(ATTACK_SOUNDS.get(kind, "swing")), 0.1, -7.0)
 	match kind:
 		"bolt":
 			swing_dir = _aim_dir(reach)
@@ -344,6 +351,7 @@ func use_skill(id: String) -> void:
 	sp -= cost
 	skill_cd[id] = float(sk["cd"]) * float(s["cd_mult"])
 	Monster.sense_cast(self)
+	Sfx.play(str(SKILL_SOUNDS.get(id, "magic")), 0.05)
 	if id != "heal" and id != "cloak":
 		_begin_attack()
 	match id:
@@ -441,6 +449,7 @@ func _try_roll(move: Vector2) -> void:
 		Fx.text(global_position + Vector2(0.0, -46.0), "Too tired!", Color(1.0, 0.9, 0.5), 14)
 		return
 	stamina -= cost
+	Sfx.play("dodge", 0.08)
 	roll_dir = move.normalized() if move.length() > 0.2 else facing
 	roll_time = ROLL_TIME
 	invuln = ROLL_TIME + 0.06
@@ -458,8 +467,11 @@ func drink_potion() -> void:
 		return
 	Game.remove_item("red_potion", 1)
 	potion_cd = 0.8
+	Sfx.play("potion")
 	Monster.sense_potion(self)
-	heal(float(Data.item("red_potion").get("heal", 70)))
+	# 10% of max HP, but never less than the old flat 70 (so early levels don't lose out).
+	var pinfo: Dictionary = Data.item("red_potion")
+	heal(maxf(float(pinfo.get("heal", 70)), max_hp * float(pinfo.get("heal_pct", 0.0))))
 	Fx.burst(global_position, Color(1.0, 0.45, 0.55), 26.0, 0.3)
 
 
@@ -472,6 +484,7 @@ func _on_hurt(_amount: float, _crit: bool) -> void:
 
 func _on_death() -> void:
 	velocity = Vector2.ZERO
+	Sfx.play("down")
 	Game.hp = 0.0
 	Fx.shake(10.0)
 	if Game.main != null:

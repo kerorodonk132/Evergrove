@@ -546,6 +546,7 @@ func _ai_custom(_delta: float) -> void:
 # ---------------------------------------------------------------- death
 
 func _on_death() -> void:
+	Sfx.play("pop", 0.12)
 	if Fx.squad != null:
 		Fx.squad.forget(self)
 	Game.kills += 1

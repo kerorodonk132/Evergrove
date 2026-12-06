@@ -30,13 +30,13 @@ const TOWER_KINDS := [
 	"mochi", "fire_mochi", "thornling", "buzzbee", "hopkin", "twin_mochi", "shroomp", "pebblet",
 	"cactling", "clackle", "wisp", "nightwing", "skelly_pup", "ember_imp",
 ]
-const TOWER_TOP_FLOOR := 100
+const TOWER_TOP_FLOOR := 170
 const TOWER_XP_BONUS := 3.0
 
 
 ## Monster level on a tower floor. Floor 1 = Lv 16, floor 82 = Lv 502.
 static func floor_level(f: int) -> int:
-	return 10 + 6 * f
+	return 10 + 3 * f
 
 
 func setup(id: String, p_name: String, rect: Rect2, grass: Color) -> void:
@@ -183,8 +183,12 @@ func _on_tower_monster_died(_m) -> void:
 	if alive > 0 or cleared:
 		return
 	cleared = true
+	Sfx.play("fanfare")
+	# Jumping ahead never costs weapon levels: clearing floor 30 straight
+	# after floor 20 gives the 10 levels the skipped floors would have.
+	var gained := maxi(1, tower_floor - Game.tower_best)
 	Game.tower_best = maxi(Game.tower_best, tower_floor)
-	Game.add_weapon_level(1)
+	Game.add_weapon_level(gained)
 	var wid := str(Game.equipment.get("weapon", ""))
 	Game.toast.emit("Floor %d cleared! %s is now weapon Lv %d." % [tower_floor, Data.item_name(wid), Game.weapon_level(wid)], Color(0.75, 0.6, 1.0))
 	LootDrop.spawn(bounds.get_center(), "gold", "", int(50.0 * pow(float(tower_level), 0.8)))
