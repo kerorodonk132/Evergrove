@@ -680,6 +680,13 @@ func _bench_sample(label: String) -> void:
 		get_tree().get_nodes_in_group("enemies").size()])
 
 
+var _smoke_found := [0, ""]
+
+
+func _smoke_update_found(build: int, url: String, _notes: String) -> void:
+	_smoke_found = [build, url]
+
+
 func _smoke_kill_all() -> void:
 	for n in get_tree().get_nodes_in_group("enemies"):
 		var e := n as Entity
@@ -974,15 +981,12 @@ func _smoke_test() -> void:
 	var upd := Updater.new()
 	add_child(upd)
 	upd.local_build = 5
-	var found := [0, ""]
-	upd.update_found.connect(func(b: int, u: String, _n: String) -> void:
-		found[0] = b
-		found[1] = u)
+	upd.update_found.connect(_smoke_update_found)
 	var fake := {"tag_name": "build-7", "body": "Test notes", "html_url": "https://example.com/release",
 		"assets": [{"name": Updater.platform_asset(), "browser_download_url": "https://example.com/file"}]}
 	upd._on_done(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(fake).to_utf8_buffer())
 	title.show_update(7, "https://example.com/file", "Test notes")
-	print("SMOKE: updater found build ", found[0], " url ", found[1])
+	print("SMOKE: updater found build ", _smoke_found[0], " url ", _smoke_found[1])
 	upd.queue_free()
 	_show_unexpected_close()
 	await _wait(0.05)
