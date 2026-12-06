@@ -1,4 +1,4 @@
-# Thistlewake — Demo v0.3
+# Thistlewake — Demo v0.4
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
@@ -24,6 +24,11 @@ phone or tablet.
    or press **Run workflow**.
 3. When it finishes, download **thistlewake-windows**, **thistlewake-linux** or
    **thistlewake-web** from the run's *Artifacts* section.
+
+The **android** build (`thistlewake-android`) is an APK: copy it to your phone, open it and allow
+"install unknown apps" for your browser or file manager. It is signed with a test key
+(`tools/test-signing.keystore`, password `android`) so new versions install over old ones and keep
+your save. Make your own private release key before publishing on Google Play.
 
 The **web** build runs in a browser, phones included. Upload the contents of
 `thistlewake-web` to itch.io as an HTML game (zip the files, set "This file will
