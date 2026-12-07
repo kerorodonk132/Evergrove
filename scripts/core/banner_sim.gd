@@ -36,6 +36,10 @@ var _retarget := 0.0
 ## Steer around portals, and how long the bot spent right next to one.
 var avoid_exit := true
 var near_exit := 0.0
+## Seconds the bot tried to walk but didn't get anywhere (blocked by rocks).
+var stuck := 0.0
+var push_time := 0.0
+var push_from := Vector2.ZERO
 
 
 func run(jobs: Array) -> void:
@@ -102,6 +106,10 @@ func _setup(job: String, f: int, mode: String) -> void:
 func _fight(job: String, f: int, mode: String) -> void:
 	while main.changing:
 		await get_tree().physics_frame
+	# The last fight's character stays on screen during the fade: keep it safe
+	# from leftover hits while the next character is set up.
+	if main.player != null and is_instance_valid(main.player):
+		main.player.invuln = 99999.0
 	_setup(job, f, mode)
 	await main.change_map("tower", "start")
 	main.dialog.close()
@@ -111,6 +119,9 @@ func _fight(job: String, f: int, mode: String) -> void:
 	_plans.clear()
 	_target = null
 	near_exit = 0.0
+	stuck = 0.0
+	push_time = 0.0
+	push_from = Vector2.ZERO
 	Rival.heals_done = 0
 	Rival.blocks = 0
 	var interrupts0 := Game.heals_interrupted
@@ -139,7 +150,18 @@ func _fight(job: String, f: int, mode: String) -> void:
 			# Stepped on the exit portal: the fight is over without a result.
 			result = "left"
 			break
+		var before := p.global_position
 		rolls += _bot_step(p, dt)
+		if Game.touch_move.length() > 0.5:
+			push_time += dt
+			if push_time >= 1.0:
+				if p.global_position.distance_to(push_from) < 25.0:
+					stuck += 1.0
+				push_time = 0.0
+				push_from = p.global_position
+		else:
+			push_time = 0.0
+			push_from = before
 		# Bookkeeping.
 		if p.hp < last_hp:
 			big_hit = maxf(big_hit, (last_hp - p.hp) / p.max_hp)
@@ -176,6 +198,12 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if t >= TIME_CAP:
 			break
 	Game.touch_move = Vector2.ZERO
+	var spots := {}
+	for r in rivals:
+		if is_instance_valid(r) and not (r as Rival).is_dead:
+			var rp: Vector2 = (r as Rival).global_position
+			spots[(r as Rival).role] = [int(rp.x), int(rp.y)]
+	spots["you"] = [int(p.global_position.x), int(p.global_position.y)]
 	var per_role := {}
 	for r in rivals:
 		if is_instance_valid(r):
@@ -192,7 +220,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	if result == "left":
 		exits = 1
 	var line := {
-		"exits": exits, "change": main.last_change, "roles": per_role,
+		"exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result,
 		"time": snappedf(t, 0.1), "potions": POTIONS - Game.item_count("red_potion"),
 		"min_hp": snappedf(min_hp, 0.01), "big_hit": snappedf(big_hit, 0.01),
