@@ -33,6 +33,9 @@ var style := "good"
 var _plans := {}
 var _target: Entity = null
 var _retarget := 0.0
+## Steer around portals, and how long the bot spent right next to one.
+var avoid_exit := true
+var near_exit := 0.0
 
 
 func run(jobs: Array) -> void:
@@ -107,6 +110,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	p.sp = p.max_sp
 	_plans.clear()
 	_target = null
+	near_exit = 0.0
 	Rival.heals_done = 0
 	Rival.blocks = 0
 	var interrupts0 := Game.heals_interrupted
@@ -127,11 +131,13 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var result := "timeout"
 	var dt := 1.0 / 60.0
 	var rivals: Array = Game.rivals.duplicate()
+	var fight_map: Node = main.map
 	while true:
 		await get_tree().physics_frame
 		t += dt
-		if p == null or not is_instance_valid(p):
-			result = "error"
+		if main.map != fight_map or p == null or not is_instance_valid(p):
+			# Stepped on the exit portal: the fight is over without a result.
+			result = "left"
 			break
 		rolls += _bot_step(p, dt)
 		# Bookkeeping.
@@ -151,8 +157,10 @@ func _fight(job: String, f: int, mode: String) -> void:
 				comp_downs += 1
 			comp_dead[cid] = c.is_dead
 		for r in rivals:
+			if not is_instance_valid(r):
+				continue
 			var rv := r as Rival
-			if rv != null and is_instance_valid(rv) and rv.is_dead and not order.has(rv.role):
+			if rv.is_dead and not order.has(rv.role):
 				order.append(rv.role)
 		var now_hp := _team_hp()
 		if now_hp < team_hp - 0.5:
@@ -170,10 +178,16 @@ func _fight(job: String, f: int, mode: String) -> void:
 	Game.touch_move = Vector2.ZERO
 	var alive_roles: Array = []
 	for r in rivals:
+		if not is_instance_valid(r):
+			continue
 		var rv2 := r as Rival
-		if rv2 != null and is_instance_valid(rv2) and not rv2.is_dead:
+		if not rv2.is_dead:
 			alive_roles.append("%s %d%%" % [rv2.role, int(100.0 * rv2.hp / rv2.max_hp)])
+	var exits := 0
+	if result == "left":
+		exits = 1
 	var line := {
+		"exits": exits,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result,
 		"time": snappedf(t, 0.1), "potions": POTIONS - Game.item_count("red_potion"),
 		"min_hp": snappedf(min_hp, 0.01), "big_hit": snappedf(big_hit, 0.01),
@@ -181,10 +195,10 @@ func _fight(job: String, f: int, mode: String) -> void:
 		"order": order, "left": alive_roles, "heals": Rival.heals_done,
 		"interrupts": Game.heals_interrupted - interrupts0, "blocks": Rival.blocks,
 		"stall": snappedf(longest_stall, 0.1), "level_end": Game.level,
-		"real_ms": Time.get_ticks_msec() - start_ms,
+		"real_ms": Time.get_ticks_msec() - start_ms, "near_exit": snappedf(near_exit, 0.1),
 	}
 	print("BANNERSIM ", JSON.stringify(line))
-	if result == "lost":
+	if result == "lost" or result == "left":
 		# The game sends you back to town after a knock-out; let that finish.
 		var waited := 0.0
 		while waited < 4.0:
@@ -271,6 +285,18 @@ func _bot_step(p: Player, dt: float) -> int:
 					break
 			if not used and p.attack_cd <= 0.0 and p.swing_time <= 0.0:
 				p._basic_attack()
+	# Keep clear of portals (the exit would end the fight). Players learn
+	# where the exit is; this bot just steers around it.
+	if avoid_exit and main.map != null:
+		for n in main.map.ground_fx.get_children():
+			var portal := n as Portal
+			if portal == null:
+				continue
+			var off := p.global_position - portal.global_position
+			if off.length() < 110.0:
+				near_exit += dt
+				var away := off.normalized() if off.length() > 1.0 else Vector2.UP
+				move = (move + away * 1.5).normalized()
 	Game.touch_move = move
 	return rolled
 
