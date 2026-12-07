@@ -67,7 +67,7 @@ jobs:
       # Plays through the whole demo without a screen and fails on any script error.
       - name: Smoke test
         run: |
-          timeout 180 ./godot --headless --path . -- --smoke-test 2>&1 | tee smoke.log || true
+          timeout 300 ./godot --headless --path . -- --smoke-test 2>&1 | tee smoke.log || true
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke.log; then
             echo "::error::The smoke test found errors (see above)."
             exit 1
