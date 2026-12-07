@@ -32,7 +32,7 @@ const TOWER_KINDS := [
 ]
 const TOWER_TOP_FLOOR := 170
 const TOWER_XP_BONUS := 3.0
-## Tower routes: how many floors each portal jumps. Jumps never pass a King Mochi floor.
+## Tower routes: how many floors each portal jumps. Jumps never pass a boss floor.
 const ROUTES := [1, 5, 10]
 const ROUTE_NAMES := {1: "next floor", 5: "risky route", 10: "very risky route"}
 
@@ -149,21 +149,13 @@ func _spawn_tower_floor() -> void:
 	cleared = false
 	var count := 6 + mini(6, tower_floor / 5)
 	if tower_floor % 10 == 0:
-		var b := KingMochi.new()
-		b.setup("king_mochi", boss_spawn, tower_level)
-		# Boss floors are the tower's real fights (about 20-50 seconds for a
-		# player at the floor's level). Level-ups don't heal while he's alive,
-		# so dodging and potions decide it.
+		# Boss floors are the tower's real fights: the Ashen Banner, a rival
+		# party (see Rival). Together they have the old boss's HP and hit about
+		# as hard. Level-ups don't heal while any of them stands, so dodging,
+		# focus and potions decide it.
 		Game.potion_in_boss_fight = false
-		b.max_hp *= 10.0 + float(tower_floor) / 12.0
-		b.hp = b.max_hp
-		b.atk *= 4.0 + float(tower_floor) / 100.0
-		b.arena = bounds
-		b.xp_bonus = TOWER_XP_BONUS
-		b.died.connect(_on_tower_monster_died)
-		entities.add_child(b)
-		alive += 1
-		count = 2
+		_spawn_rivals()
+		count = 0
 	for i in count:
 		var kind := str(TOWER_KINDS[rng.randi_range(0, TOWER_KINDS.size() - 1)])
 		var pos: Vector2 = tower_spots[i % tower_spots.size()]
@@ -180,6 +172,28 @@ func _spawn_tower_floor() -> void:
 			m.split_spawned.connect(_on_tower_split)
 		entities.add_child(m)
 		alive += 1
+
+
+## Formation around the boss spot (you come in from the south).
+const RIVAL_SPOTS := {
+	"paladin": Vector2(0.0, 80.0), "swordsman": Vector2(-100.0, 50.0), "assassin": Vector2(130.0, 30.0),
+	"mage": Vector2(-120.0, -50.0), "priest": Vector2(50.0, -80.0), "leader": Vector2(0.0, 0.0),
+}
+
+
+func _spawn_rivals() -> void:
+	Game.rivals.clear()
+	var team := Rival.team_for_floor(tower_floor)
+	var total := Rival.share_total(team)
+	for role in team:
+		var r := Rival.new()
+		var spot: Vector2 = RIVAL_SPOTS.get(str(role), Vector2.ZERO)
+		r.setup_rival(str(role), boss_spawn + spot, tower_level, tower_floor, total)
+		r.xp_bonus = TOWER_XP_BONUS
+		r.died.connect(_on_tower_monster_died)
+		entities.add_child(r)
+		alive += 1
+	Game.toast.emit(Rival.intro_text(tower_floor), Color(1.0, 0.7, 0.55))
 
 
 func _on_tower_split(bit) -> void:
@@ -213,7 +227,7 @@ func _on_tower_monster_died(_m) -> void:
 
 
 ## The floor a route leads to from [param from_floor]: [param step] floors up,
-## but never past the next King Mochi floor (bosses can't be skipped).
+## but never past the next boss floor (the Ashen Banner can't be skipped).
 static func jump_target(from_floor: int, step: int) -> int:
 	var next_boss := (from_floor / 10 + 1) * 10
 	return mini(mini(from_floor + step, next_boss), TOWER_TOP_FLOOR)
@@ -239,7 +253,7 @@ func _add_route_portals() -> void:
 		var step := int(targets[floor_to])
 		var label := "Floor %d  (Lv %d)" % [floor_to, floor_level(floor_to)]
 		if floor_to % 10 == 0:
-			label += "  King Mochi"
+			label += "  Ashen Banner"
 		if step > 1 and floor_to - tower_floor > 1:
 			label += "  · " + str(ROUTE_NAMES[step])
 		var pos: Vector2 = spots[0] if floor_to == mine else spots[mini(i, 2)]

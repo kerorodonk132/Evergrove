@@ -26,6 +26,17 @@ var stun_resist := 0.0
 var poison_left := 0
 var poison_damage := 0.0
 var poison_timer := 0.0
+## Short-lived effects from skills (Rally, Party Blessing, Shatter, slows, Plague).
+var ward_time := 0.0
+var ward_cut := 0.0
+var buff_time := 0.0
+var buff_dmg := 0.0
+var vuln_time := 0.0
+var vuln_mult := 1.0
+var slow_time := 0.0
+var slow_mult := 1.0
+## Plague (Envenom remodel): poison per tick that spreads if this dies while poisoned.
+var plague_dmg := 0.0
 
 
 func setup_body(r: float, layer: int, mask: int) -> void:
@@ -44,6 +55,8 @@ func setup_body(r: float, layer: int, mask: int) -> void:
 func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
 	if is_dead or invuln > 0.0:
 		return 0.0
+	if ward_time > 0.0:
+		raw *= 1.0 - ward_cut
 	var amount := raw * CombatMath.element_mult(attack_element, element)
 	var crit := randf() < crit_chance
 	if crit:
@@ -51,6 +64,8 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 		amount *= crit_mult
 	else:
 		amount = CombatMath.mitigate(amount, def_value, level)
+	if vuln_time > 0.0:
+		amount *= vuln_mult
 	amount = maxf(1.0, roundf(amount * randf_range(0.92, 1.08)))
 	hp -= amount
 	flash = 0.12
@@ -83,8 +98,40 @@ func die() -> void:
 	if is_dead:
 		return
 	is_dead = true
+	if plague_dmg > 0.0 and poison_left > 0:
+		_spread_plague()
 	died.emit(self)
 	_on_death()
+
+
+## Plague: the poison jumps to the 2 nearest enemies at half strength (once).
+func _spread_plague() -> void:
+	if not is_inside_tree() or not is_in_group("enemies"):
+		return
+	var near: Array = []
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var e := n as Entity
+		if e == null or e == self or e.is_dead:
+			continue
+		var d := e.global_position.distance_to(global_position)
+		if d < 150.0:
+			near.append([d, e])
+	near.sort_custom(_closer_first)
+	for i in mini(2, near.size()):
+		var e2 := near[i][1] as Entity
+		e2.apply_poison(plague_dmg * 0.5, 5)
+		Fx.burst(e2.global_position, Color(0.55, 1.0, 0.35), 24.0, 0.3)
+	if not near.is_empty():
+		Fx.text(global_position + Vector2(0.0, -40.0), "Plague!", Color(0.6, 1.0, 0.4), 14)
+
+
+static func _closer_first(a: Array, b: Array) -> bool:
+	return float(a[0]) < float(b[0])
+
+
+## How much harder this hits right now (Party Blessing, War Cry).
+func out_mult() -> float:
+	return 1.0 + buff_dmg if buff_time > 0.0 else 1.0
 
 
 func _on_hurt(_amount: float, _crit: bool) -> void:
@@ -101,6 +148,10 @@ func tick_common(delta: float) -> void:
 	hp_bar_timer = maxf(0.0, hp_bar_timer - delta)
 	stealth = maxf(0.0, stealth - delta)
 	stun = maxf(0.0, stun - delta)
+	ward_time = maxf(0.0, ward_time - delta)
+	buff_time = maxf(0.0, buff_time - delta)
+	vuln_time = maxf(0.0, vuln_time - delta)
+	slow_time = maxf(0.0, slow_time - delta)
 	if poison_left > 0 and not is_dead:
 		poison_timer -= delta
 		if poison_timer <= 0.0:
@@ -114,6 +165,18 @@ func apply_stun(seconds: float) -> void:
 	if is_dead:
 		return
 	stun = maxf(stun, seconds * (1.0 - stun_resist))
+
+
+## Slows movement to [param mult] of normal speed (0 = rooted in place).
+func apply_slow(seconds: float, mult: float) -> void:
+	if is_dead:
+		return
+	slow_time = maxf(slow_time, seconds * (1.0 - stun_resist * 0.5))
+	slow_mult = mult
+
+
+func move_mult() -> float:
+	return slow_mult if slow_time > 0.0 else 1.0
 
 
 func apply_poison(damage_per_tick: float, ticks: int) -> void:
@@ -140,6 +203,11 @@ func draw_status_effects() -> void:
 	if stun > 0.0:
 		draw_circle(Vector2(0.0, -radius * 0.5), radius * 1.3, Color(0.6, 0.85, 1.0, 0.35))
 		draw_arc(Vector2(0.0, -radius * 0.5), radius * 1.3, 0.0, TAU, 24, Color(0.85, 0.95, 1.0, 0.8), 2.0, true)
+	if slow_time > 0.0:
+		var ring := Color(0.55, 0.75, 1.0, 0.7) if slow_mult > 0.0 else Color(0.85, 0.7, 0.4, 0.85)
+		draw_arc(Vector2(0.0, radius * 0.7), radius * 0.9, 0.0, TAU, 20, ring, 2.0, true)
+	if vuln_time > 0.0:
+		draw_arc(Vector2(0.0, -radius * 0.5), radius * 1.45, 0.0, TAU, 6, Color(0.7, 0.95, 1.0, 0.9), 2.0, true)
 	if poison_left > 0:
 		var t := float(Time.get_ticks_msec()) * 0.004
 		for i in 3:

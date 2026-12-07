@@ -167,8 +167,6 @@ func _summon(count: int) -> void:
 
 
 func _on_death() -> void:
-	if Game.current_map == "tower" and not Game.potion_in_boss_fight:
-		Game.unlock("brave_belly")
 	Game.boss_ref = null
 	Game.kills += 1
 	Game.boss_kills += 1

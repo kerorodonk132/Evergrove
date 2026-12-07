@@ -23,6 +23,9 @@ var swing_time := 0.0
 var walk_phase := 0.0
 var regen_pause := 0.0
 var slot := 0
+## A rival Paladin's "Face me!": this companion must fight him for a while.
+var forced_by: Entity = null
+var forced_time := 0.0
 
 
 func setup(id: String, party_slot: int) -> void:
@@ -74,10 +77,16 @@ func _physics_process(delta: float) -> void:
 	ability_cd = maxf(0.0, ability_cd - delta)
 	swing_time = maxf(0.0, swing_time - delta)
 	regen_pause = maxf(0.0, regen_pause - delta)
+	forced_time = maxf(0.0, forced_time - delta)
 	if regen_pause <= 0.0:
 		hp = minf(max_hp, hp + max_hp * 0.03 * delta)
 	var p := get_tree().get_first_node_in_group("player") as Entity
 	if p == null:
+		queue_redraw()
+		return
+	if stun > 0.0:
+		velocity = Vector2.ZERO
+		move_with_knockback(delta)
 		queue_redraw()
 		return
 	if global_position.distance_to(p.global_position) > 650.0:
@@ -109,7 +118,8 @@ func _physics_process(delta: float) -> void:
 				if attack_cd <= 0.0:
 					attack_cd = float(info["attack_cd"])
 					swing_time = 0.22
-					target.receive_hit(atk, "neutral", 0.05, facing * 120.0)
+					stealth = 0.0
+					target.receive_hit(atk * out_mult(), "neutral", 0.05, facing * 120.0)
 					regen_pause = 4.0
 	else:
 		var goal := p.global_position + _follow_offset(p)
@@ -145,7 +155,18 @@ func _keep_apart() -> Vector2:
 	return push
 
 
+## Taunted by a rival Paladin: go for him whatever the orders say.
+func force_target(by: Entity, seconds: float) -> void:
+	forced_by = by
+	forced_time = seconds
+	target = by
+	Fx.text(global_position + Vector2(0.0, -46.0), "Grr!", Color(1.0, 0.6, 0.5), 13)
+
+
 func _pick_target(p: Entity) -> void:
+	if forced_time > 0.0 and forced_by != null and is_instance_valid(forced_by) and not forced_by.is_dead:
+		target = forced_by
+		return
 	if target != null and (not is_instance_valid(target) or target.is_dead):
 		target = null
 	var order := Game.party_order
@@ -182,7 +203,8 @@ func _shoot_at(t: Entity, spread: float = 0.0) -> void:
 	p.position = global_position + Vector2(0.0, -8.0)
 	p.vel = (t.global_position - global_position).normalized().rotated(spread) * 560.0
 	p.life = float(info.get("range", 300.0)) / 560.0 + 0.15
-	p.damage = atk
+	stealth = 0.0
+	p.damage = atk * out_mult()
 	p.element = "holy" if role == "healer" else "neutral"
 	p.target_group = "enemies"
 	p.color = Color(1.0, 0.95, 0.6) if role == "healer" else Color(0.95, 0.9, 0.7)
@@ -254,6 +276,12 @@ func _draw() -> void:
 		DrawUtil.circle_outlined(self, Vector2(-16.0, 4.0), 8.0, col.darkened(0.1))
 		DrawUtil.label(self, Vector2(0.0, -20.0), "z z", 14, Color(0.85, 0.85, 1.0))
 		return
+	self_modulate.a = 0.4 if stealth > 0.0 else 1.0
+	draw_status_effects()
+	if ward_time > 0.0:
+		draw_arc(Vector2(0.0, -14.0), 25.0, 0.0, TAU, 28, Color(0.6, 0.8, 1.0, 0.6), 2.5, true)
+	if buff_time > 0.0:
+		draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 24, Color(1.0, 0.9, 0.5, 0.6), 2.0, true)
 	var side := 1.0 if facing.x >= 0.0 else -1.0
 	var bob := absf(sin(walk_phase)) * 2.0 if velocity.length() > 20.0 else 0.0
 	var y := -bob

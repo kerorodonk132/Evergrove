@@ -16,6 +16,18 @@ var race_bonus := {}
 var knock := 160.0
 ## "thorn" (monster shot), "orb" (magic) or "arrow"
 var style := "thorn"
+## Pierce (Double Shot remodel): keeps flying through everything in a line.
+var pierce := false
+var _pierced := {}
+## Chain Fire: jumps to this many more enemies after a hit.
+var chain_left := 0
+var _chained: Array = []
+## Pin Shot: roots what it hits for this many seconds.
+var root_secs := 0.0
+## Hits these races harder on top of race_bonus (Exorcism).
+var race_mult := {}
+## Stuns what it hits for this many seconds.
+var stun_secs := 0.0
 
 
 func _ready() -> void:
@@ -33,14 +45,62 @@ func _physics_process(delta: float) -> void:
 		var e := n as Entity
 		if e == null or e.is_dead or e.invuln > 0.0:
 			continue
+		if pierce and _pierced.has(e.get_instance_id()):
+			continue
+		if _chained.has(e):
+			continue
 		if e.global_position.distance_to(global_position) < radius + e.radius:
 			var dmg := damage
 			dmg *= 1.0 + float(race_bonus.get(e.race, 0.0))
+			dmg *= float(race_mult.get(e.race, 1.0))
 			e.receive_hit(dmg, element, crit_chance, vel.normalized() * knock, crit_mult)
+			if root_secs > 0.0:
+				e.apply_slow(root_secs, 0.0)
+			if stun_secs > 0.0:
+				e.apply_stun(stun_secs)
 			Fx.burst(global_position, color, 16.0, 0.2)
+			if pierce:
+				_pierced[e.get_instance_id()] = true
+				continue
+			if chain_left > 0:
+				_chain_from(e)
 			queue_free()
 			return
 	queue_redraw()
+
+
+func _chain_from(hit: Entity) -> void:
+	var done: Array = _chained.duplicate()
+	done.append(hit)
+	var best: Entity = null
+	var best_d := 240.0
+	for n in get_tree().get_nodes_in_group(target_group):
+		var e := n as Entity
+		if e == null or e.is_dead or done.has(e):
+			continue
+		var d := e.global_position.distance_to(hit.global_position)
+		if d < best_d:
+			best_d = d
+			best = e
+	if best == null:
+		return
+	var p := Projectile.new()
+	p.position = hit.global_position
+	p.vel = (best.global_position - hit.global_position).normalized() * vel.length()
+	p.life = 0.8
+	p.radius = radius
+	p.damage = damage
+	p.element = element
+	p.target_group = target_group
+	p.color = color
+	p.style = style
+	p.crit_chance = crit_chance
+	p.crit_mult = crit_mult
+	p.race_bonus = race_bonus
+	p.knock = knock
+	p.chain_left = chain_left - 1
+	p._chained = done
+	Fx.add_entity(p)
 
 
 func _draw() -> void:

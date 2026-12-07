@@ -177,7 +177,7 @@ func _build_skills() -> void:
 	var ji: Dictionary = Data.job(Game.job)
 	var free := Game.skill_points_free()
 	content.add_child(Ui.label("%s skills  ·  Job Lv %d / %d  ·  %d skill point%s to spend" % [Game.job_name(), Game.job_level(), Game.MAX_JOB_LEVEL, free, "" if free == 1 else "s"], 19, Ui.ACCENT if free > 0 else Ui.TEXT))
-	content.add_child(Ui.label("Every job level gives 1 skill point. Learn a skill or raise its rank (max %d). Put 2 active skills in your slots (U and I). Passives work on their own while you're this job. Reach Job Lv %d to master a job: its learned actives can then be equipped by your other jobs. Resetting is free." % [Game.MAX_SKILL_RANK, Game.MAX_JOB_LEVEL], 14, Ui.MUTED, true))
+	content.add_child(Ui.label("Every job level gives 1 skill point. Learn a skill or raise its rank (max %d). Put 2 active skills in your slots (U and I). Passives work on their own while you're this job. Reach Job Lv %d to master a job: its learned actives can then be equipped by your other jobs. Resetting is free. At rank %d an active skill can be remodeled into one of two other versions (in town: the first pick is free, changing later costs a little gold)." % [Game.MAX_SKILL_RANK, Game.MAX_JOB_LEVEL, Game.MAX_SKILL_RANK], 14, Ui.MUTED, true))
 	var lo: Array = Game.loadout()
 	var slot_names: Array = []
 	for i in 2:
@@ -187,6 +187,7 @@ func _build_skills() -> void:
 	content.add_child(Ui.label("Active skills", 16, Ui.ACCENT))
 	for sid in ji["skills"]:
 		_skill_row(str(sid), true)
+		_remodel_row(str(sid))
 	content.add_child(Ui.label("Passive skills", 16, Ui.ACCENT))
 	for sid in ji["passives"]:
 		_skill_row(str(sid), false)
@@ -238,6 +239,39 @@ func _skill_row(sid: String, active: bool, borrowed: bool = false) -> void:
 			var eb := Ui.button("In %s" % key if str(lo[i]) == sid else "Put in %s" % key, Game.equip_skill.bind(i, sid), 82.0, 14)
 			eb.disabled = str(lo[i]) == sid or not Game.skill_unlocked(sid)
 			h.add_child(eb)
+
+
+## Base / A / B buttons under an active skill, with what each version does.
+func _remodel_row(sid: String) -> void:
+	if not Data.REMODELS.has(sid):
+		return
+	var rm: Dictionary = Data.REMODELS[sid]
+	var rank := Game.skill_rank(sid)
+	if rank < Game.MAX_SKILL_RANK:
+		var hint := Ui.label("    Remodels at rank %d: %s or %s." % [Game.MAX_SKILL_RANK, str(rm["a"]["name"]), str(rm["b"]["name"])], 13, Ui.MUTED, true)
+		content.add_child(hint)
+		return
+	var current := str(Game.remodels.get(sid, ""))
+	var cost := Game.remodel_cost(sid)
+	var h := _row()
+	var price := "first pick free" if cost == 0 else "change: %d gold" % cost
+	if Game.current_map != "town":
+		price += " · in town only"
+	h.add_child(_fixed("    Remodel (%s)" % price, 270.0, 14, Color(0.6, 0.9, 1.0)))
+	for form in ["", "a", "b"]:
+		var label := str(Data.SKILLS[sid]["name"]) if form == "" else str(rm[form]["name"])
+		if form == current:
+			label = "[ " + label + " ]"
+		var b := Ui.button(label, _pick_remodel.bind(sid, form), 150.0, 14)
+		b.disabled = form == current or Game.remodel_block(sid, form) != ""
+		h.add_child(b)
+	for form in ["a", "b"]:
+		var d := Ui.label("    %s: %s" % [str(rm[form]["name"]), str(rm[form]["desc"])], 13, Ui.TEXT if form == current else Ui.MUTED, true)
+		content.add_child(d)
+
+
+func _pick_remodel(sid: String, form: String) -> void:
+	Game.set_remodel(sid, form)
 
 
 # ---------------------------------------------------------------- party

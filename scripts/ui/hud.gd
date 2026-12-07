@@ -136,7 +136,7 @@ func _draw_skills(player) -> void:
 		if sid == "" or not Data.SKILLS.has(sid):
 			slots.append([keys[i], "(empty)", ""])
 		else:
-			slots.append([keys[i], str(Data.SKILLS[sid]["name"]), sid])
+			slots.append([keys[i], Game.skill_label(sid), sid])
 	slots.append(["Q", "Potion x%d" % Game.item_count("red_potion"), ""])
 	var w := 104.0
 	var h := 58.0
@@ -151,10 +151,9 @@ func _draw_skills(player) -> void:
 		var skill_id := str(sl[2])
 		var locked := false
 		if skill_id != "":
-			var sk: Dictionary = Data.SKILLS[skill_id]
 			locked = not Game.skill_unlocked(skill_id)
 			var cd: float = float(player.skill_cd.get(skill_id, 0.0))
-			var full := float(sk["cd"]) * float(player.s.get("cd_mult", 1.0))
+			var full := Game.skill_cooldown(skill_id, float(player.s.get("cd_mult", 1.0)))
 			if cd > 0.0 and full > 0.0:
 				var frac := clampf(cd / full, 0.0, 1.0)
 				draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * frac)), Color(0.0, 0.0, 0.0, 0.55))
@@ -170,6 +169,9 @@ func _draw_skills(player) -> void:
 
 
 func _draw_boss() -> void:
+	if not Game.rivals.is_empty():
+		_draw_rivals()
+		return
 	var b = Game.boss_ref
 	if b == null or not is_instance_valid(b) or b.is_dead:
 		return
@@ -179,6 +181,33 @@ func _draw_boss() -> void:
 	var bhp: float = b.hp
 	var bmax: float = b.max_hp
 	_bar(r, bhp, bmax, Color(0.95, 0.35, 0.3), "")
+
+
+## The Ashen Banner: one small bar per member, "DOWN" once they fall.
+func _draw_rivals() -> void:
+	var n := Game.rivals.size()
+	var floor_no := Game.tower_floor
+	if Game.main != null and Game.main.map != null:
+		floor_no = int(Game.main.map.tower_floor)
+	_text(Vector2(0.0, 16.0), "ASHEN BANNER  ·  Floor %d" % floor_no, 16, Color(1.0, 0.72, 0.6), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	var w := minf(150.0, (size.x - 140.0) / float(maxi(1, n)) - 8.0)
+	var total := float(n) * (w + 8.0) - 8.0
+	var x0 := (size.x - total) * 0.5
+	for i in n:
+		var r := Game.rivals[i] as Rival
+		if r == null or not is_instance_valid(r):
+			continue
+		var x := x0 + float(i) * (w + 8.0)
+		var down := r.is_dead
+		var note := ""
+		if not down and r.role == "priest" and r.state == "heal":
+			note = "HEALING"
+		_text(Vector2(x, 40.0), r.display_name, 12, Ui.MUTED if down else Ui.TEXT, HORIZONTAL_ALIGNMENT_CENTER, w)
+		var rect := Rect2(x, 46.0, w, 12.0)
+		if down:
+			_bar(rect, 0.0, 1.0, Color(0.95, 0.35, 0.3), "DOWN")
+		else:
+			_bar(rect, r.hp, r.max_hp, Color(1.0, 0.85, 0.35) if note != "" else Color(0.95, 0.35, 0.3), note)
 
 
 func _draw_party() -> void:
@@ -216,6 +245,8 @@ func _draw_toasts() -> void:
 	var y := 96.0
 	if Game.boss_ref != null and is_instance_valid(Game.boss_ref):
 		y = 120.0
+	elif not Game.rivals.is_empty():
+		y = 128.0
 	for t in toasts:
 		var a := clampf(float(t[2]) / 0.6, 0.0, 1.0)
 		var c: Color = t[1]

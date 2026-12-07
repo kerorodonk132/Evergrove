@@ -298,6 +298,74 @@ var SKILLS := {
 	"dagger_mastery": {"name": "Dagger Mastery", "job": "thief", "type": "passive", "desc": "+5% damage per rank."},
 }
 
+## Skill remodels: two other versions of every active skill, unlocked at rank 3.
+## Each trades something for something else (rank bonuses still apply).
+## sp_mult / cd_mult change the skill's SP cost and cooldown.
+## Checked with sim/remodels.py: none beats its base skill by more than 15%
+## where it's strong, and each is weaker somewhere else.
+var REMODELS := {
+	"bash": {
+		"a": {"name": "Cleave", "short": "CLEAVE", "desc": "Swing through a wide cone: 145% to every monster in front. No stun."},
+		"b": {"name": "Shield Slam", "short": "SLAM", "desc": "A short slam for 120% that stuns for 2.5 s."},
+	},
+	"whirl": {
+		"a": {"name": "Cyclone", "short": "CYCLONE", "desc": "Spin for 2 s while you move: 4 hits of 45% around you."},
+		"b": {"name": "Taunting Spin", "short": "TAUNT", "desc": "Spin for 80%. Every monster hit attacks only you for 4 s."},
+	},
+	"guard": {
+		"a": {"name": "Counter Guard", "short": "COUNTER", "desc": "Guard lasts 2 s, but each hit you take strikes back at monsters next to you for 120%."},
+		"b": {"name": "Rally", "short": "RALLY", "desc": "Cuts 40% damage instead of 70%, but also shields companions near you."},
+	},
+	"fire_bolt": {
+		"a": {"name": "Meteor", "short": "METEOR", "sp_mult": 2.0, "desc": "After 1 s a meteor hits everything in a big circle for 90%. Costs double SP."},
+		"b": {"name": "Chain Fire", "short": "CHAIN", "desc": "A bolt for 75% that jumps to 2 more monsters nearby."},
+	},
+	"frost_nova": {
+		"a": {"name": "Frost Wall", "short": "WALL", "desc": "A wall of ice in front of you for 4 s that monsters can't walk through. Monsters on the line take 80% and freeze for 1 s."},
+		"b": {"name": "Shatter", "short": "SHATTER", "desc": "Freezes for half as long, but frozen monsters take 30% more damage from everything."},
+	},
+	"thunderstorm": {
+		"a": {"name": "Spear", "short": "SPEAR", "cd_mult": 1.7, "desc": "One huge strike on your target for 300%. Longer cooldown."},
+		"b": {"name": "Storm Cloud", "short": "CLOUD", "desc": "A cloud follows you for 6 s and zaps the nearest monster every second for 30%."},
+	},
+	"double_shot": {
+		"a": {"name": "Scatter", "short": "SCATTER", "desc": "5 arrows in a fan, 70% each."},
+		"b": {"name": "Pierce", "short": "PIERCE", "desc": "One arrow for 160% that flies through every monster in a line."},
+	},
+	"arrow_rain": {
+		"a": {"name": "Lingering Rain", "short": "LINGER", "desc": "130% on landing, then arrows keep falling for 3 s: 50% each second, and monsters inside are slowed."},
+		"b": {"name": "Arrow Storm", "short": "STORM", "desc": "Arrows burst out around you: 180% to everything close and a strong push away."},
+	},
+	"charge_arrow": {
+		"a": {"name": "Snipe", "short": "SNIPE", "cd_mult": 1.15, "desc": "Hold the button to draw for up to 2 s: 250% to 500%. No knockback."},
+		"b": {"name": "Pin Shot", "short": "PIN", "desc": "270% and the monster is pinned in place for 2 s instead of knocked back."},
+	},
+	"heal": {
+		"a": {"name": "Sanctuary", "short": "SANCT", "cd_mult": 1.5, "desc": "A circle of light that heals everyone inside over 6 s (150% of a Heal in total)."},
+		"b": {"name": "Quick Prayer", "short": "PRAYER", "cd_mult": 0.5, "desc": "Half the healing, half the cooldown."},
+	},
+	"holy_light": {
+		"a": {"name": "Exorcism", "short": "EXORC", "desc": "345% to undead, demons and spirits, 270% to everything else."},
+		"b": {"name": "Holy Cross", "short": "CROSS", "desc": "A cross of light on the target: each beam deals 95%, and the middle is hit by both."},
+	},
+	"blessing": {
+		"a": {"name": "Party Blessing", "short": "PARTY", "desc": "Lasts 8 s, but companions near you are blessed too."},
+		"b": {"name": "Battle Hymn", "short": "HYMN", "desc": "15% more damage than Blessing gives, but no damage reduction."},
+	},
+	"envenom": {
+		"a": {"name": "Plague", "short": "PLAGUE", "desc": "Stab for 120%. When a poisoned monster dies, its poison spreads to 2 monsters nearby at half strength."},
+		"b": {"name": "Venom Burst", "short": "BURST", "desc": "Stab for 120%. If the monster is already poisoned, all of the poison left hits at once, then fresh poison starts."},
+	},
+	"cloak": {
+		"a": {"name": "Smoke Bomb", "short": "SMOKE", "desc": "You and companions near you vanish for 3 s and nearby monsters lose track of you. No ambush bonus."},
+		"b": {"name": "Quick Fade", "short": "FADE", "cd_mult": 0.5, "desc": "Vanish for 2 s with half the cooldown. Smaller ambush (x1.5)."},
+	},
+	"backstab": {
+		"a": {"name": "Shadow Step", "short": "STEP", "desc": "Reaches twice as far and you blink back to where you were after the stab. 200%."},
+		"b": {"name": "Gouge", "short": "GOUGE", "desc": "Stab for 170% and stun the monster for 1.5 s."},
+	},
+}
+
 ## Companions you can recruit in town (up to MAX_PARTY at once). Their stats
 ## are shares of yours: hp_mult x your max HP, atk_mult x your attack.
 var COMPANIONS := {
@@ -331,7 +399,9 @@ const ACHIEVEMENTS := [
 	{"id": "floor_100", "name": "Cloud Breaker", "desc": "Clear Nether Tower floor 100.", "title": "Cloud Breaker"},
 	{"id": "floor_170", "name": "Top of the Tower", "desc": "Clear the top floor of the Nether Tower.", "title": "Tower Master"},
 	{"id": "daredevil", "name": "Daredevil", "desc": "Clear a floor you reached on the very risky route.", "title": "Daredevil"},
-	{"id": "brave_belly", "name": "Brave Belly", "desc": "Beat a tower King Mochi without drinking a potion in the fight.", "title": "Iron Stomach"},
+	{"id": "brave_belly", "name": "Brave Belly", "desc": "Beat the Ashen Banner without drinking a potion in the fight.", "title": "Iron Stomach"},
+	{"id": "banner_breaker", "name": "Banner Breaker", "desc": "Beat the Ashen Banner in the Nether Tower.", "title": "Banner Breaker"},
+	{"id": "silencer", "name": "Silencer", "desc": "Interrupt Ilse's healing 10 times.", "title": "Silencer"},
 	{"id": "level_100", "name": "Veteran", "desc": "Reach level 100.", "title": "Veteran"},
 	{"id": "level_300", "name": "Champion", "desc": "Reach level 300.", "title": "Champion"},
 	{"id": "level_500", "name": "Legend", "desc": "Reach the level cap, 500.", "title": "Legend"},

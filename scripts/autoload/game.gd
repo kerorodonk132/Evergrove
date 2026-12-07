@@ -44,6 +44,10 @@ var job_xp := {}
 var skill_ranks := {}
 ## Job id -> [slot 1 skill id, slot 2 skill id] ("" = empty slot).
 var loadouts := {}
+## Skill id -> chosen remodel ("a" or "b"; missing = base form), and the
+## skills whose free first pick is used up.
+var remodels := {}
+var remodel_used := {}
 var job_weapons := {}
 var weapon_levels := {}
 var tower_floor := 1
@@ -89,6 +93,11 @@ var tutorial_step := 0
 # Runtime only (not saved)
 var main = null
 var boss_ref = null
+## Ashen Banner members on the current tower boss floor (including fallen ones).
+var rivals: Array = []
+## Times the Ashen Banner was beaten, and Ilse's heals you've interrupted.
+var rival_wins := 0
+var heals_interrupted := 0
 var use_touch := false
 var touch_move := Vector2.ZERO
 var in_game := false
@@ -131,6 +140,8 @@ func new_game() -> void:
 	job_xp = {}
 	skill_ranks = {}
 	loadouts = {}
+	remodels = {}
+	remodel_used = {}
 	job_weapons = {}
 	weapon_levels = {}
 	tower_floor = 1
@@ -159,6 +170,8 @@ func new_game() -> void:
 	achievements = {}
 	title = ""
 	boss_kills = 0
+	rival_wins = 0
+	heals_interrupted = 0
 	quest_done = false
 	current_map = "town"
 	kills = 0
@@ -172,9 +185,21 @@ func new_game() -> void:
 	changed.emit()
 
 
-## True while a tower King Mochi is alive: level-ups don't heal then.
+## True while a tower boss team is still standing: level-ups don't heal then.
 func boss_fight_active() -> bool:
-	return current_map == "tower" and boss_ref != null and is_instance_valid(boss_ref)
+	if current_map != "tower":
+		return false
+	if boss_ref != null and is_instance_valid(boss_ref):
+		return true
+	return rivals_alive() > 0
+
+
+func rivals_alive() -> int:
+	var n := 0
+	for r in rivals:
+		if is_instance_valid(r) and not r.is_dead:
+			n += 1
+	return n
 
 
 func _on_level_for_achievements(_l: int) -> void:
@@ -191,12 +216,13 @@ func save_game() -> void:
 		"level": level, "xp": xp, "stat_points": stat_points, "stats": stats,
 		"gold": gold, "job": job, "job_levels": job_levels, "job_xp": job_xp,
 		"skill_ranks": skill_ranks, "loadouts": loadouts,
+		"remodels": remodels, "remodel_used": remodel_used,
 		"job_weapons": job_weapons, "weapon_levels": weapon_levels,
 		"tower_floor": tower_floor, "tower_best": tower_best, "tower_route": tower_route, "items": items, "owned": owned, "equipment": equipment,
 		"refine": refine, "refine_pity": refine_pity, "slotted": slotted,
 		"cards": cards, "fragments": fragments, "party": party, "party_order": party_order,
 		"cards_found": cards_found, "achievements": achievements, "title": title,
-		"boss_kills": boss_kills, "quest_done": quest_done, "hp": hp, "sp": sp,
+		"boss_kills": boss_kills, "rival_wins": rival_wins, "heals_interrupted": heals_interrupted, "quest_done": quest_done, "hp": hp, "sp": sp,
 		"current_map": current_map, "kills": kills, "play_time": play_time,
 		"demo_end_shown": demo_end_shown, "seen_intro": seen_intro, "tutorial_step": tutorial_step,
 	}
@@ -237,6 +263,7 @@ func load_game() -> bool:
 	for jid in saved_weapons:
 		job_weapons[jid] = saved_weapons[jid]
 	_load_skills(data)
+	_load_remodels(data)
 	weapon_levels = _int_dict(data.get("weapon_levels", {}))
 	tower_floor = maxi(1, int(data.get("tower_floor", 1)))
 	tower_best = int(data.get("tower_best", 0))
@@ -283,6 +310,8 @@ func load_game() -> bool:
 	if not ORDERS.has(party_order):
 		party_order = "attack"
 	boss_kills = int(data.get("boss_kills", 0))
+	rival_wins = int(data.get("rival_wins", 0))
+	heals_interrupted = int(data.get("heals_interrupted", 0))
 	quest_done = bool(data.get("quest_done", false))
 	current_map = str(data.get("current_map", "town"))
 	kills = int(data.get("kills", 0))
@@ -636,6 +665,102 @@ func _load_skills(data: Dictionary) -> void:
 			skill_ranks[sid] = clampi(int(skill_ranks[sid]), 0, MAX_SKILL_RANK)
 
 
+# ---------------------------------------------------------------- remodels
+
+## The form a skill is used in right now: "a", "b" or "" (base). Remodels need
+## rank 3, and skills borrowed from a mastered job always use their base form.
+func remodel_of(skill_id: String) -> String:
+	var sk: Dictionary = Data.SKILLS.get(skill_id, {})
+	if sk.is_empty() or str(sk["job"]) != job or skill_rank(skill_id) < MAX_SKILL_RANK:
+		return ""
+	return str(remodels.get(skill_id, ""))
+
+
+func remodel_info(skill_id: String, form: String = "-") -> Dictionary:
+	if form == "-":
+		form = remodel_of(skill_id)
+	if form == "" or not Data.REMODELS.has(skill_id):
+		return {}
+	return Data.REMODELS[skill_id].get(form, {})
+
+
+## Name and button label of a skill as it is now (a remodel's own name).
+func skill_label(skill_id: String, short: bool = false) -> String:
+	var ri := remodel_info(skill_id)
+	var sk: Dictionary = Data.SKILLS.get(skill_id, {})
+	if not ri.is_empty():
+		return str(ri["short"]) if short else str(ri["name"])
+	return str(sk.get("short" if short else "name", skill_id))
+
+
+func skill_sp_cost(skill_id: String) -> float:
+	return float(Data.SKILLS[skill_id]["sp"]) * float(remodel_info(skill_id).get("sp_mult", 1.0))
+
+
+func skill_cooldown(skill_id: String, cd_mult: float) -> float:
+	return float(Data.SKILLS[skill_id]["cd"]) * cd_mult * float(remodel_info(skill_id).get("cd_mult", 1.0))
+
+
+## Gold for changing a remodel: the first pick of each skill is free, after
+## that it costs about six monsters' worth of gold at your level.
+func remodel_cost(skill_id: String) -> int:
+	if not remodel_used.has(skill_id):
+		return 0
+	return int(30.0 * pow(float(level), 0.8))
+
+
+## "" if the change is allowed, otherwise why not.
+func remodel_block(skill_id: String, form: String) -> String:
+	if not Data.REMODELS.has(skill_id) or not ["", "a", "b"].has(form):
+		return "That skill can't be remodeled."
+	if skill_rank(skill_id) < MAX_SKILL_RANK:
+		return "Raise it to rank %d first." % MAX_SKILL_RANK
+	if current_map != "town":
+		return "Remodels can only be changed in town."
+	if str(remodels.get(skill_id, "")) == form:
+		return "Already in that form."
+	if gold < remodel_cost(skill_id):
+		return "Not enough gold."
+	return ""
+
+
+func set_remodel(skill_id: String, form: String) -> bool:
+	var why := remodel_block(skill_id, form)
+	if why != "":
+		toast.emit(why, Color(1.0, 0.7, 0.6))
+		return false
+	var cost := remodel_cost(skill_id)
+	if cost > 0:
+		gold -= cost
+	remodel_used[skill_id] = true
+	if form == "":
+		remodels.erase(skill_id)
+	else:
+		remodels[skill_id] = form
+	Sfx.play("pickup")
+	var label := str(Data.SKILLS[skill_id]["name"]) if form == "" else str(Data.REMODELS[skill_id][form]["name"])
+	toast.emit("%s is now %s.%s" % [str(Data.SKILLS[skill_id]["name"]), label, "" if cost == 0 else " (-%d gold)" % cost], Color(0.6, 0.9, 1.0))
+	changed.emit()
+	save_game()
+	return true
+
+
+func _load_remodels(data: Dictionary) -> void:
+	remodels = {}
+	remodel_used = {}
+	var r = data.get("remodels", {})
+	if typeof(r) == TYPE_DICTIONARY:
+		for k in r.keys():
+			var form := str(r[k])
+			if Data.REMODELS.has(str(k)) and (form == "a" or form == "b"):
+				remodels[str(k)] = form
+	var u = data.get("remodel_used", {})
+	if typeof(u) == TYPE_DICTIONARY:
+		for k in u.keys():
+			if Data.REMODELS.has(str(k)):
+				remodel_used[str(k)] = true
+
+
 func change_job(new_job: String) -> void:
 	if not Data.JOBS.has(new_job) or new_job == job:
 		return
@@ -873,6 +998,10 @@ func check_achievements() -> void:
 		unlock("king_slayer")
 	if party.size() >= MAX_PARTY:
 		unlock("party_of_three")
+	if rival_wins > 0:
+		unlock("banner_breaker")
+	if heals_interrupted >= 10:
+		unlock("silencer")
 	var mastered := 0
 	for j in Data.JOB_ORDER:
 		if job_mastered(str(j)):

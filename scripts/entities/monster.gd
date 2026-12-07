@@ -79,7 +79,8 @@ func setup(kind_id: String, pos: Vector2, lvl: int = 0) -> void:
 
 
 func _ready() -> void:
-	setup_body(float(info.get("size", 13.0)), 4, 1)
+	# Mask 1 = walls and props, 8 = Frost Wall (only monsters bump into it).
+	setup_body(float(info.get("size", 13.0)), 4, 1 | 8)
 	add_to_group("enemies")
 
 
@@ -122,6 +123,7 @@ func _physics_process(delta: float) -> void:
 		_:
 			_ai_custom(delta)
 	velocity += _separation()
+	velocity *= move_mult()
 	move_with_knockback(delta)
 	_redraw_if_seen()
 
@@ -308,6 +310,10 @@ static func sense_cast(caster: Node2D) -> void:
 static func sense_potion(drinker: Node2D) -> void:
 	if Fx.squad == null or Fx.squad.tactics < 3:
 		return
+	for n in drinker.get_tree().get_nodes_in_group("rival"):
+		var r := n as Rival
+		if r != null and drinker is Entity:
+			r.on_potion(drinker as Entity)
 	for n in drinker.get_tree().get_nodes_in_group("enemies"):
 		var m := n as Monster
 		if m == null or m.is_dead or m.target != drinker:

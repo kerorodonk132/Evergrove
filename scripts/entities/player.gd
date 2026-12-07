@@ -47,9 +47,24 @@ var guard_time := 0.0
 var guard_cut := 0.5
 var bless_time := 0.0
 var bless_amount := 0.15
+var bless_cut := 0.15
 var riposte_time := 0.0
 var riposte_active := false
 var ambush_mult := 1.5
+## Remodel state: Guard's form, Smoke Bomb (no ambush), Cyclone and Snipe.
+var guard_form := ""
+var guard_rk := 1.0
+var counter_cd := 0.0
+var ambush_ok := true
+var cyclone_time := 0.0
+var cyclone_hits := 0
+var cyclone_next := 0.0
+var cyclone_mult := 0.45
+var cyclone_radius := 84.0
+var charge_id := ""
+var charge_action := ""
+var charge_time := 0.0
+var charge_rk := 1.0
 var camera: Camera2D
 var interact_target = null
 
@@ -127,6 +142,14 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 	_tick_timers(delta)
+	if stun > 0.0:
+		# Frozen (the Ashen Banner's Wren): no moving or acting until it thaws.
+		velocity = Vector2.ZERO
+		move_with_knockback(delta)
+		Game.hp = hp
+		Game.sp = sp
+		queue_redraw()
+		return
 	var move := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if Game.touch_move.length() > 0.15:
 		move = Game.touch_move
@@ -135,7 +158,11 @@ func _physics_process(delta: float) -> void:
 		velocity = roll_dir * float(s["move_speed"]) * 2.7
 	else:
 		var speed := float(s["move_speed"])
-		if swing_time > 0.0 and str(jinfo["attack"]) == "melee":
+		if charge_id != "":
+			speed *= 0.4
+		elif cyclone_time > 0.0:
+			speed *= 0.85
+		elif swing_time > 0.0 and str(jinfo["attack"]) == "melee":
 			speed *= 0.45
 		elif swing_time > 0.0:
 			speed *= 0.7
@@ -173,6 +200,9 @@ func _tick_timers(delta: float) -> void:
 	guard_time = maxf(0.0, guard_time - delta)
 	bless_time = maxf(0.0, bless_time - delta)
 	riposte_time = maxf(0.0, riposte_time - delta)
+	counter_cd = maxf(0.0, counter_cd - delta)
+	_tick_cyclone(delta)
+	_tick_charge(delta)
 	stamina = minf(max_stamina, stamina + float(s["stamina_regen"]) * delta)
 	sp = minf(max_sp, sp + float(s["sp_regen"]) * delta)
 	if combat_timer <= 0.0:
@@ -185,10 +215,10 @@ func _handle_actions(move: Vector2) -> void:
 		return
 	var ids := skill_ids()
 	if Input.is_action_just_pressed("skill_1") and ids.size() > 0 and str(ids[0]) != "":
-		use_skill(str(ids[0]))
+		use_skill(str(ids[0]), "skill_1")
 	elif Input.is_action_just_pressed("skill_2") and ids.size() > 1 and str(ids[1]) != "":
-		use_skill(str(ids[1]))
-	elif Input.is_action_pressed("attack") and attack_cd <= 0.0 and swing_time <= 0.0:
+		use_skill(str(ids[1]), "skill_2")
+	elif Input.is_action_pressed("attack") and attack_cd <= 0.0 and swing_time <= 0.0 and charge_id == "":
 		_basic_attack()
 	if Input.is_action_just_pressed("potion"):
 		drink_potion()
@@ -231,8 +261,9 @@ func _nearest_enemy(range_px: float) -> Entity:
 
 ## Start of any attack: leaving stealth turns this hit into an ambush.
 func _begin_attack() -> void:
-	ambush = stealth > 0.0
+	ambush = stealth > 0.0 and ambush_ok
 	stealth = 0.0
+	ambush_ok = true
 	combat_timer = 4.0
 	riposte_active = riposte_time > 0.0
 	riposte_time = 0.0
@@ -258,10 +289,17 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 		m *= 1.0 - guard_cut
 		knock *= 0.2
 	if bless_time > 0.0:
-		m *= 1.0 - bless_amount
+		m *= 1.0 - bless_cut
 	var dealt := super(raw * m, attack_element, crit_chance, knock, crit_mult)
 	if dealt > 0.0:
 		Settings.buzz(35)
+		if guard_time > 0.0 and guard_form == "a" and counter_cd <= 0.0 and not is_dead:
+			# Counter Guard: strike back at whatever is right next to you.
+			counter_cd = 0.3
+			_begin_attack()
+			_hit_circle(80.0, 1.2 * guard_rk, 200.0, "")
+			ambush = false
+			riposte_active = false
 	return dealt
 
 
@@ -383,28 +421,30 @@ func _basic_attack() -> void:
 
 # ---------------------------------------------------------------- skills
 
-func use_skill(id: String) -> void:
+func use_skill(id: String, from_action: String = "") -> void:
 	if is_dead or not Data.SKILLS.has(id):
 		return
 	var sk: Dictionary = Data.SKILLS[id]
 	if not Game.skill_unlocked(id):
 		Game.toast.emit("%s isn't learned for this job. Open the menu > Skills." % str(sk["name"]), Color(0.85, 0.85, 0.85))
 		return
-	if float(skill_cd.get(id, 0.0)) > 0.0 or roll_time > 0.0:
+	if float(skill_cd.get(id, 0.0)) > 0.0 or roll_time > 0.0 or charge_id != "":
 		return
+	# Remodels ("a"/"b") change how a skill works; "" is the base skill.
+	var form := Game.remodel_of(id)
 	# Backstab needs someone to stab: check before spending SP.
 	var stab_target: Entity = null
 	if id == "backstab":
-		stab_target = _nearest_enemy(240.0)
+		stab_target = _nearest_enemy(480.0 if form == "a" else 240.0)
 		if stab_target == null:
 			Fx.text(global_position + Vector2(0.0, -46.0), "No target", Color(0.85, 0.85, 0.85), 14)
 			return
-	var cost := float(sk["sp"])
+	var cost := Game.skill_sp_cost(id)
 	if sp < cost:
 		Fx.text(global_position + Vector2(0.0, -46.0), "Not enough SP", Color(0.6, 0.8, 1.0), 14)
 		return
 	sp -= cost
-	skill_cd[id] = float(sk["cd"]) * float(s["cd_mult"])
+	skill_cd[id] = Game.skill_cooldown(id, float(s["cd_mult"]))
 	Monster.sense_cast(self)
 	Sfx.play(str(SKILL_SOUNDS.get(id, "magic")), 0.05)
 	if id != "heal" and id != "cloak" and id != "guard" and id != "blessing":
@@ -412,49 +452,104 @@ func use_skill(id: String) -> void:
 	# Each rank above 1 makes the skill stronger (see "per_rank" in Data.SKILLS).
 	var rank := maxi(1, Game.skill_rank(id))
 	var rk := 1.0 + float(sk.get("per_rank", 0.0)) * float(rank - 1)
+	if form != "":
+		Fx.text(global_position + Vector2(0.0, -62.0), Game.skill_label(id), Color(0.75, 0.9, 1.0), 13)
 	match id:
 		"bash":
 			swing_dir = _aim_dir(170.0)
 			swing_time = 0.26
 			swing_total = 0.26
 			swing_kind = "bash"
-			knock_velocity += swing_dir * 300.0
-			var bashed := _hit_arc(swing_dir, 72.0, deg_to_rad(95.0), 2.2 * rk, 380.0, true)
-			if rank >= 3:
-				for e in bashed:
-					var be := e as Entity
-					if be != null and not be.is_dead:
-						be.apply_stun(1.0)
+			if form == "a":
+				knock_velocity += swing_dir * 200.0
+				_hit_arc(swing_dir, 88.0, deg_to_rad(170.0), 1.45 * rk, 220.0, true)
+			else:
+				knock_velocity += swing_dir * (150.0 if form == "b" else 300.0)
+				var mult := 1.2 if form == "b" else 2.2
+				var bashed := _hit_arc(swing_dir, 72.0, deg_to_rad(95.0), mult * rk, 120.0 if form == "b" else 380.0, true)
+				var stun_s := 2.5 if form == "b" else (1.0 if rank >= 3 else 0.0)
+				if stun_s > 0.0:
+					for e in bashed:
+						var be := e as Entity
+						if be != null and not be.is_dead:
+							be.apply_stun(stun_s)
 		"whirl":
 			var r := float(s["whirl_radius"]) * (1.25 if rank >= 3 else 1.0)
 			whirl_time = 0.35
 			swing_time = 0.3
 			swing_total = 0.3
 			swing_kind = "whirl"
-			_hit_circle(r, 1.6 * rk, 280.0, "")
-			Fx.burst(global_position, Color(0.7, 0.92, 1.0), r, 0.3)
+			if form == "a":
+				cyclone_time = 2.0
+				cyclone_hits = 4
+				cyclone_next = 0.0
+				cyclone_mult = 0.45 * rk
+				cyclone_radius = r * 0.85
+				swing_time = 0.0
+			elif form == "b":
+				var pulled := _hit_circle(r, 0.8 * rk, 200.0, "")
+				for e in pulled:
+					var m := e as Monster
+					if m != null and not m.is_dead:
+						m.taunt(self, 4.0)
+				Fx.text(global_position + Vector2(0.0, -46.0), "Come at me!", Color(1.0, 0.8, 0.5), 15)
+				Fx.burst(global_position, Color(1.0, 0.7, 0.4), r, 0.35)
+			else:
+				_hit_circle(r, 1.6 * rk, 280.0, "")
+				Fx.burst(global_position, Color(0.7, 0.92, 1.0), r, 0.3)
 		"guard":
-			guard_time = 3.0 + float(rank - 1)
-			guard_cut = 0.5 + 0.1 * float(rank - 1)
+			guard_form = form
+			guard_rk = rk
+			guard_time = 2.0 if form == "a" else 3.0 + float(rank - 1)
+			guard_cut = 0.4 if form == "b" else 0.5 + 0.1 * float(rank - 1)
+			if form == "b":
+				for c in _companions_near(220.0):
+					c.ward_time = guard_time
+					c.ward_cut = guard_cut
+					Fx.burst(c.global_position, Color(0.6, 0.8, 1.0), 30.0, 0.4)
 			Fx.burst(global_position, Color(0.6, 0.8, 1.0), 40.0, 0.4)
-			Fx.text(global_position + Vector2(0.0, -46.0), "Guard!", Color(0.7, 0.85, 1.0), 15)
+			Fx.text(global_position + Vector2(0.0, -46.0), "Counter!" if form == "a" else ("Rally!" if form == "b" else "Guard!"), Color(0.7, 0.85, 1.0), 15)
 		"fire_bolt":
-			swing_dir = _aim_dir(380.0)
 			swing_time = 0.25
 			swing_total = 0.25
 			swing_kind = "cast"
-			_shoot(swing_dir, 2.0 * rk, 560.0, 0.7, 9.0, "fire", Color(1.0, 0.55, 0.25), "orb", true)
+			if form == "a":
+				var meteor_target := _nearest_enemy(420.0)
+				var spot := global_position + facing * 180.0
+				if meteor_target != null:
+					spot = meteor_target.global_position
+				swing_dir = (spot - global_position).normalized()
+				var tg := Fx.telegraph_circle(spot, 100.0, 1.0, _raw(0.9 * rk, true), "fire", "enemies", null)
+				if tg != null:
+					tg.color = Color(1.0, 0.5, 0.2)
+					tg.knock = 120.0
+					tg.cancel_with_source = false
+					tg.label = "METEOR"
+			else:
+				swing_dir = _aim_dir(380.0)
+				var bolt := _shoot(swing_dir, (0.75 if form == "b" else 2.0) * rk, 560.0, 0.7, 9.0, "fire", Color(1.0, 0.55, 0.25), "orb", true)
+				if form == "b":
+					bolt.chain_left = 2
 		"frost_nova":
-			nova_time = 0.4
 			swing_time = 0.3
 			swing_total = 0.3
 			swing_kind = "cast"
-			var frozen := _hit_circle(110.0, 1.1 * rk, 60.0, "water")
-			for e in frozen:
-				var ent := e as Entity
-				if ent != null and not ent.is_dead:
-					ent.apply_stun(2.0 + 0.5 * float(rank - 1))
-			Fx.burst(global_position, Color(0.6, 0.88, 1.0), 110.0, 0.45)
+			if form == "a":
+				_frost_wall(_aim_dir(300.0), rk)
+			else:
+				nova_time = 0.4
+				var frozen := _hit_circle(110.0, 1.1 * rk, 60.0, "water")
+				var freeze := 2.0 + 0.5 * float(rank - 1)
+				if form == "b":
+					freeze *= 0.5
+				for e in frozen:
+					var ent := e as Entity
+					if ent != null and not ent.is_dead:
+						ent.apply_stun(freeze)
+						if form == "b":
+							ent.vuln_time = maxf(ent.stun, 0.6)
+							ent.vuln_mult = 1.3
+				Fx.burst(global_position, Color(0.6, 0.88, 1.0), 110.0, 0.45)
 		"thunderstorm":
 			var storm_target := _nearest_enemy(420.0)
 			var center := global_position + facing * 160.0
@@ -464,64 +559,168 @@ func use_skill(id: String) -> void:
 			swing_time = 0.25
 			swing_total = 0.25
 			swing_kind = "cast"
-			var strikes := 5 if rank >= 3 else 3
-			for i in strikes:
-				var spot := center
-				if i > 0:
-					spot += Vector2.from_angle(TAU * float(i) / float(strikes - 1) + randf() * 0.4) * 60.0
-				var tg := Fx.telegraph_circle(spot, 52.0, 0.35 + 0.12 * float(i), _raw(1.2 * rk, true), "wind", "enemies", null)
-				if tg != null:
-					tg.color = Color(0.75, 0.9, 1.0)
-					tg.knock = 60.0
-					tg.cancel_with_source = false
+			if form == "a":
+				var spear := Fx.telegraph_circle(center, 44.0, 0.35, _raw(3.0 * rk, true), "wind", "enemies", null)
+				if spear != null:
+					spear.color = Color(0.85, 0.95, 1.0)
+					spear.knock = 120.0
+					spear.cancel_with_source = false
+			elif form == "b":
+				var cloud := SkillZone.new()
+				cloud.kind = "cloud"
+				cloud.duration = 6.05
+				cloud.tick = 1.0
+				cloud.amount = _raw(0.3 * rk, true)
+				cloud.element = "wind"
+				cloud.crit_chance = float(s["crit"])
+				cloud.crit_mult = float(s["crit_dmg"])
+				cloud.race_bonus = s["race_bonus"]
+				cloud.follow = self
+				cloud.position = global_position + Vector2(0.0, -70.0)
+				Fx.add_top(cloud)
+			else:
+				var strikes := 5 if rank >= 3 else 3
+				for i in strikes:
+					var spot2 := center
+					if i > 0:
+						spot2 += Vector2.from_angle(TAU * float(i) / float(strikes - 1) + randf() * 0.4) * 60.0
+					var tg2 := Fx.telegraph_circle(spot2, 52.0, 0.35 + 0.12 * float(i), _raw(1.2 * rk, true), "wind", "enemies", null)
+					if tg2 != null:
+						tg2.color = Color(0.75, 0.9, 1.0)
+						tg2.knock = 60.0
+						tg2.cancel_with_source = false
 		"double_shot":
 			swing_dir = _aim_dir(400.0)
 			swing_time = 0.22
 			swing_total = 0.22
 			swing_kind = "shoot"
-			for off in [-0.08, 0.08]:
-				_shoot(swing_dir.rotated(float(off)), 1.3 * rk, 760.0, 0.56, 5.0, str(s["element"]), Color(1.0, 0.85, 0.4), "arrow", true)
+			var el := str(s["element"])
+			if form == "a":
+				for off in [-0.36, -0.18, 0.0, 0.18, 0.36]:
+					_shoot(swing_dir.rotated(float(off)), 0.7 * rk, 740.0, 0.5, 5.0, el, Color(1.0, 0.85, 0.4), "arrow", true)
+			elif form == "b":
+				var pierce_arrow := _shoot(swing_dir, 1.6 * rk, 860.0, 0.65, 6.0, el, Color(0.6, 0.9, 1.0), "arrow", true)
+				pierce_arrow.pierce = true
+			else:
+				for off in [-0.08, 0.08]:
+					_shoot(swing_dir.rotated(float(off)), 1.3 * rk, 760.0, 0.56, 5.0, el, Color(1.0, 0.85, 0.4), "arrow", true)
 		"arrow_rain":
-			var t_enemy := _nearest_enemy(420.0)
-			var spot := global_position + facing * 160.0
-			if t_enemy != null:
-				spot = t_enemy.global_position
-			swing_dir = (spot - global_position).normalized()
 			swing_time = 0.25
 			swing_total = 0.25
 			swing_kind = "shoot"
-			var tg := Fx.telegraph_circle(spot, 90.0, 0.45, _raw(2.6 * rk, true), str(s["element"]), "enemies", null)
-			if tg != null:
-				tg.color = Color(0.45, 0.75, 1.0)
-				tg.knock = 80.0
-				tg.cancel_with_source = false
+			if form == "b":
+				swing_dir = facing
+				_hit_circle(110.0, 1.8 * rk, 420.0, "")
+				Fx.burst(global_position, Color(1.0, 0.9, 0.6), 110.0, 0.35)
+			else:
+				var t_enemy := _nearest_enemy(420.0)
+				var spot3 := global_position + facing * 160.0
+				if t_enemy != null:
+					spot3 = t_enemy.global_position
+				swing_dir = (spot3 - global_position).normalized()
+				var tg3 := Fx.telegraph_circle(spot3, 90.0, 0.45, _raw((1.3 if form == "a" else 2.6) * rk, true), str(s["element"]), "enemies", null)
+				if tg3 != null:
+					tg3.color = Color(0.45, 0.75, 1.0)
+					tg3.knock = 80.0
+					tg3.cancel_with_source = false
+				if form == "a":
+					var rain := SkillZone.new()
+					rain.kind = "rain"
+					rain.radius = 90.0
+					rain.duration = 3.05
+					rain.amount = _raw(0.5 * rk, true)
+					rain.element = str(s["element"])
+					rain.crit_chance = float(s["crit"])
+					rain.crit_mult = float(s["crit_dmg"])
+					rain.race_bonus = s["race_bonus"]
+					rain.position = spot3
+					Fx.add_ground(rain)
 		"charge_arrow":
 			swing_dir = _aim_dir(400.0)
-			swing_time = 0.3
-			swing_total = 0.3
-			swing_kind = "shoot"
-			var arrow := _shoot(swing_dir, 3.0 * rk, 680.0, 0.6, 7.0, str(s["element"]), Color(1.0, 0.7, 0.35), "arrow", true)
-			arrow.knock = 460.0
+			if form == "a":
+				# Snipe: draw while the button is held, fire on release (max 2 s).
+				charge_id = id
+				charge_action = from_action
+				charge_time = 0.0
+				charge_rk = rk
+				swing_kind = "shoot"
+			else:
+				swing_time = 0.3
+				swing_total = 0.3
+				swing_kind = "shoot"
+				var arrow := _shoot(swing_dir, (2.7 if form == "b" else 3.0) * rk, 680.0, 0.6, 7.0, str(s["element"]), Color(1.0, 0.7, 0.35), "arrow", true)
+				if form == "b":
+					arrow.knock = 40.0
+					arrow.root_secs = 2.0
+				else:
+					arrow.knock = 460.0
 		"heal":
 			heal_time = 0.5
 			var amount := float(s["heal_power"]) * rk
 			var cap := HEAL_CAP + 0.05 * float(rank - 1)
-			for n in get_tree().get_nodes_in_group("player_side"):
-				var ally := n as Entity
-				if ally != null and not ally.is_dead and ally.global_position.distance_to(global_position) < 180.0:
-					# Capped so the Acolyte stays a strong survivor, not an unkillable one.
-					ally.heal(minf(amount, ally.max_hp * cap))
-					Fx.burst(ally.global_position, Color(1.0, 0.95, 0.6), 34.0, 0.4)
+			if form == "a":
+				var sanct := SkillZone.new()
+				sanct.kind = "sanctuary"
+				sanct.radius = 150.0
+				sanct.duration = 6.05
+				sanct.amount = amount * 0.25
+				sanct.cap_share = cap * 0.25
+				sanct.position = global_position
+				Fx.add_ground(sanct)
+			else:
+				if form == "b":
+					amount *= 0.5
+					cap *= 0.5
+				for n in get_tree().get_nodes_in_group("player_side"):
+					var ally := n as Entity
+					if ally != null and not ally.is_dead and ally.global_position.distance_to(global_position) < 180.0:
+						# Capped so the Acolyte stays a strong survivor, not an unkillable one.
+						ally.heal(minf(amount, ally.max_hp * cap))
+						Fx.burst(ally.global_position, Color(1.0, 0.95, 0.6), 34.0, 0.4)
 		"holy_light":
-			swing_dir = _aim_dir(380.0)
 			swing_time = 0.25
 			swing_total = 0.25
 			swing_kind = "cast"
-			_shoot(swing_dir, 3.0 * rk, 520.0, 0.75, 9.0, "holy", Color(1.0, 0.95, 0.6), "orb", true)
+			if form == "b":
+				var cross_target := _nearest_enemy(400.0)
+				var c_spot := global_position + facing * 160.0
+				if cross_target != null:
+					c_spot = cross_target.global_position
+				swing_dir = (c_spot - global_position).normalized()
+				for d in [Vector2.RIGHT, Vector2.DOWN]:
+					var dv: Vector2 = d
+					var beam := Fx.telegraph_line(c_spot - dv * 100.0, dv, 200.0, 34.0, 0.3, _raw(0.95 * rk, true), "holy", "enemies", null)
+					if beam != null:
+						beam.color = Color(1.0, 0.92, 0.5)
+						beam.knock = 60.0
+						beam.cancel_with_source = false
+			else:
+				swing_dir = _aim_dir(380.0)
+				var holy := _shoot(swing_dir, (2.7 if form == "a" else 3.0) * rk, 520.0, 0.75, 9.0, "holy", Color(1.0, 0.95, 0.6), "orb", true)
+				if form == "a":
+					var unholy := 345.0 / 270.0
+					holy.race_mult = {"undead": unholy, "demon": unholy, "spirit": unholy}
 		"blessing":
-			bless_time = 12.0
-			bless_amount = 0.15 + 0.05 * float(rank - 1)
+			var b := 0.15 + 0.05 * float(rank - 1)
 			heal_time = 0.5
+			if form == "a":
+				bless_time = 8.0
+				bless_amount = b
+				bless_cut = b
+				for c in _companions_near(240.0):
+					c.buff_time = 8.0
+					c.buff_dmg = b
+					c.ward_time = 8.0
+					c.ward_cut = b
+					Fx.burst(c.global_position, Color(1.0, 0.9, 0.5), 34.0, 0.4)
+			elif form == "b":
+				bless_time = 12.0
+				bless_amount = b + 0.15
+				bless_cut = 0.0
+			else:
+				bless_time = 12.0
+				bless_amount = b
+				bless_cut = b
 			Fx.burst(global_position, Color(1.0, 0.9, 0.5), 60.0, 0.5)
 			Fx.text(global_position + Vector2(0.0, -46.0), "Blessed!", Color(1.0, 0.92, 0.6), 15)
 		"envenom":
@@ -529,14 +728,43 @@ func use_skill(id: String) -> void:
 			swing_time = 0.22
 			swing_total = 0.22
 			swing_kind = "bash"
-			var hit := _hit_arc(swing_dir, 60.0, deg_to_rad(80.0), 1.5 * rk, 160.0, true)
+			var hit := _hit_arc(swing_dir, 60.0, deg_to_rad(80.0), (1.2 if form != "" else 1.5) * rk, 160.0, true)
+			var per_tick := float(s["atk"]) * 0.3 * rk
 			for e in hit:
 				var ent2 := e as Entity
-				if ent2 != null and not ent2.is_dead:
-					ent2.apply_poison(float(s["atk"]) * 0.3 * rk, 5)
+				if ent2 == null or ent2.is_dead:
+					continue
+				if form == "b" and ent2.poison_left > 0:
+					var left := ent2.poison_damage * float(ent2.poison_left)
+					ent2.poison_left = 0
+					Fx.text(ent2.global_position + Vector2(0.0, -40.0), "Burst!", Color(0.6, 1.0, 0.4), 14)
+					ent2.true_damage(left, Color(0.6, 1.0, 0.4))
+					if ent2.is_dead:
+						continue
+				ent2.apply_poison(per_tick, 5)
+				if form == "a":
+					ent2.plague_dmg = per_tick
 		"cloak":
-			stealth = 4.0 + float(rank - 1)
-			ambush_mult = 1.5 + 0.25 * float(rank - 1)
+			if form == "a":
+				stealth = 3.0
+				ambush_ok = false
+				for c in _companions_near(240.0):
+					c.stealth = 3.0
+				for n in get_tree().get_nodes_in_group("enemies"):
+					var m2 := n as Monster
+					if m2 != null and not m2.is_dead and m2.global_position.distance_to(global_position) < 320.0:
+						m2.target = null
+						m2.waiting = false
+				var smoke := SkillZone.new()
+				smoke.kind = "smoke"
+				smoke.radius = 110.0
+				smoke.duration = 1.5
+				smoke.position = global_position
+				Fx.add_ground(smoke)
+			else:
+				ambush_ok = true
+				stealth = 2.0 if form == "b" else 4.0 + float(rank - 1)
+				ambush_mult = 1.5 if form == "b" else 1.5 + 0.25 * float(rank - 1)
 			Fx.burst(global_position, Color(0.4, 0.4, 0.55), 40.0, 0.4)
 			Fx.text(global_position + Vector2(0.0, -46.0), "Hidden", Color(0.75, 0.75, 0.9), 15)
 		"backstab":
@@ -550,8 +778,98 @@ func use_skill(id: String) -> void:
 			swing_time = 0.22
 			swing_total = 0.22
 			swing_kind = "bash"
-			_hit_arc(swing_dir, 70.0, deg_to_rad(100.0), 2.5 * rk, 200.0, true)
+			var mult2 := 2.0 if form == "a" else (1.7 if form == "b" else 2.5)
+			var stabbed := _hit_arc(swing_dir, 70.0, deg_to_rad(100.0), mult2 * rk, 200.0, true)
+			if form == "b":
+				for e in stabbed:
+					var se := e as Entity
+					if se != null and not se.is_dead:
+						se.apply_stun(1.5)
+			elif form == "a":
+				# Hit and run: blink straight back to where you started.
+				Fx.burst(global_position, Color(0.4, 0.4, 0.55), 30.0, 0.3)
+				global_position = start_pos
 	facing = swing_dir if swing_time > 0.0 else facing
+	ambush = false
+	riposte_active = false
+
+
+func _companions_near(r: float) -> Array:
+	var out: Array = []
+	for n in get_tree().get_nodes_in_group("companion"):
+		var c := n as Entity
+		if c != null and not c.is_dead and c.global_position.distance_to(global_position) <= r:
+			out.append(c)
+	return out
+
+
+## Frost Wall: ice across your aim; monsters on the line are hit and frozen.
+func _frost_wall(aim: Vector2, rk: float) -> void:
+	var center := global_position + aim * 80.0
+	var along := aim.orthogonal()
+	var wall := IceWall.new()
+	wall.dir = along
+	wall.length = 220.0
+	wall.position = center
+	Fx.add_ground(wall)
+	var hits := 0
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var e := n as Entity
+		if e == null or e.is_dead:
+			continue
+		var local := e.global_position - center
+		var t := clampf(local.dot(along), -110.0, 110.0)
+		if (local - along * t).length() <= 26.0 + e.radius:
+			_deal(e, 0.8 * rk, aim * 160.0, true, "water")
+			e.apply_stun(1.0)
+			hits += 1
+	_hit_feel(hits, true)
+	Fx.burst(center, Color(0.7, 0.9, 1.0), 60.0, 0.35)
+
+
+## Cyclone (Whirl remodel): hits around you every 0.5 s while you keep moving.
+func _tick_cyclone(delta: float) -> void:
+	if cyclone_time <= 0.0:
+		return
+	cyclone_time -= delta
+	cyclone_next -= delta
+	if cyclone_next <= 0.0 and cyclone_hits > 0:
+		cyclone_hits -= 1
+		cyclone_next = 0.5
+		whirl_time = 0.35
+		_begin_attack()
+		_hit_circle(cyclone_radius, cyclone_mult, 120.0, "")
+		ambush = false
+		riposte_active = false
+		Sfx.play("swing", 0.1, -6.0)
+
+
+## Snipe (Charge Arrow remodel): longer draw = stronger shot, up to 2 s.
+func _tick_charge(delta: float) -> void:
+	if charge_id == "":
+		return
+	charge_time += delta
+	swing_dir = _aim_dir(420.0)
+	facing = swing_dir
+	var held := charge_action != "" and Input.is_action_pressed(charge_action)
+	if charge_time >= 2.0 or not held:
+		_release_snipe()
+
+
+func _release_snipe() -> void:
+	if charge_id == "":
+		return
+	var power := clampf(charge_time / 2.0, 0.0, 1.0)
+	charge_id = ""
+	_begin_attack()
+	swing_time = 0.3
+	swing_total = 0.3
+	swing_kind = "shoot"
+	var arrow := _shoot(swing_dir, (2.5 + 2.5 * power) * charge_rk, 900.0, 0.6, 7.0, str(s["element"]), Color(1.0, 0.95, 0.5), "arrow", true)
+	arrow.knock = 0.0
+	if power >= 0.99:
+		Fx.text(global_position + Vector2(0.0, -46.0), "Full draw!", Color(1.0, 0.95, 0.5), 14)
+	Sfx.play("bow", 0.05)
 	ambush = false
 	riposte_active = false
 
@@ -563,6 +881,8 @@ func _try_roll(move: Vector2) -> void:
 	if stamina < cost:
 		Fx.text(global_position + Vector2(0.0, -46.0), "Too tired!", Color(1.0, 0.9, 0.5), 14)
 		return
+	if charge_id != "":
+		_release_snipe()
 	stamina -= cost
 	Sfx.play("dodge", 0.08)
 	roll_dir = move.normalized() if move.length() > 0.2 else facing
@@ -666,6 +986,16 @@ func _draw() -> void:
 		var np := 1.0 - nova_time / 0.4
 		draw_circle(Vector2.ZERO, 110.0 * np, Color(0.6, 0.88, 1.0, 0.25 * (1.0 - np)))
 		draw_arc(Vector2.ZERO, 110.0 * np, 0.0, TAU, 48, Color(0.85, 0.95, 1.0, 0.9 * (1.0 - np)), 4.0, true)
+	if charge_id != "":
+		var cp := clampf(charge_time / 2.0, 0.0, 1.0)
+		var tip := swing_dir * 34.0
+		draw_arc(tip, 16.0 - 8.0 * cp, 0.0, TAU, 24, Color(1.0, 0.95, 0.5, 0.4 + 0.5 * cp), 2.0 + 2.0 * cp, true)
+		draw_arc(Vector2(0.0, -30.0), 14.0, -PI * 0.5, -PI * 0.5 + TAU * cp, 24, Color(1.0, 0.9, 0.4, 0.9), 3.0, true)
+	if cyclone_time > 0.0:
+		var spin := float(Time.get_ticks_msec()) * 0.02
+		for k in 3:
+			var a0 := spin + TAU * float(k) / 3.0
+			draw_arc(Vector2.ZERO, cyclone_radius * 0.8, a0, a0 + 1.2, 12, Color(0.7, 0.92, 1.0, 0.6), 4.0, true)
 	if heal_time > 0.0:
 		var hp_t := 1.0 - heal_time / 0.5
 		draw_arc(Vector2(0.0, 6.0), 180.0 * hp_t, 0.0, TAU, 48, Color(1.0, 0.95, 0.6, 0.7 * (1.0 - hp_t)), 3.0, true)
@@ -782,8 +1112,10 @@ func _draw_job_hat(head: Vector2, back_view: bool) -> void:
 func _draw_weapon(side: float, y: float) -> void:
 	var hand := Vector2(side * 10.0, 3.0 + y)
 	var ang := Vector2(side * 0.5, 1.0).angle()
-	var aiming := swing_time > 0.0
-	if aiming and (swing_kind == "slash" or swing_kind == "bash"):
+	var aiming := swing_time > 0.0 or charge_id != ""
+	if cyclone_time > 0.0:
+		ang = float(Time.get_ticks_msec()) * 0.025
+	elif aiming and (swing_kind == "slash" or swing_kind == "bash"):
 		var p := 1.0 - swing_time / swing_total
 		ang = swing_dir.angle() - 1.1 + 2.2 * minf(1.0, p * 1.6)
 	elif aiming and swing_kind == "whirl":

@@ -128,12 +128,12 @@ func _draw() -> void:
 		if sid != "":
 			var cd: float = float(player.skill_cd.get(sid, 0.0))
 			if cd > 0.0:
-				var full := float(Data.SKILLS[sid]["cd"]) * float(player.s.get("cd_mult", 1.0))
+				var full := Game.skill_cooldown(sid, float(player.s.get("cd_mult", 1.0)))
 				var frac := clampf(cd / maxf(0.1, full), 0.0, 1.0)
 				draw_arc(center, r - 5.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 32, Color(0.0, 0.0, 0.0, 0.6), 8.0, true)
 		var label := str(b[1])
 		if sid != "":
-			label = str(Data.SKILLS[sid]["short"])
+			label = Game.skill_label(sid, true)
 		if action == "potion":
 			label = "POT %d" % Game.item_count("red_potion")
 		if action == "order":

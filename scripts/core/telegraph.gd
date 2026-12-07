@@ -18,6 +18,10 @@ var source = null
 var cancel_with_source := true
 var deals_damage := true
 var poison_ticks := 0
+## Freezes whatever it hits (rival Mage's Frost).
+var stun_secs := 0.0
+## Shown in the middle while it fills (e.g. "Meteor").
+var label := ""
 var color := Color(1.0, 0.25, 0.2)
 
 
@@ -66,6 +70,8 @@ func _apply() -> void:
 			e.receive_hit(damage, element, 0.0, push.normalized() * knock)
 			if poison_ticks > 0:
 				e.apply_poison(damage * 0.25, poison_ticks)
+			if stun_secs > 0.0:
+				e.apply_stun(stun_secs)
 	if shape == "circle":
 		Fx.burst(global_position, color.lightened(0.3), radius, 0.3)
 
@@ -79,6 +85,8 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, radius, base)
 		draw_circle(Vector2.ZERO, radius * p, fill)
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, edge, 2.0, true)
+		if label != "":
+			DrawUtil.label(self, Vector2(0.0, 6.0), label, 14, Color(1.0, 1.0, 1.0, 0.85))
 	else:
 		draw_set_transform(Vector2.ZERO, dir.angle(), Vector2.ONE)
 		draw_rect(Rect2(0.0, -width * 0.5, length, width), base)

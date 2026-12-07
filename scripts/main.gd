@@ -297,6 +297,7 @@ func _back_to_title() -> void:
 func _clear_world() -> void:
 	Fx.clear_layers()
 	Game.boss_ref = null
+	Game.rivals.clear()
 	for c in world_root.get_children():
 		world_root.remove_child(c)
 		c.queue_free()
@@ -705,7 +706,7 @@ func _talk_keeper() -> void:
 		if Game.tower_best >= GameMap.TOWER_TOP_FLOOR:
 			options.append({"text": "Return to the top floor %d" % GameMap.TOWER_TOP_FLOOR, "action": _set_tower_floor.bind(GameMap.TOWER_TOP_FLOOR, 1)})
 	options.append({"text": "Bye"})
-	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are 3 levels higher than the last. Every 10th floor is a King Mochi: a real fight where level-ups don't heal you, so bring potions. Every 40 floors the monsters learn a new trick.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon levels for floors you skip. Routes stop at the next King Mochi. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s)." % [GameMap.TOWER_TOP_FLOOR, Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
+	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are 3 levels higher than the last. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Every 40 floors the monsters (and the Banner) learn a new trick.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon levels for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s)." % [GameMap.TOWER_TOP_FLOOR, Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
 	open_dialog("Nether Keeper Vex", body, options)
 
 
@@ -859,6 +860,22 @@ func _smoke_test() -> void:
 	close_menu()
 	print("SMOKE: menu")
 
+	# Remodels are changed in town: the first pick is free, later changes cost gold.
+	Game.skill_ranks["bash"] = Game.MAX_SKILL_RANK
+	var gold_before := Game.gold
+	var first_ok := Game.set_remodel("bash", "a")
+	var first_free := Game.gold == gold_before
+	var change_cost := Game.remodel_cost("bash")
+	Game.add_gold(change_cost)
+	var second_ok := Game.set_remodel("bash", "b")
+	open_menu()
+	menu._set_tab("skills")
+	await _wait(0.05)
+	close_menu()
+	print("SMOKE: remodel first ", first_ok, " free ", first_free, " change cost ", change_cost, " ok ", second_ok, " now ", Game.skill_label("bash"), " gold back ", Game.gold == gold_before)
+	Game.remodels.erase("bash")
+	Game.skill_ranks["bash"] = 1
+
 	Game.use_touch = true
 	touch.visible = true
 	await _wait(0.2)
@@ -871,7 +888,7 @@ func _smoke_test() -> void:
 	player.invuln = 9999.0
 	Game.gain_xp(1500)
 	await _wait(0.3)
-	print("SMOKE: field")
+	print("SMOKE: field, remodel blocked outside town ", Game.remodel_block("bash", "a") != "")
 
 	for j in Data.JOB_ORDER:
 		var jid := str(j)
@@ -907,6 +924,26 @@ func _smoke_test() -> void:
 			player.use_skill(str(sid))
 			await _wait(0.5)
 		print("SMOKE: job ", jid, " skills ", Game.loadout(jid))
+		# Every active in both of its remodels.
+		for sid in jd["skills"]:
+			var rid := str(sid)
+			var keep_rank := Game.skill_rank(rid)
+			Game.skill_ranks[rid] = Game.MAX_SKILL_RANK
+			for form in ["a", "b"]:
+				Game.remodels[rid] = form
+				Game.equip_skill(0, rid)
+				player.skill_cd[rid] = 0.0
+				player.sp = player.max_sp
+				var near2 := player._nearest_enemy(99999.0)
+				if near2 != null:
+					player.position = near2.global_position + Vector2(60.0, 0.0)
+				player.use_skill(rid)
+				await _wait(0.7)
+				if Game.remodel_of(rid) != form:
+					print("SMOKE: remodel not active ", rid, " ", form)
+			Game.remodels.erase(rid)
+			Game.skill_ranks[rid] = keep_rank
+		print("SMOKE: remodels ", jid)
 
 	# Mastered jobs lend their skills: a Thief with Heal and Bash.
 	Game.change_job("thief")
@@ -1001,7 +1038,7 @@ func _smoke_test() -> void:
 		await _wait(0.1)
 		dialog.close()
 
-	# Nether Tower: floor 1, its next-floor portal, then a King Mochi floor.
+	# Nether Tower: floor 1, its next-floor portal, then an Ashen Banner floor.
 	var keeper := _find_npc("keeper")
 	if keeper != null:
 		interact(keeper)
@@ -1025,11 +1062,33 @@ func _smoke_test() -> void:
 	await change_map("tower", "start")
 	player.invuln = 9999.0
 	await _wait(1.5)
+	var roles: Array = []
+	var ilse: Rival = null
+	for r in Game.rivals:
+		var rv := r as Rival
+		roles.append(rv.role)
+		if rv.role == "priest":
+			ilse = rv
+	print("SMOKE: banner floor 10 ", roles, " fight active ", Game.boss_fight_active())
+	# Ilse heals a hurt friend; a stun stops it.
+	if ilse != null:
+		var garrick := Game.rivals[0] as Rival
+		garrick.hp = garrick.max_hp * 0.5
+		ilse.ability_cd = 0.0
+		for i in 15:
+			if ilse.state == "heal":
+				break
+			await _wait(0.1)
+		var healing := ilse.state == "heal"
+		ilse.apply_stun(1.0)
+		print("SMOKE: ilse healing ", healing, " interrupted ", Game.heals_interrupted)
+	await _wait(3.0)
 	for i in 4:
 		_smoke_kill_all()
 		await _wait(0.5)
 	if not map.cleared:
 		print("SMOKE: tower floor 10 not cleared, left ", map.alive)
+	print("SMOKE: banner beaten ", Game.rival_wins, " fight active ", Game.boss_fight_active())
 	await _wait(3.2)
 	dialog.close()
 	print("SMOKE: tower")
@@ -1076,6 +1135,28 @@ func _smoke_test() -> void:
 	for i in 4:
 		_smoke_kill_all()
 		await _wait(0.5)
+	await _wait(3.2)
+	dialog.close()
+
+	# The top floor: the full Banner with Marshal Corvin, remodels and tier 4 teamwork.
+	_set_tower_floor(170)
+	await change_map("tower", "start")
+	player.invuln = 9999.0
+	await _wait(5.0)
+	var roles170: Array = []
+	for r in Game.rivals:
+		roles170.append((r as Rival).role)
+	player.invuln = 0.0
+	player.hp = player.max_hp * 0.5
+	Game.add_item("red_potion", 1)
+	player.drink_potion()
+	player.invuln = 9999.0
+	await _wait(1.5)
+	print("SMOKE: banner floor 170 ", roles170, " tier ", map.squad.tactics, " potion noted ", Game.potion_in_boss_fight)
+	for i in 4:
+		_smoke_kill_all()
+		await _wait(0.5)
+	print("SMOKE: banner wins ", Game.rival_wins, " floor cleared ", map.cleared)
 	await _wait(3.2)
 	dialog.close()
 
