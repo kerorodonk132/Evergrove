@@ -51,6 +51,9 @@ var heal_taken := 0.0
 var cry_stage := 0
 var potion_cd := 0.0
 var _block_text_cd := 0.0
+## Counted for the boss-fight simulation (BannerSim).
+static var heals_done := 0
+static var blocks := 0
 
 
 ## Which members guard a floor (10, 20, ... 170).
@@ -219,6 +222,7 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 			if p != null:
 				dir = (global_position - p.global_position).normalized()
 		if dir.dot(face) < -0.5:
+			blocks += 1
 			raw *= 0.25
 			knock *= 0.2
 			if _block_text_cd <= 0.0:
@@ -501,6 +505,7 @@ func _finish_heal() -> void:
 		heal_target.heal(heal_target.max_hp * 0.15)
 		Fx.burst(heal_target.global_position, Color(1.0, 0.95, 0.6), 34.0, 0.4)
 	Sfx.play("heal", 0.05, -4.0)
+	heals_done += 1
 	heal_target = null
 	_enter("recover")
 	wait_time = 0.4
@@ -559,6 +564,7 @@ func _ai_assassin() -> void:
 	velocity = to.normalized() * clampf((dist - 190.0) * 2.0, -speed, speed) + to.normalized().orthogonal() * speed * 0.6 * side
 	if attack_cd <= 0.0 and dist < 320.0 and _try_attack(2.0):
 		Fx.text(global_position + Vector2(0.0, -48.0), "!", Color(1.0, 0.3, 0.3), 26)
+		combo += 1
 		_enter("flash")
 
 

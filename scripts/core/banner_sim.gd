@@ -1,0 +1,325 @@
+class_name BannerSim
+extends Node
+## Plays Ashen Banner boss floors with a bot and prints one line per fight.
+## Run with:  godot --headless --path . --fixed-fps 60 -- --banner-sim <job>
+## (--fixed-fps makes the game run as fast as the computer can, 1/60 s a frame.)
+##
+## For each job: floors 30, 60, 100 and 140 (one per tactics tier, 5 members),
+## alone and with 2 companions, 5 fights each = 40 fights.
+## The character is a typical one for the floor: level = monster level,
+## 60% of points in the main stat, 25% VIT, 15% a second stat, weapon level =
+## floor, +3 gear, both skills rank 3, 30 potions.
+## Two player styles take turns:
+##   casual - hits whatever is nearest, dodges about half the attacks
+##   good   - focuses Ilse/Wren/Vey, interrupts heals, walks behind Dorran's
+##            shield, dodges most attacks
+
+const FLOORS := [30, 60, 100, 140]
+const REPEATS := 5
+const TIME_CAP := 150.0
+const POTIONS := 30
+const SKILLS := {
+	"swordsman": [["bash", "whirl"], ["sword_mastery", "toughness"]],
+	"mage": [["fire_bolt", "thunderstorm"], ["spell_mastery", "mana_flow"]],
+	"archer": [["double_shot", "arrow_rain"], ["steady_aim", "sharp_eye"]],
+	"acolyte": [["holy_light", "heal"], ["divine_protection", "mace_mastery"]],
+	"thief": [["envenom", "backstab"], ["dagger_mastery", "double_attack"]],
+}
+const SECOND_STAT := {"swordsman": "agi", "mage": "dex", "archer": "agi", "acolyte": "dex", "thief": "dex"}
+
+var main: Node = null
+var rng := RandomNumberGenerator.new()
+var style := "good"
+var _plans := {}
+var _target: Entity = null
+var _retarget := 0.0
+
+
+func run(jobs: Array) -> void:
+	for j in jobs:
+		for f in FLOORS:
+			for mode in ["solo", "party"]:
+				for rep in REPEATS:
+					style = "good" if rep % 2 == 0 else "casual"
+					rng.seed = hash([str(j), int(f), mode, rep])
+					await _fight(str(j), int(f), mode)
+	print("BANNERSIM DONE")
+	get_tree().quit(0)
+
+
+func _setup(job: String, f: int, mode: String) -> void:
+	Game.new_game()
+	Game.tutorial_step = 99
+	Game.seen_intro = true
+	Game.demo_end_shown = true
+	Game.boss_kills = 1
+	Game.quest_done = true
+	Game.change_job(job)
+	var lvl := GameMap.floor_level(f)
+	Game.level = lvl
+	Game.xp = 0
+	var ji: Dictionary = Data.job(job)
+	var main_key := str(ji["atk_stat"])
+	Game.stats = {"str": 1, "agi": 1, "vit": 1, "int": 1, "dex": 1, "luk": 1}
+	Game.stats[main_key] = int(CombatMath.expected_stat(lvl, 0.6))
+	Game.stats["vit"] = int(CombatMath.expected_stat(lvl, 0.25))
+	Game.stats[str(SECOND_STAT[job])] = int(CombatMath.expected_stat(lvl, 0.15))
+	Game.stat_points = 0
+	Game.job_levels[job] = Game.MAX_JOB_LEVEL
+	var wid := str(ji["upgrade"])
+	Game.owned[wid] = true
+	Game.equipment["weapon"] = wid
+	Game.weapon_levels[wid] = mini(Game.MAX_WEAPON_LEVEL, f)
+	Game.refine[wid] = 3
+	Game.owned["leather_vest"] = true
+	Game.equipment["armor"] = "leather_vest"
+	Game.refine["leather_vest"] = 3
+	var sk: Array = SKILLS[job]
+	Game.skill_ranks = {}
+	for sid in sk[0]:
+		Game.skill_ranks[str(sid)] = 3
+	Game.skill_ranks[str(sk[1][0])] = 3
+	Game.skill_ranks[str(sk[1][1])] = 1
+	Game.loadouts[job] = [str(sk[0][0]), str(sk[0][1])]
+	Game.remodels = {}
+	Game.items["red_potion"] = POTIONS
+	Game.party = []
+	if mode == "party":
+		var pool: Array = ["brann", "sena", "kit"]
+		pool.remove_at(rng.randi_range(0, 2))
+		Game.party = pool
+	Game.tower_floor = f
+	Game.tower_route = 1
+	var d := Game.derived()
+	Game.hp = d["max_hp"]
+	Game.sp = d["max_sp"]
+	Game.changed.emit()
+
+
+func _fight(job: String, f: int, mode: String) -> void:
+	while main.changing:
+		await get_tree().physics_frame
+	_setup(job, f, mode)
+	await main.change_map("tower", "start")
+	main.dialog.close()
+	var p: Player = main.player
+	p.hp = p.max_hp
+	p.sp = p.max_sp
+	_plans.clear()
+	_target = null
+	Rival.heals_done = 0
+	Rival.blocks = 0
+	var interrupts0 := Game.heals_interrupted
+	var order: Array = []
+	var start_ms := Time.get_ticks_msec()
+	var t := 0.0
+	var min_hp := 1.0
+	var big_hit := 0.0
+	var freezes := 0
+	var rolls := 0
+	var comp_downs := 0
+	var was_frozen := false
+	var comp_dead := {}
+	var last_hp: float = p.hp
+	var team_hp := _team_hp()
+	var last_progress := 0.0
+	var longest_stall := 0.0
+	var result := "timeout"
+	var dt := 1.0 / 60.0
+	var rivals: Array = Game.rivals.duplicate()
+	while true:
+		await get_tree().physics_frame
+		t += dt
+		if p == null or not is_instance_valid(p):
+			result = "error"
+			break
+		rolls += _bot_step(p, dt)
+		# Bookkeeping.
+		if p.hp < last_hp:
+			big_hit = maxf(big_hit, (last_hp - p.hp) / p.max_hp)
+		last_hp = p.hp
+		min_hp = minf(min_hp, p.hp / p.max_hp)
+		var frozen := p.stun > 0.0
+		if frozen and not was_frozen:
+			freezes += 1
+		was_frozen = frozen
+		for c in main.companions:
+			if c == null or not is_instance_valid(c):
+				continue
+			var cid: int = c.get_instance_id()
+			if c.is_dead and not comp_dead.get(cid, false):
+				comp_downs += 1
+			comp_dead[cid] = c.is_dead
+		for r in rivals:
+			var rv := r as Rival
+			if rv != null and is_instance_valid(rv) and rv.is_dead and not order.has(rv.role):
+				order.append(rv.role)
+		var now_hp := _team_hp()
+		if now_hp < team_hp - 0.5:
+			last_progress = t
+		team_hp = now_hp
+		longest_stall = maxf(longest_stall, t - last_progress)
+		if p.is_dead:
+			result = "lost"
+			break
+		if Game.rivals_alive() == 0:
+			result = "won"
+			break
+		if t >= TIME_CAP:
+			break
+	Game.touch_move = Vector2.ZERO
+	var alive_roles: Array = []
+	for r in rivals:
+		var rv2 := r as Rival
+		if rv2 != null and is_instance_valid(rv2) and not rv2.is_dead:
+			alive_roles.append("%s %d%%" % [rv2.role, int(100.0 * rv2.hp / rv2.max_hp)])
+	var line := {
+		"job": job, "floor": f, "mode": mode, "style": style, "result": result,
+		"time": snappedf(t, 0.1), "potions": POTIONS - Game.item_count("red_potion"),
+		"min_hp": snappedf(min_hp, 0.01), "big_hit": snappedf(big_hit, 0.01),
+		"freezes": freezes, "rolls": rolls, "comp_downs": comp_downs,
+		"order": order, "left": alive_roles, "heals": Rival.heals_done,
+		"interrupts": Game.heals_interrupted - interrupts0, "blocks": Rival.blocks,
+		"stall": snappedf(longest_stall, 0.1), "level_end": Game.level,
+		"real_ms": Time.get_ticks_msec() - start_ms,
+	}
+	print("BANNERSIM ", JSON.stringify(line))
+	if result == "lost":
+		# The game sends you back to town after a knock-out; let that finish.
+		var waited := 0.0
+		while waited < 4.0:
+			await get_tree().physics_frame
+			waited += dt
+
+
+func _team_hp() -> float:
+	var sum := 0.0
+	for r in Game.rivals:
+		var rv := r as Rival
+		if rv != null and is_instance_valid(rv) and not rv.is_dead:
+			sum += rv.hp
+	return sum
+
+
+## One frame of play. Returns 1 if it rolled.
+func _bot_step(p: Player, dt: float) -> int:
+	var good := style == "good"
+	var rolled := 0
+	_retarget -= dt
+	if _retarget <= 0.0 or _target == null or not is_instance_valid(_target) or _target.is_dead:
+		_target = _pick(p, good)
+		_retarget = 0.4
+	var move := Vector2.ZERO
+	# Dodging: decide once per warning whether this player reacts to it.
+	var danger := _danger(p)
+	if not danger.is_empty():
+		var key: int = danger["id"]
+		if not _plans.has(key):
+			_plans[key] = [rng.randf() < (0.8 if good else 0.45), rng.randf() < (0.6 if good else 0.3)]
+		var plan: Array = _plans[key]
+		var esc: Vector2 = danger["escape"]
+		if bool(plan[0]) and float(danger["left"]) < 0.22 and p.stamina >= float(p.s["dodge_cost"]) and p.roll_time <= 0.0:
+			p._try_roll(esc)
+			rolled = 1
+		elif bool(plan[1]) and float(danger["left"]) > 0.15:
+			move = esc
+	# Vey's dive: roll sideways as he comes in.
+	for r in Game.rivals:
+		var rv := r as Rival
+		if rv == null or not is_instance_valid(rv) or rv.is_dead or rv.role != "assassin":
+			continue
+		if rv.state == "dive" and rv.state_time < 0.12 and rv.target == p and rv.global_position.distance_to(p.global_position) < 260.0:
+			var key2 := rv.get_instance_id() * 7 + int(rv.combo)
+			if not _plans.has(key2):
+				_plans[key2] = [rng.randf() < (0.7 if good else 0.3)]
+			if bool(_plans[key2][0]) and p.roll_time <= 0.0 and p.stamina >= float(p.s["dodge_cost"]):
+				p._try_roll(rv.dive_dir.orthogonal())
+				rolled = 1
+	if p.hp < p.max_hp * (0.45 if good else 0.35):
+		p.drink_potion()
+	var ids: Array = p.skill_ids()
+	if ids.has("heal") and p.hp < p.max_hp * 0.65 and float(p.skill_cd.get("heal", 0.0)) <= 0.0:
+		p.use_skill("heal")
+	if _target != null and is_instance_valid(_target):
+		var to := _target.global_position - p.global_position
+		var dist := to.length()
+		var ranged := str(p.jinfo["attack"]) != "melee"
+		var goal := _target.global_position
+		if good and _target is Rival and (_target as Rival).role == "paladin":
+			# Walk around to his back: his shield only covers the front.
+			goal = _target.global_position - (_target as Rival).face * 46.0
+		if move == Vector2.ZERO:
+			if ranged:
+				if dist < 170.0:
+					move = -to.normalized()
+				elif dist > 290.0:
+					move = to.normalized()
+			else:
+				var gap := goal - p.global_position
+				if gap.length() > 30.0:
+					move = gap.normalized()
+		var reach := 300.0 if ranged else float(p.jinfo["reach"]) + _target.radius + 12.0
+		if dist < reach + 20.0 and p.roll_time <= 0.0 and p.stun <= 0.0:
+			var used := false
+			for sid in ids:
+				var id := str(sid)
+				if id == "" or id == "heal":
+					continue
+				if float(p.skill_cd.get(id, 0.0)) <= 0.0 and p.sp >= Game.skill_sp_cost(id):
+					p.use_skill(id)
+					used = true
+					break
+			if not used and p.attack_cd <= 0.0 and p.swing_time <= 0.0:
+				p._basic_attack()
+	Game.touch_move = move
+	return rolled
+
+
+func _pick(p: Player, good: bool) -> Entity:
+	var best: Entity = null
+	var best_score := 1.0e12
+	for r in Game.rivals:
+		var rv := r as Rival
+		if rv == null or not is_instance_valid(rv) or rv.is_dead:
+			continue
+		var d := rv.global_position.distance_to(p.global_position)
+		var score := d
+		if good:
+			if rv.role == "priest" and rv.state == "heal":
+				score -= 2000.0
+			elif rv.role == "priest" or rv.role == "mage" or rv.role == "assassin":
+				score -= 250.0
+			elif rv.role == "paladin":
+				score += 300.0
+		if score < best_score:
+			best_score = score
+			best = rv
+	return best
+
+
+## The warning the player stands in that lands soonest: {id, left, escape}.
+func _danger(p: Player) -> Dictionary:
+	var out := {}
+	if Fx.ground_fx == null or not is_instance_valid(Fx.ground_fx):
+		return out
+	var soonest := 99.0
+	for n in Fx.ground_fx.get_children():
+		var tg := n as Telegraph
+		if tg == null or tg.target_group != "player_side" or not tg.deals_damage:
+			continue
+		if not tg.contains(p.global_position, p.radius * 0.6):
+			continue
+		var left := tg.duration - tg.elapsed
+		if left < soonest:
+			soonest = left
+			var esc := Vector2.ZERO
+			if tg.shape == "circle":
+				esc = (p.global_position - tg.global_position).normalized()
+			else:
+				var local := p.global_position - tg.global_position
+				var perp := local - tg.dir * local.dot(tg.dir)
+				esc = perp.normalized() if perp.length() > 1.0 else tg.dir.orthogonal()
+			if esc == Vector2.ZERO:
+				esc = Vector2.from_angle(rng.randf() * TAU)
+			out = {"id": tg.get_instance_id(), "left": left, "escape": esc}
+	return out

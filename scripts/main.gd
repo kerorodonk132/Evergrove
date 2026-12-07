@@ -92,6 +92,8 @@ func _ready() -> void:
 		_smoke_test()
 	elif "--bench" in OS.get_cmdline_user_args():
 		_bench()
+	elif "--banner-sim" in OS.get_cmdline_user_args():
+		_banner_sim()
 
 
 func _process(delta: float) -> void:
@@ -760,6 +762,27 @@ func _find_npc(id: String) -> Npc:
 		if npc != null and npc.npc_id == id:
 			return npc
 	return null
+
+
+# Run with:  godot --headless --path . --fixed-fps 60 -- --banner-sim [job ...]
+# A bot fights the Ashen Banner 40 times per job and prints the results.
+func _banner_sim() -> void:
+	var jobs: Array = []
+	for a in OS.get_cmdline_user_args():
+		if Data.JOBS.has(str(a)):
+			jobs.append(str(a))
+	if jobs.is_empty():
+		jobs = Data.JOB_ORDER.duplicate()
+	if FileAccess.file_exists(Game.SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	Game.new_game()
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	var sim := BannerSim.new()
+	sim.main = self
+	add_child(sim)
+	sim.run(jobs)
 
 
 # Run with:  godot --path . -- --bench

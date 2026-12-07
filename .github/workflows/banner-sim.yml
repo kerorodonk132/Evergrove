@@ -1,0 +1,40 @@
+name: Ashen Banner simulation
+
+# A bot fights the Ashen Banner (the tower's boss team) 200 times: 40 per job,
+# on floors 30, 60, 100 and 140, alone and with 2 companions. Only runs when
+# started by hand (Actions tab > Ashen Banner simulation > Run workflow).
+# Results are printed in each job's log as "BANNERSIM {...}" lines.
+
+on:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [swordsman, mage, archer, acolyte, thief]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          BASE=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          wget -q "$BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Import project
+        run: ./godot --headless --import || true
+
+      - name: Fight the Ashen Banner 40 times
+        run: |
+          timeout 3000 ./godot --headless --path . --fixed-fps 60 -- --banner-sim ${{ matrix.job }} 2>&1 | tee sim.log || true
+          echo "Fights: $(grep -c '^BANNERSIM {' sim.log)"
+          grep -E "SCRIPT ERROR|Parse Error|ERROR:" sim.log | sort | uniq -c | head -20 || true
+          grep -q "BANNERSIM DONE" sim.log || echo "::warning::The simulation did not finish."
