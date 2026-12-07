@@ -1,0 +1,65 @@
+extends Node
+## Player settings that aren't part of a save: sound, touch controls,
+## vibration, tutorial hints. Stored in user://settings.cfg.
+
+const PATH := "user://settings.cfg"
+## Where the "Send feedback" button goes. It opens a pre-filled GitHub issue
+## (needs the repo to be public). Swap in a Google Form link if you prefer.
+const FEEDBACK_URL := "https://github.com/kerorodonk132/Evergrove/issues/new"
+
+var music_on := true
+var sounds_on := true
+var music_volume := 0.8
+var sfx_volume := 0.9
+## Touch buttons: size multiplier and how solid they look.
+var touch_scale := 1.0
+var touch_opacity := 1.0
+var vibration := true
+var hints := true
+var show_fps := false
+
+
+func _ready() -> void:
+	load_settings()
+
+
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) != OK:
+		return
+	music_on = bool(cfg.get_value("audio", "music", music_on))
+	sounds_on = bool(cfg.get_value("audio", "sounds", sounds_on))
+	music_volume = clampf(float(cfg.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
+	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
+	touch_scale = clampf(float(cfg.get_value("touch", "scale", touch_scale)), 0.7, 1.5)
+	touch_opacity = clampf(float(cfg.get_value("touch", "opacity", touch_opacity)), 0.4, 2.0)
+	vibration = bool(cfg.get_value("touch", "vibration", vibration))
+	hints = bool(cfg.get_value("game", "hints", hints))
+	show_fps = bool(cfg.get_value("game", "show_fps", show_fps))
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "music", music_on)
+	cfg.set_value("audio", "sounds", sounds_on)
+	cfg.set_value("audio", "music_volume", music_volume)
+	cfg.set_value("audio", "sfx_volume", sfx_volume)
+	cfg.set_value("touch", "scale", touch_scale)
+	cfg.set_value("touch", "opacity", touch_opacity)
+	cfg.set_value("touch", "vibration", vibration)
+	cfg.set_value("game", "hints", hints)
+	cfg.set_value("game", "show_fps", show_fps)
+	cfg.save(PATH)
+
+
+## A short buzz on phones when you get hit (if turned on).
+func buzz(ms: int = 40) -> void:
+	if vibration and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
+
+
+## Link for the feedback button, pre-filled with the build and platform.
+func feedback_link() -> String:
+	var body := "Build: %d\nPlatform: %s\nJob / level: %s Lv %d\n\nWhat happened, or what would you change?\n" % [
+		Updater.read_local_build(), OS.get_name(), Game.job_name(), Game.level]
+	return FEEDBACK_URL + "?title=" + "Feedback: ".uri_encode() + "&body=" + body.uri_encode()

@@ -257,13 +257,13 @@ var SKILLS := {
 	"toughness": {"name": "Toughness", "job": "swordsman", "type": "passive", "desc": "+8% max HP per rank."},
 	"riposte": {"name": "Riposte", "job": "swordsman", "type": "passive", "desc": "After a dodge roll, your next attack within 1.5 s deals +25% damage per rank."},
 	# ---- Mage
-	"fire_bolt": {"name": "Fire Bolt", "short": "FIRE", "job": "mage", "type": "active", "sp": 5, "cd": 1.4, "per_rank": 0.3,
-		"desc": "A bolt of fire for 200% damage. Fire beats Earth.", "ranks": "+30% damage per rank."},
+	"fire_bolt": {"name": "Fire Bolt", "short": "FIRE", "job": "mage", "type": "active", "sp": 5, "cd": 1.4, "per_rank": 0.2,
+		"desc": "A bolt of fire for 200% damage. Fire beats Earth.", "ranks": "+20% damage per rank."},
 	"frost_nova": {"name": "Frost Nova", "short": "NOVA", "job": "mage", "type": "active", "sp": 16, "cd": 8.0, "per_rank": 0.2,
 		"desc": "Freeze everything around you for 2 seconds, 110% Water damage.", "ranks": "+20% damage and +0.5 s freeze per rank."},
 	"thunderstorm": {"name": "Thunderstorm", "short": "STORM", "job": "mage", "type": "active", "sp": 18, "cd": 9.0, "per_rank": 0.25,
 		"desc": "Call 3 lightning strikes around your target, 120% Wind damage each.", "ranks": "+25% damage per rank. Rank 3 calls 5 strikes."},
-	"spell_mastery": {"name": "Spell Mastery", "job": "mage", "type": "passive", "desc": "+10% skill damage per rank."},
+	"spell_mastery": {"name": "Spell Mastery", "job": "mage", "type": "passive", "desc": "+6% skill damage per rank."},
 	"mana_flow": {"name": "Mana Flow", "job": "mage", "type": "passive", "desc": "+30% SP regeneration per rank."},
 	"arcane_shield": {"name": "Arcane Shield", "job": "mage", "type": "passive", "desc": "Take 6% less damage per rank."},
 	# ---- Archer
@@ -279,24 +279,66 @@ var SKILLS := {
 	# ---- Acolyte
 	"heal": {"name": "Heal", "short": "HEAL", "job": "acolyte", "type": "active", "sp": 10, "cd": 4.0, "per_rank": 0.25,
 		"desc": "Heal yourself and allies nearby. Stronger with INT, up to 40% of max HP.", "ranks": "+25% healing and +5% to the limit per rank."},
-	"holy_light": {"name": "Holy Light", "short": "HOLY", "job": "acolyte", "type": "active", "sp": 12, "cd": 3.5, "per_rank": 0.3,
-		"desc": "A bolt of light for 300% Holy damage.", "ranks": "+30% damage per rank."},
+	"holy_light": {"name": "Holy Light", "short": "HOLY", "job": "acolyte", "type": "active", "sp": 12, "cd": 3.5, "per_rank": 0.35,
+		"desc": "A bolt of light for 300% Holy damage.", "ranks": "+35% damage per rank."},
 	"blessing": {"name": "Blessing", "short": "BLESS", "job": "acolyte", "type": "active", "sp": 16, "cd": 24.0, "per_rank": 0.0,
 		"desc": "For 12 s you deal 15% more damage and take 15% less.", "ranks": "+5% to both per rank."},
 	"divine_protection": {"name": "Divine Protection", "job": "acolyte", "type": "passive", "desc": "Take 6% less damage per rank."},
 	"demon_bane": {"name": "Demon Bane", "job": "acolyte", "type": "passive", "desc": "+15% damage to undead and demons per rank."},
-	"mace_mastery": {"name": "Mace Mastery", "job": "acolyte", "type": "passive", "desc": "+8% damage per rank."},
+	"mace_mastery": {"name": "Mace Mastery", "job": "acolyte", "type": "passive", "desc": "+10% damage per rank."},
 	# ---- Thief
-	"envenom": {"name": "Envenom", "short": "VENOM", "job": "thief", "type": "active", "sp": 6, "cd": 3.0, "per_rank": 0.3,
-		"desc": "A poisoned stab: 150% damage, then poison for 5 seconds.", "ranks": "+30% damage and poison per rank."},
+	"envenom": {"name": "Envenom", "short": "VENOM", "job": "thief", "type": "active", "sp": 6, "cd": 3.0, "per_rank": 0.2,
+		"desc": "A poisoned stab: 150% damage, then poison for 5 seconds.", "ranks": "+20% damage and poison per rank."},
 	"cloak": {"name": "Cloak", "short": "CLOAK", "job": "thief", "type": "active", "sp": 12, "cd": 10.0, "per_rank": 0.0,
 		"desc": "Vanish for 4 seconds. Monsters lose you, and your next hit is a big critical.", "ranks": "+1 s and a stronger ambush per rank."},
-	"backstab": {"name": "Backstab", "short": "STAB", "job": "thief", "type": "active", "sp": 8, "cd": 4.0, "per_rank": 0.3,
-		"desc": "Blink behind the nearest monster and stab for 250%.", "ranks": "+30% damage per rank."},
+	"backstab": {"name": "Backstab", "short": "STAB", "job": "thief", "type": "active", "sp": 8, "cd": 4.0, "per_rank": 0.2,
+		"desc": "Blink behind the nearest monster and stab for 250%.", "ranks": "+20% damage per rank."},
 	"double_attack": {"name": "Double Attack", "job": "thief", "type": "passive", "desc": "Basic attacks have a 7% chance per rank to hit twice."},
 	"improve_dodge": {"name": "Improve Dodge", "job": "thief", "type": "passive", "desc": "Dodge rolls keep you immune a little longer and cost 8% less per rank."},
-	"dagger_mastery": {"name": "Dagger Mastery", "job": "thief", "type": "passive", "desc": "+8% damage per rank."},
+	"dagger_mastery": {"name": "Dagger Mastery", "job": "thief", "type": "passive", "desc": "+5% damage per rank."},
 }
+
+## Companions you can recruit in town (up to MAX_PARTY at once). Their stats
+## are shares of yours: hp_mult x your max HP, atk_mult x your attack.
+var COMPANIONS := {
+	"brann": {"name": "Brann", "role": "tank", "title": "Shield knight",
+		"desc": "Charges in, and every 8 s shouts \"Over here!\" to pull nearby monsters onto himself.",
+		"hp_mult": 1.3, "def_mult": 1.4, "atk_mult": 0.45, "attack_cd": 1.0, "range": 0.0,
+		"color": Color(0.72, 0.75, 0.82), "accent": Color(0.3, 0.45, 0.85), "npc_pos": Vector2(880.0, 420.0), "hair": Color(0.4, 0.26, 0.16)},
+	"sena": {"name": "Sena", "role": "healer", "title": "Wandering cleric",
+		"desc": "Heals whoever is hurt most (20% of their max HP every 5 s) and throws small holy bolts.",
+		"hp_mult": 0.8, "def_mult": 0.9, "atk_mult": 0.25, "attack_cd": 1.4, "range": 260.0,
+		"color": Color(0.96, 0.94, 0.88), "accent": Color(0.95, 0.75, 0.3), "npc_pos": Vector2(440.0, 470.0), "hair": Color(0.95, 0.85, 0.55)},
+	"kit": {"name": "Kit", "role": "archer", "title": "Forest scout",
+		"desc": "Shoots from a distance and fires a 3-arrow volley every 10 s.",
+		"hp_mult": 0.75, "def_mult": 0.8, "atk_mult": 0.6, "attack_cd": 0.9, "range": 320.0,
+		"color": Color(0.45, 0.62, 0.38), "accent": Color(0.55, 0.36, 0.2), "npc_pos": Vector2(860.0, 810.0), "hair": Color(0.55, 0.32, 0.18)},
+}
+const COMPANION_ORDER := ["brann", "sena", "kit"]
+
+## Achievements: each one unlocks a title you can show under your name.
+const ACHIEVEMENTS := [
+	{"id": "first_steps", "name": "First Steps", "desc": "Finish the tutorial.", "title": "Rookie"},
+	{"id": "king_slayer", "name": "King Slayer", "desc": "Defeat King Mochi in the Grove.", "title": "Mochi Slayer"},
+	{"id": "party_of_three", "name": "Party of Three", "desc": "Travel with two companions.", "title": "Leader"},
+	{"id": "job_master", "name": "Job Master", "desc": "Master a job (Job Lv 10).", "title": "Specialist"},
+	{"id": "all_jobs", "name": "All-Rounder", "desc": "Master all five jobs.", "title": "Grandmaster"},
+	{"id": "collector", "name": "Collector", "desc": "Find 5 different cards.", "title": "Collector"},
+	{"id": "full_album", "name": "Complete Album", "desc": "Find every card.", "title": "Curator"},
+	{"id": "shiny", "name": "Shiny", "desc": "Refine a piece of gear to +5.", "title": "Polished"},
+	{"id": "floor_10", "name": "Climber", "desc": "Clear Nether Tower floor 10.", "title": "Climber"},
+	{"id": "floor_50", "name": "Sky Walker", "desc": "Clear Nether Tower floor 50.", "title": "Sky Walker"},
+	{"id": "floor_100", "name": "Cloud Breaker", "desc": "Clear Nether Tower floor 100.", "title": "Cloud Breaker"},
+	{"id": "floor_170", "name": "Top of the Tower", "desc": "Clear the top floor of the Nether Tower.", "title": "Tower Master"},
+	{"id": "daredevil", "name": "Daredevil", "desc": "Clear a floor you reached on the very risky route.", "title": "Daredevil"},
+	{"id": "brave_belly", "name": "Brave Belly", "desc": "Beat a tower King Mochi without drinking a potion in the fight.", "title": "Iron Stomach"},
+	{"id": "level_100", "name": "Veteran", "desc": "Reach level 100.", "title": "Veteran"},
+	{"id": "level_300", "name": "Champion", "desc": "Reach level 300.", "title": "Champion"},
+	{"id": "level_500", "name": "Legend", "desc": "Reach the level cap, 500.", "title": "Legend"},
+	{"id": "million", "name": "Heavy Hitter", "desc": "Deal 1,000,000 damage in one hit.", "title": "Heavy Hitter"},
+	{"id": "billion", "name": "Earthshaker", "desc": "Deal 1,000,000,000 damage in one hit.", "title": "Earthshaker"},
+	{"id": "weapon_100", "name": "Weapon Bond", "desc": "Raise a weapon to weapon level 100.", "title": "Weaponmaster"},
+]
 
 var ELEMENT_COLORS := {
 	"neutral": Color(0.85, 0.85, 0.85),

@@ -32,8 +32,8 @@ func _ready() -> void:
 	panel.add_child(vb)
 	tabs_row = Ui.hbox(8)
 	vb.add_child(tabs_row)
-	for t in [["status", "Status"], ["skills", "Skills"], ["equip", "Equipment"], ["cards", "Cards"], ["items", "Items"], ["help", "Help"]]:
-		tabs_row.add_child(Ui.button(str(t[1]), _set_tab.bind(str(t[0])), 120.0))
+	for t in [["status", "Status"], ["skills", "Skills"], ["party", "Party"], ["equip", "Gear"], ["cards", "Album"], ["items", "Items"], ["settings", "Settings"], ["help", "Help"]]:
+		tabs_row.add_child(Ui.button(str(t[1]), _set_tab.bind(str(t[0])), 96.0, 15))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(840.0, 430.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -96,6 +96,10 @@ func rebuild() -> void:
 			_build_status()
 		"skills":
 			_build_skills()
+		"party":
+			_build_party()
+		"settings":
+			_build_settings()
 		"equip":
 			_build_equipment()
 		"cards":
@@ -164,10 +168,7 @@ func _build_status() -> void:
 	for line in lines:
 		content.add_child(Ui.label(str(line), 16, Ui.TEXT))
 	content.add_child(Ui.label("Respec any time for free at the Statue of Beginnings in town.", 14, Ui.MUTED))
-	if Game.companion_hired:
-		var h2 := _row()
-		h2.add_child(_fixed("Companion: Brann the shield knight", 400.0, 16))
-		h2.add_child(Ui.button("Send Brann back to town", _dismiss_brann, 260.0, 16))
+
 
 
 # ---------------------------------------------------------------- skills
@@ -239,10 +240,40 @@ func _skill_row(sid: String, active: bool, borrowed: bool = false) -> void:
 			h.add_child(eb)
 
 
-func _dismiss_brann() -> void:
+# ---------------------------------------------------------------- party
+
+func _build_party() -> void:
+	content.add_child(Ui.label("Party  %d / %d" % [Game.party.size(), Game.MAX_PARTY], 19, Ui.ACCENT))
+	content.add_child(Ui.label("Recruit companions by talking to them in Tansybrook. Up to %d travel with you; their HP and attack follow your own stats. If one falls, they get back up after a few seconds." % Game.MAX_PARTY, 14, Ui.MUTED, true))
+	var o := _row()
+	o.add_child(_fixed("Orders", 120.0, 17, Ui.ACCENT))
+	for order in Game.ORDERS:
+		var b := Ui.button(str(Game.ORDER_NAMES[order]), _set_order.bind(str(order)), 190.0, 15)
+		b.disabled = Game.party_order == str(order)
+		o.add_child(b)
+	content.add_child(Ui.label("Attack my target: they go for whatever is closest to you.   Defend me: they stay close and hit what comes near.   Stay back: they keep out of fights (Sena only heals, Kit shoots from far). Quick key: O (or the ORDER button).", 13, Ui.MUTED, true))
+	for cid in Data.COMPANION_ORDER:
+		var ci: Dictionary = Data.COMPANIONS[cid]
+		var h := _row()
+		var in_party := Game.party.has(cid)
+		h.add_child(_fixed("%s  (%s)" % [str(ci["name"]), str(ci["title"])], 240.0, 16, Ui.TEXT if in_party else Ui.MUTED))
+		var d := Ui.label(str(ci["desc"]), 13, Ui.TEXT, true)
+		d.custom_minimum_size = Vector2(380.0, 0.0)
+		h.add_child(d)
+		if in_party:
+			h.add_child(Ui.button("Send back to town", _dismiss.bind(str(cid)), 170.0, 14))
+		else:
+			h.add_child(_fixed("In town", 170.0, 14, Ui.MUTED))
+
+
+func _set_order(order: String) -> void:
 	if Game.main != null:
-		Game.main.set_companion(false)
-	rebuild()
+		Game.main.set_party_order(order)
+
+
+func _dismiss(cid: String) -> void:
+	if Game.main != null:
+		Game.main.dismiss(cid)
 
 
 # ---------------------------------------------------------------- equipment
@@ -309,6 +340,28 @@ func _build_card_slot(slot_id: String, item_id: String) -> void:
 # ---------------------------------------------------------------- cards
 
 func _build_cards() -> void:
+	# ---- titles and achievements first
+	var done := 0
+	for a in Data.ACHIEVEMENTS:
+		if Game.has_achievement(str(a["id"])):
+			done += 1
+	content.add_child(Ui.label("Achievements  %d / %d" % [done, Data.ACHIEVEMENTS.size()], 19, Ui.ACCENT))
+	var tr := _row()
+	tr.add_child(_fixed("Title: %s" % (Game.title if Game.title != "" else "none"), 300.0, 16, Color(1.0, 0.85, 0.4)))
+	var titles := Game.unlocked_titles()
+	var tb := Ui.button("Change title", _next_title, 170.0, 15)
+	tb.disabled = titles.is_empty()
+	tr.add_child(tb)
+	tr.add_child(Ui.button("Hide title", _clear_title, 140.0, 15))
+	for a in Data.ACHIEVEMENTS:
+		var got := Game.has_achievement(str(a["id"]))
+		var h := _row()
+		h.add_child(_fixed(("Done   " if got else "         ") + str(a["name"]), 230.0, 15, Ui.TEXT if got else Ui.MUTED))
+		h.add_child(_fixed(str(a["desc"]), 400.0, 13, Ui.TEXT if got else Ui.MUTED))
+		h.add_child(_fixed("Title: " + str(a["title"]), 170.0, 13, Color(1.0, 0.85, 0.4) if got else Ui.MUTED))
+	# ---- card album
+	content.add_child(Ui.label(" ", 6))
+	content.add_child(Ui.label("Card album  %d / %d found" % [Game.cards_found.size(), Data.CARDS.size()], 19, Ui.ACCENT))
 	content.add_child(Ui.label("Every monster you defeat gives 1 fragment of its card. %d fragments craft the card. Cards can also drop on their own." % Game.FRAGMENTS_PER_CARD, 15, Ui.MUTED, true))
 	for cid in Data.CARDS.keys():
 		var card_id := str(cid)
@@ -319,13 +372,28 @@ func _build_cards() -> void:
 		var h := _row()
 		var vb := Ui.vbox(2)
 		vb.custom_minimum_size = Vector2(560.0, 0.0)
-		vb.add_child(Ui.label("%s  (%s)" % [str(info["name"]), str(info["slot"])], 18, Color(0.88, 0.76, 1.0)))
+		var found := Game.cards_found.has(card_id)
+		vb.add_child(Ui.label("%s  (%s)%s" % [str(info["name"]), str(info["slot"]), "" if found else "   not found yet"], 18, Color(0.88, 0.76, 1.0) if found else Ui.MUTED))
 		vb.add_child(Ui.label(str(info["desc"]), 14, Ui.TEXT, true))
 		vb.add_child(Ui.label("Fragments %d / %d     In bag: %d" % [frags, Game.FRAGMENTS_PER_CARD, owned], 14, Ui.MUTED))
 		h.add_child(vb)
 		var b := Ui.button("Craft", Game.craft_card.bind(mid), 110.0)
 		b.disabled = not Game.can_craft(mid)
 		h.add_child(b)
+
+
+func _next_title() -> void:
+	var titles := Game.unlocked_titles()
+	if titles.is_empty():
+		return
+	var i := titles.find(Game.title)
+	Game.title = str(titles[(i + 1) % titles.size()])
+	Game.changed.emit()
+
+
+func _clear_title() -> void:
+	Game.title = ""
+	Game.changed.emit()
 
 
 # ---------------------------------------------------------------- items
@@ -369,10 +437,6 @@ func _build_help() -> void:
 		["Refining", "Gaspar the Smith refines gear with Bright Ore. A failed refine never breaks gear and makes the next try more likely."],
 		["Fair play", "This game will never sell power. Everything that helps you win is earned by playing."],
 	]
-	var audio := _row()
-	audio.add_child(_fixed("Sound", 110.0, 16, Ui.ACCENT))
-	audio.add_child(Ui.button("Music: %s" % ("On" if Sfx.music_on else "Off"), _toggle_music, 170.0, 16))
-	audio.add_child(Ui.button("Sounds: %s" % ("On" if Sfx.sounds_on else "Off"), _toggle_sounds, 170.0, 16))
 	for l in lines:
 		var h := _row()
 		h.add_child(_fixed(str(l[0]), 110.0, 16, Ui.ACCENT))
@@ -381,11 +445,121 @@ func _build_help() -> void:
 		h.add_child(body)
 
 
+# ---------------------------------------------------------------- settings
+
+func _build_settings() -> void:
+	content.add_child(Ui.label("Sound", 17, Ui.ACCENT))
+	_slider_row("Music volume", Settings.music_volume, 0.0, 1.0, _on_music_volume, Ui.button("Music: %s" % ("On" if Settings.music_on else "Off"), _toggle_music, 140.0, 15))
+	_slider_row("Sound volume", Settings.sfx_volume, 0.0, 1.0, _on_sfx_volume, Ui.button("Sounds: %s" % ("On" if Settings.sounds_on else "Off"), _toggle_sounds, 140.0, 15))
+	content.add_child(Ui.label("Touch controls (phones and tablets)", 17, Ui.ACCENT))
+	_slider_row("Button size", Settings.touch_scale, 0.7, 1.5, _on_touch_scale, null)
+	_slider_row("Button opacity", Settings.touch_opacity, 0.4, 2.0, _on_touch_opacity, null)
+	var t := _row()
+	t.add_child(_fixed("", 170.0, 15))
+	t.add_child(Ui.button("Touch buttons: %s" % ("On" if Game.use_touch else "Off"), _toggle_touch, 210.0, 15))
+	t.add_child(Ui.button("Vibration: %s" % ("On" if Settings.vibration else "Off"), _toggle_vibration, 170.0, 15))
+	content.add_child(Ui.label("Game", 17, Ui.ACCENT))
+	var g := _row()
+	g.add_child(_fixed("", 170.0, 15))
+	g.add_child(Ui.button("Tutorial hints: %s" % ("On" if Settings.hints else "Off"), _toggle_hints, 210.0, 15))
+	g.add_child(Ui.button("Replay tutorial", _replay_tutorial, 170.0, 15))
+	g.add_child(Ui.button("FPS: %s" % ("On" if Settings.show_fps else "Off"), _toggle_fps, 120.0, 15))
+	content.add_child(Ui.label("Feedback", 17, Ui.ACCENT))
+	var f := _row()
+	var fl := Ui.label("Found a bug or have an idea? This opens a form in your browser with your build number filled in.", 14, Ui.MUTED, true)
+	fl.custom_minimum_size = Vector2(420.0, 0.0)
+	f.add_child(fl)
+	f.add_child(Ui.button("Send feedback", _send_feedback, 200.0, 16))
+	content.add_child(Ui.label("Build %d" % Updater.read_local_build() if Updater.read_local_build() > 0 else "Build: made on this PC", 13, Ui.MUTED))
+
+
+func _slider_row(label: String, value: float, lo: float, hi: float, cb: Callable, extra: Button) -> void:
+	var h := _row()
+	h.add_child(_fixed(label, 170.0, 16))
+	var sl := HSlider.new()
+	sl.min_value = lo
+	sl.max_value = hi
+	sl.step = 0.05
+	sl.value = value
+	sl.custom_minimum_size = Vector2(300.0, 28.0)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var pct := _fixed("%d%%" % int(roundf(value * 100.0)), 70.0, 15, Ui.MUTED)
+	sl.value_changed.connect(_on_slider.bind(cb, pct))
+	h.add_child(sl)
+	h.add_child(pct)
+	if extra != null:
+		h.add_child(extra)
+
+
+func _on_slider(v: float, cb: Callable, pct: Control) -> void:
+	cb.call(v)
+	var l := pct as Label
+	if l == null and pct.get_child_count() > 0:
+		l = pct.get_child(0) as Label
+	if l != null:
+		l.text = "%d%%" % int(roundf(v * 100.0))
+	Settings.save_settings()
+
+
+func _on_music_volume(v: float) -> void:
+	Settings.music_volume = v
+	Sfx.apply_volumes()
+
+
+func _on_sfx_volume(v: float) -> void:
+	Settings.sfx_volume = v
+	Sfx.play("click")
+
+
+func _on_touch_scale(v: float) -> void:
+	Settings.touch_scale = v
+
+
+func _on_touch_opacity(v: float) -> void:
+	Settings.touch_opacity = v
+
+
 func _toggle_music() -> void:
-	Sfx.set_music_on(not Sfx.music_on)
+	Sfx.set_music_on(not Settings.music_on)
 	rebuild()
 
 
 func _toggle_sounds() -> void:
-	Sfx.set_sounds_on(not Sfx.sounds_on)
+	Sfx.set_sounds_on(not Settings.sounds_on)
 	rebuild()
+
+
+func _toggle_touch() -> void:
+	Game.use_touch = not Game.use_touch
+	rebuild()
+
+
+func _toggle_vibration() -> void:
+	Settings.vibration = not Settings.vibration
+	Settings.save_settings()
+	Settings.buzz(80)
+	rebuild()
+
+
+func _toggle_hints() -> void:
+	Settings.hints = not Settings.hints
+	Settings.save_settings()
+	rebuild()
+
+
+func _replay_tutorial() -> void:
+	Game.tutorial_step = 0
+	Settings.hints = true
+	Settings.save_settings()
+	Game.toast.emit("Tutorial restarted. Close the menu to begin.", Ui.ACCENT)
+	rebuild()
+
+
+func _toggle_fps() -> void:
+	Settings.show_fps = not Settings.show_fps
+	Settings.save_settings()
+	rebuild()
+
+
+func _send_feedback() -> void:
+	OS.shell_open(Settings.feedback_link())

@@ -1,4 +1,4 @@
-# Thistlewake — Demo v0.4
+# Thistlewake — Demo v0.5
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
@@ -84,7 +84,14 @@ be played in the browser", viewport 1280 × 720).
 - Card system: 1 fragment per defeat, 20 fragments craft the card, rare card drops; slot cards into weapon/armor.
 - Elements: Fire > Earth > Wind > Water > Fire, and Holy ↔ Shadow.
 - Safe refining +0 to +5 (failures never break gear and raise the next chance).
-- Brann, a free AI companion who tanks for you.
+- **Party of 3:** recruit up to 2 companions in town: Brann (tank, pulls monsters onto himself),
+  Sena (healer) and Kit (archer). Their stats follow yours. Orders: attack my target / defend me /
+  stay back (key O, or the ORDER touch button). Manage them in the menu's Party tab.
+- **Guided start** for new characters (move, attack, roll, skill, menu, talk), with a replay button.
+- **Settings tab:** music and sound volume, touch button size and opacity, vibration on hit,
+  tutorial hints, FPS counter, and a Send feedback button.
+- **Album tab:** 20 achievements that unlock titles shown under your name, plus a card album
+  showing which cards you've found.
 - Shop, smith, free stat reset, cosmetic headgear (Flower Hat, Mochi Crown).
 - Auto-save on every map change, plus Save in the menu.
 
@@ -95,7 +102,7 @@ be played in the browser", viewport 1280 × 720).
 | `scripts/autoload/data.gd` | All monsters, items, cards and skills. Tune numbers here. |
 | `scripts/autoload/game.gd` | Player progress, stat formulas, saving, controls. |
 | `scripts/core/combat_math.gd` | The damage formula and element table. |
-| `scripts/entities/` | Player, monsters, the boss, Brann. |
+| `scripts/entities/` | Player, monsters, the boss, companions (Brann, Sena, Kit). |
 | `scripts/world/map_builder.gd` | The maps' layouts (town, meadow, Hollow Woods, grove, tower). |
 | `scripts/ui/` | HUD, menu, dialogs, touch controls, title screen. |
 | `scripts/main.gd` | Game flow, NPC conversations, death and the demo ending. |

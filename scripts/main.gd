@@ -4,7 +4,7 @@ extends Node
 var world_root: Node2D
 var map: GameMap = null
 var player: Player = null
-var companion: Companion = null
+var companions: Array = []
 var ui_layer: CanvasLayer
 var hud: Hud
 var touch: TouchControls
@@ -20,6 +20,18 @@ var last_log_tail := ""
 var autosave_time := 0.0
 const AUTOSAVE_EVERY := 90.0
 const RUN_FLAG := "user://running.flag"
+## Guided start for new characters: [keyboard text, touch text, touch button to highlight].
+const TUTORIAL := [
+	["Move with WASD or the arrow keys.", "Drag on the left half of the screen to move.", ""],
+	["Attack: press J or left click.", "Tap ATK to attack.", "attack"],
+	["Dodge roll: Space. You can't be hurt mid-roll, so roll through red shapes!", "Tap ROLL. You can't be hurt mid-roll, so roll through red shapes!", "dodge"],
+	["Use your skill: press U or right click.", "Tap your skill button.", "skill_1"],
+	["Open the menu: press Tab or Esc.", "Tap MENU.", "menu"],
+	["Spend points in the Status and Skills tabs, then close the menu.", "Spend points in the Status and Skills tabs, then close the menu.", ""],
+	["Talk to Elder Mira (the ! above her): walk up and press E.", "Walk up to Elder Mira (the ! above her) and tap TALK.", "interact"],
+]
+var _tut_last_pos := Vector2.ZERO
+var _tut_moved := 0.0
 
 
 func _ready() -> void:
@@ -85,13 +97,17 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if on_title:
 		return
+	_update_tutorial()
 	# Save every 90 s of play, so an Android task kill or crash loses very little.
 	autosave_time += delta
 	if autosave_time >= AUTOSAVE_EVERY and not changing and player != null and not player.is_dead:
 		autosave_time = 0.0
 		Game.save_game()
 	if Input.is_action_just_pressed("toggle_fps"):
-		Game.show_fps = not Game.show_fps
+		Settings.show_fps = not Settings.show_fps
+		Settings.save_settings()
+	if Input.is_action_just_pressed("order") and not companions.is_empty() and not get_tree().paused:
+		cycle_party_order()
 	if Input.is_action_just_pressed("toggle_touch"):
 		Game.use_touch = not Game.use_touch
 		touch.visible = Game.use_touch and not get_tree().paused
@@ -106,6 +122,52 @@ func _process(delta: float) -> void:
 
 
 # ---------------------------------------------------------------- flow
+
+# ---------------------------------------------------------------- guided start
+
+func _update_tutorial() -> void:
+	var step := Game.tutorial_step
+	if not Settings.hints or step >= TUTORIAL.size() or player == null or not is_instance_valid(player):
+		hud.tutorial_text = ""
+		touch.highlight = ""
+		return
+	var done := false
+	match step:
+		0:
+			if not changing:
+				_tut_moved += player.global_position.distance_to(_tut_last_pos) if _tut_last_pos != Vector2.ZERO else 0.0
+			_tut_last_pos = player.global_position
+			done = _tut_moved >= 220.0
+		1:
+			done = player.swing_time > 0.0
+		2:
+			done = player.roll_time > 0.0
+		3:
+			for v in player.skill_cd.values():
+				if float(v) > 0.0:
+					done = true
+		4:
+			done = menu.is_open
+		5:
+			done = not menu.is_open
+		6:
+			done = dialog.is_open
+	if done:
+		Game.tutorial_step = step + 1
+		Sfx.play("pickup")
+		if Game.tutorial_step >= TUTORIAL.size():
+			Game.tutorial_step = 99
+			Game.check_achievements()
+			hud.tutorial_text = ""
+			touch.highlight = ""
+			Game.toast.emit("Tutorial done! You can replay it or turn hints off in Menu > Settings.", Ui.ACCENT)
+			return
+		step = Game.tutorial_step
+	var t: Array = TUTORIAL[step]
+	hud.tutorial_label = "Tutorial %d/%d" % [step + 1, TUTORIAL.size()]
+	hud.tutorial_text = str(t[1]) if Game.use_touch else str(t[0])
+	touch.highlight = str(t[2])
+
 
 # ---------------------------------------------------------------- phone life cycle
 
@@ -240,7 +302,7 @@ func _clear_world() -> void:
 		c.queue_free()
 	map = null
 	player = null
-	companion = null
+	companions = []
 
 
 func change_map(map_id: String, spawn_id: String) -> void:
@@ -270,8 +332,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	player.position = map.get_spawn(spawn_id)
 	map.entities.add_child(player)
 	player.set_camera_limits(map.bounds)
-	if Game.companion_hired:
-		_spawn_companion()
+	_spawn_party()
 	map.spawn_all()
 	Game.current_map = map_id
 	Game.save_game()
@@ -281,7 +342,8 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	var first_visit := map_id == "town" and not Game.seen_intro
 	if first_visit:
 		Game.seen_intro = true
-		hud.show_controls_hint()
+		if Game.tutorial_step >= TUTORIAL.size() or not Settings.hints:
+			hud.show_controls_hint()
 		Game.toast.emit("Welcome to Tansybrook! Talk to Elder Mira (the ! above her head).", Ui.ACCENT)
 	if map_id == "tower":
 		Game.toast.emit("Nether Tower floor %d: monsters are level %d. Defeat them all to go up." % [map.tower_floor, map.tower_level], Color(0.8, 0.65, 1.0))
@@ -305,29 +367,79 @@ func _fade_to(alpha: float) -> void:
 	await tw.finished
 
 
-func _spawn_companion() -> void:
+# ---------------------------------------------------------------- party
+
+func _spawn_party() -> void:
+	companions = []
 	if map == null or player == null:
 		return
-	companion = Companion.new()
-	companion.position = player.position + Vector2(-40.0, 20.0)
-	map.entities.add_child(companion)
+	for i in Game.party.size():
+		_spawn_companion(str(Game.party[i]), i)
 
 
-func set_companion(hired: bool) -> void:
-	Game.companion_hired = hired
-	if hired:
-		if companion == null or not is_instance_valid(companion):
-			_spawn_companion()
-		for n in get_tree().get_nodes_in_group("interactable"):
-			var npc := n as Npc
-			if npc != null and npc.npc_id == "brann":
-				npc.queue_free()
-	else:
-		if companion != null and is_instance_valid(companion):
-			companion.queue_free()
-		companion = null
-		Game.toast.emit("Brann heads back to town. You can hire him again there.", Ui.MUTED)
+func _spawn_companion(cid: String, party_slot: int) -> void:
+	var c := Companion.new()
+	c.setup(cid, party_slot)
+	c.position = player.position + Vector2(-40.0, -20.0 + 40.0 * float(party_slot))
+	map.entities.add_child(c)
+	companions.append(c)
+
+
+## Add a companion to the party (max 2). They leave their spot in town.
+func recruit(cid: String) -> void:
+	if Game.party.has(cid) or not Data.COMPANIONS.has(cid):
+		return
+	if Game.party.size() >= Game.MAX_PARTY:
+		Game.toast.emit("Your party is full (%d/%d). Send someone back first." % [Game.party.size(), Game.MAX_PARTY], Ui.MUTED)
+		return
+	Game.party.append(cid)
+	if map != null and player != null:
+		_spawn_companion(cid, Game.party.size() - 1)
+	for n in get_tree().get_nodes_in_group("interactable"):
+		var npc := n as Npc
+		if npc != null and npc.npc_id == cid:
+			npc.queue_free()
+	Game.toast.emit("%s joined your party!" % str(Data.COMPANIONS[cid]["name"]), Ui.ACCENT)
+	Sfx.play("fanfare", 0.0, -4.0)
+	Game.changed.emit()
 	Game.save_game()
+
+
+## Send a companion back to their spot in town.
+func dismiss(cid: String) -> void:
+	if not Game.party.has(cid):
+		return
+	Game.party.erase(cid)
+	for c in companions.duplicate():
+		var comp := c as Companion
+		if comp != null and is_instance_valid(comp) and comp.comp_id == cid:
+			comp.queue_free()
+			companions.erase(c)
+	# Keep the remaining companions' formation slots tidy.
+	for i in companions.size():
+		var comp2 := companions[i] as Companion
+		if comp2 != null and is_instance_valid(comp2):
+			comp2.slot = i
+	if map != null and map.map_id == "town":
+		var ci: Dictionary = Data.COMPANIONS[cid]
+		map.add_npc(cid, str(ci["name"]), ci["npc_pos"], ci["color"], ci["hair"])
+	Game.toast.emit("%s heads back to town. Recruit them again there any time." % str(Data.COMPANIONS[cid]["name"]), Ui.MUTED)
+	Game.changed.emit()
+	Game.save_game()
+
+
+func set_party_order(order: String) -> void:
+	if not Game.ORDERS.has(order):
+		return
+	Game.party_order = order
+	Game.toast.emit("Party order: %s" % str(Game.ORDER_NAMES[order]), Color(0.6, 0.9, 1.0))
+	Sfx.play("click")
+	Game.changed.emit()
+
+
+func cycle_party_order() -> void:
+	var i := Game.ORDERS.find(Game.party_order)
+	set_party_order(str(Game.ORDERS[(i + 1) % Game.ORDERS.size()]))
 
 
 func on_player_died() -> void:
@@ -422,8 +534,8 @@ func interact(target) -> void:
 			_talk_smith()
 		"statue":
 			_talk_statue()
-		"brann":
-			_talk_brann()
+		"brann", "sena", "kit":
+			_talk_companion(npc.npc_id)
 		"guild":
 			_job_dialog(false)
 		"keeper":
@@ -609,11 +721,27 @@ func _set_tower_floor(f: int, route: int = 1) -> void:
 				p.label = "Nether Tower  (Floor %d)" % f
 
 
-func _talk_brann() -> void:
-	open_dialog("Brann", "Name's Brann. Shield knight, between jobs. I'll keep the monsters busy while you do the hitting.\n\nNo charge, friend. Just share the snacks.", [
-		{"text": "Join me, Brann!", "action": set_companion.bind(true)},
-		{"text": "Maybe later"},
-	])
+func _talk_companion(cid: String) -> void:
+	var ci: Dictionary = Data.COMPANIONS[cid]
+	var lines := {
+		"brann": "Name's Brann. Shield knight, between jobs. I'll keep the monsters busy while you do the hitting.",
+		"sena": "I'm Sena. I travel where people get hurt. Let me keep you on your feet out there.",
+		"kit": "Kit. Scout. I hit things from far away and I don't miss much. Want a second pair of eyes?",
+	}
+	var body := "%s\n\n%s: %s\nNo charge. Just share the snacks.\n\nParty: %d/%d" % [str(lines.get(cid, "")), str(ci["title"]), str(ci["desc"]), Game.party.size(), Game.MAX_PARTY]
+	var options: Array = []
+	if Game.party.size() < Game.MAX_PARTY:
+		options.append({"text": "Join me, %s!" % str(ci["name"]), "action": recruit.bind(cid)})
+	else:
+		for other in Game.party:
+			options.append({"text": "Swap: send %s back, take %s" % [str(Data.COMPANIONS[str(other)]["name"]), str(ci["name"])], "action": _swap_companion.bind(str(other), cid)})
+	options.append({"text": "Maybe later"})
+	open_dialog(str(ci["name"]), body, options)
+
+
+func _swap_companion(out_id: String, in_id: String) -> void:
+	dismiss(out_id)
+	recruit(in_id)
 
 
 # ---------------------------------------------------------------- automatic test
@@ -708,7 +836,7 @@ func _smoke_test() -> void:
 	dialog.close()
 	print("SMOKE: town")
 
-	for npc_id in ["elder", "merchant", "smith", "statue", "brann", "guild"]:
+	for npc_id in ["elder", "merchant", "smith", "statue", "brann", "sena", "kit", "guild"]:
 		var npc := _find_npc(npc_id)
 		if npc == null:
 			print("SMOKE: missing npc ", npc_id)
@@ -721,7 +849,7 @@ func _smoke_test() -> void:
 	print("SMOKE: npcs")
 
 	open_menu()
-	for t in ["status", "skills", "equip", "cards", "items", "help"]:
+	for t in ["status", "skills", "party", "equip", "cards", "items", "settings", "help"]:
 		menu._set_tab(t)
 		await _wait(0.05)
 	Game.add_card("mochi_card")
@@ -737,7 +865,8 @@ func _smoke_test() -> void:
 	touch.visible = false
 	Game.use_touch = false
 
-	set_companion(true)
+	recruit("brann")
+	recruit("sena")
 	await change_map("field", "west")
 	player.invuln = 9999.0
 	Game.gain_xp(1500)
@@ -1033,6 +1162,45 @@ func _smoke_test() -> void:
 	await _wait(3.0)
 	await change_map("town", "respawn")
 	print("SMOKE: level 500")
+
+	# Party: orders, swapping a companion, fighting together.
+	for i in 3:
+		cycle_party_order()
+	_swap_companion("sena", "kit")
+	await change_map("field", "west")
+	player.invuln = 9999.0
+	for c in companions:
+		(c as Companion).invuln = 9999.0
+	await _wait(0.5)
+	var buddy := player._nearest_enemy(99999.0)
+	if buddy != null:
+		player.position = buddy.global_position + Vector2(60.0, 0.0)
+	for o in ["attack", "defend", "back"]:
+		set_party_order(o)
+		await _wait(1.2)
+	print("SMOKE: party ", Game.party, " order ", Game.party_order, " spawned ", companions.size())
+	await change_map("town", "respawn")
+	if _find_npc("sena") == null:
+		print("SMOKE: sena missing from town after swap")
+
+	# Settings: sliders, toggles, feedback link (not opened in tests).
+	open_menu()
+	menu._set_tab("settings")
+	await _wait(0.05)
+	menu._on_touch_scale(1.3)
+	menu._on_touch_opacity(1.5)
+	menu._on_music_volume(0.5)
+	menu._on_sfx_volume(0.7)
+	menu._toggle_hints()
+	menu._toggle_hints()
+	menu._toggle_fps()
+	menu._toggle_fps()
+	menu._set_tab("cards")
+	await _wait(0.05)
+	menu._next_title()
+	close_menu()
+	print("SMOKE: settings ok, feedback link ", Settings.feedback_link().length(), " chars")
+	print("SMOKE: tutorial step ", Game.tutorial_step, ", achievements ", Game.achievements.size(), "/", Data.ACHIEVEMENTS.size(), ", title ", Game.title, ", cards found ", Game.cards_found.size())
 	Game.save_game()
 	if not Game.load_game():
 		print("SMOKE: load failed")

@@ -259,7 +259,10 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 		knock *= 0.2
 	if bless_time > 0.0:
 		m *= 1.0 - bless_amount
-	return super(raw * m, attack_element, crit_chance, knock, crit_mult)
+	var dealt := super(raw * m, attack_element, crit_chance, knock, crit_mult)
+	if dealt > 0.0:
+		Settings.buzz(35)
+	return dealt
 
 
 func _crit() -> float:
@@ -582,6 +585,8 @@ func drink_potion() -> void:
 	Game.remove_item("red_potion", 1)
 	potion_cd = 0.8
 	Sfx.play("potion")
+	if Game.boss_fight_active():
+		Game.potion_in_boss_fight = true
 	Monster.sense_potion(self)
 	# 10% of max HP, but never less than the old flat 70 (so early levels don't lose out).
 	var pinfo: Dictionary = Data.item("red_potion")
@@ -689,6 +694,8 @@ func _draw() -> void:
 	if not back_view:
 		_draw_weapon(side, y)
 	draw_status_effects()
+	if Game.title != "":
+		DrawUtil.label(self, Vector2(0.0, 30.0), Game.title, 11, Color(1.0, 0.85, 0.4))
 	if guard_time > 0.0:
 		draw_arc(Vector2(0.0, -14.0), 26.0, 0.0, TAU, 32, Color(0.6, 0.8, 1.0, 0.75), 3.0, true)
 	if bless_time > 0.0:

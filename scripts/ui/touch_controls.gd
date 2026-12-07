@@ -9,6 +9,8 @@ var stick_index := -1
 var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
 var button_touches := {}
+## The tutorial sets this to an action to make its button pulse.
+var highlight := ""
 
 
 func _ready() -> void:
@@ -17,16 +19,23 @@ func _ready() -> void:
 
 
 func _layout() -> Array:
-	var br := size - Vector2(110.0, 110.0)
+	# Button size comes from Settings (70%-150%); the layout grows from the bottom-right corner.
+	var k := Settings.touch_scale
+	var br := size - Vector2(110.0, 110.0) * k
 	return [
-		["attack", "ATK", br, 58.0],
-		["dodge", "ROLL", br + Vector2(-128.0, 34.0), 40.0],
-		["skill_1", "SKILL", br + Vector2(-104.0, -96.0), 38.0],
-		["skill_2", "SKILL", br + Vector2(-6.0, -142.0), 38.0],
-		["potion", "POT", br + Vector2(-226.0, 44.0), 32.0],
-		["interact", "TALK", br + Vector2(-212.0, -60.0), 34.0],
-		["menu", "MENU", Vector2(60.0, 200.0), 30.0],
+		["attack", "ATK", br, 58.0 * k],
+		["dodge", "ROLL", br + Vector2(-128.0, 34.0) * k, 40.0 * k],
+		["skill_1", "SKILL", br + Vector2(-104.0, -96.0) * k, 38.0 * k],
+		["skill_2", "SKILL", br + Vector2(-6.0, -142.0) * k, 38.0 * k],
+		["potion", "POT", br + Vector2(-226.0, 44.0) * k, 32.0 * k],
+		["interact", "TALK", br + Vector2(-212.0, -60.0) * k, 34.0 * k],
+		["order", "ORDER", br + Vector2(-226.0, -160.0) * k, 28.0 * k],
+		["menu", "MENU", Vector2(60.0, 200.0), 30.0 * k],
 	]
+
+
+func _stick_r() -> float:
+	return STICK_R * Settings.touch_scale
 
 
 func release_all() -> void:
@@ -45,6 +54,8 @@ func _input(event: InputEvent) -> void:
 		if st.pressed:
 			for b in _layout():
 				var center: Vector2 = b[2]
+				if str(b[0]) == "order" and (Game.main == null or Game.main.companions.is_empty()):
+					continue
 				if st.position.distance_to(center) <= float(b[3]) + 10.0:
 					button_touches[st.index] = str(b[0])
 					Input.action_press(str(b[0]))
@@ -66,7 +77,7 @@ func _input(event: InputEvent) -> void:
 		var sd := event as InputEventScreenDrag
 		if sd.index == stick_index:
 			stick_pos = sd.position
-			var v := (stick_pos - stick_origin) / STICK_R
+			var v := (stick_pos - stick_origin) / _stick_r()
 			Game.touch_move = v.limit_length(1.0)
 			get_viewport().set_input_as_handled()
 
@@ -78,13 +89,15 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
+	var op := Settings.touch_opacity
+	var sr := _stick_r()
 	var base := stick_origin if stick_index != -1 else Vector2(150.0, size.y - 150.0)
 	var knob := stick_pos if stick_index != -1 else base
-	if knob.distance_to(base) > STICK_R:
-		knob = base + (knob - base).normalized() * STICK_R
-	draw_circle(base, STICK_R, Color(1.0, 1.0, 1.0, 0.08))
-	draw_arc(base, STICK_R, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.35), 3.0, true)
-	draw_circle(knob, 30.0, Color(1.0, 1.0, 1.0, 0.3))
+	if knob.distance_to(base) > sr:
+		knob = base + (knob - base).normalized() * sr
+	draw_circle(base, sr, Color(1.0, 1.0, 1.0, minf(1.0, 0.08 * op)))
+	draw_arc(base, sr, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, minf(1.0, 0.35 * op)), 3.0, true)
+	draw_circle(knob, 30.0 * Settings.touch_scale, Color(1.0, 1.0, 1.0, minf(1.0, 0.3 * op)))
 
 	var player = null
 	if Game.main != null and Game.main.player != null and is_instance_valid(Game.main.player):
@@ -94,7 +107,7 @@ func _draw() -> void:
 		var center: Vector2 = b[2]
 		var r := float(b[3])
 		var pressed := button_touches.values().has(action)
-		var alpha := 0.55 if pressed else 0.3
+		var alpha := minf(0.95, (0.55 if pressed else 0.3) * op)
 		var dimmed := false
 		if action == "interact":
 			dimmed = player == null or player.interact_target == null
@@ -105,8 +118,13 @@ func _draw() -> void:
 			if idx < ids.size():
 				sid = str(ids[idx])
 				dimmed = not Game.skill_unlocked(sid)
+		if action == "order" and (Game.main == null or Game.main.companions.is_empty()):
+			continue
 		draw_circle(center, r, Color(0.1, 0.1, 0.15, alpha if not dimmed else 0.15))
-		draw_arc(center, r, 0.0, TAU, 40, Color(1.0, 0.9, 0.6, 0.7 if not dimmed else 0.25), 3.0, true)
+		draw_arc(center, r, 0.0, TAU, 40, Color(1.0, 0.9, 0.6, minf(1.0, 0.7 * op) if not dimmed else 0.25), 3.0, true)
+		if action == highlight:
+			var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)
+			draw_arc(center, r + 8.0 + 4.0 * pulse, 0.0, TAU, 40, Color(1.0, 0.85, 0.3, 0.6 + 0.4 * pulse), 4.0, true)
 		if sid != "":
 			var cd: float = float(player.skill_cd.get(sid, 0.0))
 			if cd > 0.0:
@@ -118,5 +136,7 @@ func _draw() -> void:
 			label = str(Data.SKILLS[sid]["short"])
 		if action == "potion":
 			label = "POT %d" % Game.item_count("red_potion")
+		if action == "order":
+			label = str(Game.ORDER_SHORT.get(Game.party_order, "ORDER"))
 		var tc := Color(1.0, 1.0, 1.0, 0.9 if not dimmed else 0.35)
-		draw_string(font, center + Vector2(-r, 6.0), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 15, tc)
+		draw_string(font, center + Vector2(-r, 6.0), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(15.0 * clampf(Settings.touch_scale, 0.85, 1.3)), tc)

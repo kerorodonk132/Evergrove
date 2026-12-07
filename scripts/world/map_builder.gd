@@ -95,8 +95,10 @@ static func _town() -> GameMap:
 	var statue := m.add_npc("statue", "Statue of Beginnings", Vector2(750.0, 268.0), Color.WHITE, Color.WHITE)
 	statue.hide_body = true
 	m.add_npc("guild", "Guild Master Lio", Vector2(1120.0, 450.0), Color(0.3, 0.3, 0.38), Color(0.85, 0.85, 0.9))
-	if not Game.companion_hired:
-		m.add_npc("brann", "Brann", Vector2(880.0, 420.0), Color(0.72, 0.75, 0.82), Color(0.4, 0.26, 0.16))
+	for cid in Data.COMPANION_ORDER:
+		if not Game.party.has(cid):
+			var ci: Dictionary = Data.COMPANIONS[cid]
+			m.add_npc(str(cid), str(ci["name"]), ci["npc_pos"], ci["color"], ci["hair"])
 
 	m.add_portal(Vector2(1455.0, 565.0), "field", "west", "Mochi Meadow")
 	m.add_npc("keeper", "Nether Keeper Vex", Vector2(190.0, 470.0), Color(0.4, 0.25, 0.55), Color(0.85, 0.3, 0.45))

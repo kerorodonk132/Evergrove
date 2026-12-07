@@ -42,6 +42,9 @@ var leash := 520.0
 var waiting := false
 var fled := false
 var help_cd := 0.0
+## Brann's "Over here!": this monster sticks to him for a few seconds.
+var taunt_by = null
+var taunt_time := 0.0
 
 
 ## lvl = 0 keeps the monster at its normal (story) level.
@@ -85,6 +88,7 @@ func _physics_process(delta: float) -> void:
 	if is_dead:
 		return
 	help_cd = maxf(0.0, help_cd - delta)
+	taunt_time = maxf(0.0, taunt_time - delta)
 	if not _awake():
 		# Far off screen and not fighting: rest until the camera comes near.
 		velocity = Vector2.ZERO
@@ -152,7 +156,18 @@ func _sight() -> float:
 	return 60.0
 
 
+func taunt(by: Entity, seconds: float) -> void:
+	taunt_by = by
+	taunt_time = seconds
+	provoked = true
+	target = by
+	alert_time = 0.5
+
+
 func _pick_target() -> void:
+	if taunt_time > 0.0 and taunt_by != null and is_instance_valid(taunt_by) and not taunt_by.is_dead:
+		target = taunt_by
+		return
 	if target != null and (not is_instance_valid(target) or target.is_dead or target.stealth > 0.0):
 		target = null
 	var sight := _sight()

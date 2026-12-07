@@ -11,10 +11,6 @@ const SOUNDS := [
 const TRACKS := ["town", "field", "battle"]
 const SFX_DB := -5.0
 const MUSIC_DB := -13.0
-const SETTINGS_PATH := "user://settings.cfg"
-
-var music_on := true
-var sounds_on := true
 var current_track := ""
 var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
@@ -34,9 +30,8 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 	_music = AudioStreamPlayer.new()
-	_music.volume_db = MUSIC_DB
 	add_child(_music)
-	_load_settings()
+	apply_volumes()
 
 
 func _load(sound_name: String, loop: bool) -> AudioStreamWAV:
@@ -62,7 +57,7 @@ func _load(sound_name: String, loop: bool) -> AudioStreamWAV:
 ## repeated hits don't sound identical. The same sound can't stack more than
 ## once every 45 ms, so a big group of hits doesn't turn into noise.
 func play(sound_name: String, jitter: float = 0.0, volume_db: float = 0.0, pitch: float = 1.0) -> void:
-	if not sounds_on:
+	if not Settings.sounds_on or Settings.sfx_volume <= 0.01:
 		return
 	var s: AudioStreamWAV = _streams.get(sound_name)
 	if s == null:
@@ -75,7 +70,7 @@ func play(sound_name: String, jitter: float = 0.0, volume_db: float = 0.0, pitch
 	_next = (_next + 1) % _players.size()
 	p.stream = s
 	p.pitch_scale = pitch * (1.0 + randf_range(-jitter, jitter))
-	p.volume_db = SFX_DB + volume_db
+	p.volume_db = SFX_DB + volume_db + linear_to_db(Settings.sfx_volume)
 	p.play()
 
 
@@ -83,7 +78,7 @@ func play_music(track: String) -> void:
 	if track == current_track and _music.playing:
 		return
 	current_track = track
-	if not music_on:
+	if not Settings.music_on:
 		_music.stop()
 		return
 	var s: AudioStreamWAV = _streams.get(track)
@@ -102,31 +97,22 @@ func track_for_map(map_id: String) -> String:
 	return "field"
 
 
+## Music volume follows the Settings slider (0 = silent).
+func apply_volumes() -> void:
+	_music.volume_db = MUSIC_DB + linear_to_db(maxf(0.001, Settings.music_volume))
+
+
 func set_music_on(on: bool) -> void:
-	music_on = on
+	Settings.music_on = on
 	if on:
 		var t := current_track
 		current_track = ""
 		play_music(t)
 	else:
 		_music.stop()
-	_save_settings()
+	Settings.save_settings()
 
 
 func set_sounds_on(on: bool) -> void:
-	sounds_on = on
-	_save_settings()
-
-
-func _load_settings() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) == OK:
-		music_on = bool(cfg.get_value("audio", "music", true))
-		sounds_on = bool(cfg.get_value("audio", "sounds", true))
-
-
-func _save_settings() -> void:
-	var cfg := ConfigFile.new()
-	cfg.set_value("audio", "music", music_on)
-	cfg.set_value("audio", "sounds", sounds_on)
-	cfg.save(SETTINGS_PATH)
+	Settings.sounds_on = on
+	Settings.save_settings()

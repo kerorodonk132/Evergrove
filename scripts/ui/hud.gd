@@ -7,6 +7,9 @@ var map_name := ""
 var map_name_time := 0.0
 var hint_time := 0.0
 var quest_text := ""
+## Guided start text (empty = hidden) and "Tutorial 2/7".
+var tutorial_text := ""
+var tutorial_label := ""
 
 
 func _ready() -> void:
@@ -69,12 +72,20 @@ func _draw() -> void:
 		player = Game.main.player
 	if player != null:
 		_draw_status(player)
+		_draw_party()
 		if not Game.use_touch:
 			_draw_skills(player)
 	_draw_boss()
 	_draw_quest()
 	_draw_toasts()
-	if Game.show_fps:
+	if tutorial_text != "":
+		var tw := minf(640.0, size.x - 80.0)
+		var box := Rect2((size.x - tw) * 0.5, 54.0, tw, 62.0)
+		draw_rect(box, Color(0.08, 0.06, 0.14, 0.82))
+		draw_rect(box, Color(1.0, 0.85, 0.35, 0.9), false, 2.0)
+		_text(box.position + Vector2(12.0, 20.0), tutorial_label, 13, Color(1.0, 0.85, 0.35))
+		_text(box.position + Vector2(12.0, 46.0), tutorial_text, 16, Ui.TEXT, HORIZONTAL_ALIGNMENT_LEFT, tw - 24.0)
+	if Settings.show_fps:
 		_text(Vector2(0.0, size.y - 8.0), "FPS %d" % Engine.get_frames_per_second(), 14, Color(0.7, 1.0, 0.7), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 12.0)
 	if map_name_time > 0.0:
 		var a := clampf(map_name_time / 0.8, 0.0, 1.0)
@@ -168,6 +179,25 @@ func _draw_boss() -> void:
 	var bhp: float = b.hp
 	var bmax: float = b.max_hp
 	_bar(r, bhp, bmax, Color(0.95, 0.35, 0.3), "")
+
+
+func _draw_party() -> void:
+	var comps: Array = Game.main.companions if Game.main != null else []
+	if comps.is_empty():
+		return
+	var x := 16.0
+	var y := 178.0 if Game.stat_points <= 0 else 196.0
+	var h := 26.0 + 24.0 * float(comps.size())
+	_panel(Rect2(x, y, 220.0, h))
+	var key := "ORDER" if Game.use_touch else "O"
+	_text(Vector2(x + 10.0, y + 18.0), "Order: %s  [%s]" % [str(Game.ORDER_NAMES.get(Game.party_order, "")), key], 13, Color(0.6, 0.9, 1.0))
+	for i in comps.size():
+		var c := comps[i] as Companion
+		if c == null or not is_instance_valid(c):
+			continue
+		var ry := y + 26.0 + 24.0 * float(i)
+		_text(Vector2(x + 10.0, ry + 13.0), c.display_name, 13, Ui.TEXT if not c.is_dead else Ui.MUTED)
+		_bar(Rect2(x + 64.0, ry + 3.0, 144.0, 12.0), 0.0 if c.is_dead else c.hp, c.max_hp, Color(0.9, 0.3, 0.32), "DOWN" if c.is_dead else "")
 
 
 func _draw_quest() -> void:

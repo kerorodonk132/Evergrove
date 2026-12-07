@@ -154,6 +154,7 @@ func _spawn_tower_floor() -> void:
 		# Boss floors are the tower's real fights (about 20-50 seconds for a
 		# player at the floor's level). Level-ups don't heal while he's alive,
 		# so dodging and potions decide it.
+		Game.potion_in_boss_fight = false
 		b.max_hp *= 10.0 + float(tower_floor) / 12.0
 		b.hp = b.max_hp
 		b.atk *= 4.0 + float(tower_floor) / 100.0
@@ -196,6 +197,8 @@ func _on_tower_monster_died(_m) -> void:
 	# Jumping ahead never costs weapon levels: clearing floor 30 straight
 	# after floor 20 gives the 10 levels the skipped floors would have.
 	var gained := maxi(1, tower_floor - Game.tower_best)
+	if Game.tower_route == 10 and gained > 1:
+		Game.unlock("daredevil")
 	Game.tower_best = maxi(Game.tower_best, tower_floor)
 	Game.add_weapon_level(gained)
 	var wid := str(Game.equipment.get("weapon", ""))

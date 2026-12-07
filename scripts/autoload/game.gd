@@ -58,7 +58,22 @@ var refine_pity := {}
 var slotted := {}
 var cards := {}
 var fragments := {}
-var companion_hired := false
+## Every card ever found (for the album), achievements unlocked, and the
+## title shown under your name ("" = none).
+var cards_found := {}
+var achievements := {}
+var title := ""
+var _checking := false
+## True if a potion was drunk during the current tower King Mochi fight.
+var potion_in_boss_fight := false
+## Companions travelling with you (ids from Data.COMPANIONS), at most MAX_PARTY.
+var party: Array = []
+## What the party does: "attack", "defend" or "back".
+var party_order := "attack"
+const MAX_PARTY := 2
+const ORDERS := ["attack", "defend", "back"]
+const ORDER_NAMES := {"attack": "Attack my target", "defend": "Defend me", "back": "Stay back"}
+const ORDER_SHORT := {"attack": "ATK!", "defend": "GUARD", "back": "BACK"}
 var boss_kills := 0
 var quest_done := false
 var hp := 100.0
@@ -68,18 +83,20 @@ var kills := 0
 var play_time := 0.0
 var demo_end_shown := false
 var seen_intro := false
+## Guided start: index of the current tutorial step (99 = finished).
+var tutorial_step := 0
 
 # Runtime only (not saved)
 var main = null
 var boss_ref = null
 var use_touch := false
-## F3 shows a frame-rate counter in the corner.
-var show_fps := false
 var touch_move := Vector2.ZERO
 var in_game := false
 
 
 func _ready() -> void:
+	changed.connect(check_achievements)
+	leveled_up.connect(_on_level_for_achievements)
 	use_touch = OS.has_feature("mobile") or (OS.has_feature("web") and DisplayServer.is_touchscreen_available())
 	_setup_input()
 	_bring_over_old_save()
@@ -136,7 +153,11 @@ func new_game() -> void:
 	slotted = {}
 	cards = {}
 	fragments = {}
-	companion_hired = false
+	party = []
+	party_order = "attack"
+	cards_found = {}
+	achievements = {}
+	title = ""
 	boss_kills = 0
 	quest_done = false
 	current_map = "town"
@@ -144,6 +165,7 @@ func new_game() -> void:
 	play_time = 0.0
 	demo_end_shown = false
 	seen_intro = false
+	tutorial_step = 0
 	var d := derived()
 	hp = d["max_hp"]
 	sp = d["max_sp"]
@@ -153,6 +175,10 @@ func new_game() -> void:
 ## True while a tower King Mochi is alive: level-ups don't heal then.
 func boss_fight_active() -> bool:
 	return current_map == "tower" and boss_ref != null and is_instance_valid(boss_ref)
+
+
+func _on_level_for_achievements(_l: int) -> void:
+	check_achievements()
 
 
 func has_save() -> bool:
@@ -168,10 +194,11 @@ func save_game() -> void:
 		"job_weapons": job_weapons, "weapon_levels": weapon_levels,
 		"tower_floor": tower_floor, "tower_best": tower_best, "tower_route": tower_route, "items": items, "owned": owned, "equipment": equipment,
 		"refine": refine, "refine_pity": refine_pity, "slotted": slotted,
-		"cards": cards, "fragments": fragments, "companion_hired": companion_hired,
+		"cards": cards, "fragments": fragments, "party": party, "party_order": party_order,
+		"cards_found": cards_found, "achievements": achievements, "title": title,
 		"boss_kills": boss_kills, "quest_done": quest_done, "hp": hp, "sp": sp,
 		"current_map": current_map, "kills": kills, "play_time": play_time,
-		"demo_end_shown": demo_end_shown, "seen_intro": seen_intro,
+		"demo_end_shown": demo_end_shown, "seen_intro": seen_intro, "tutorial_step": tutorial_step,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -229,7 +256,32 @@ func load_game() -> bool:
 	slotted = _str_dict(data.get("slotted", {}))
 	cards = _int_dict(data.get("cards", {}))
 	fragments = _int_dict(data.get("fragments", {}))
-	companion_hired = bool(data.get("companion_hired", false))
+	party = []
+	var saved_party = data.get("party", null)
+	if typeof(saved_party) == TYPE_ARRAY:
+		for c in saved_party:
+			if Data.COMPANIONS.has(str(c)) and not party.has(str(c)) and party.size() < MAX_PARTY:
+				party.append(str(c))
+	elif bool(data.get("companion_hired", false)):
+		party = ["brann"]  # saves from before the party system
+	party_order = str(data.get("party_order", "attack"))
+	cards_found = {}
+	var saved_found = data.get("cards_found", {})
+	if typeof(saved_found) == TYPE_DICTIONARY:
+		cards_found = saved_found
+	for c in cards:
+		if int(cards[c]) > 0:
+			cards_found[str(c)] = true
+	for item_id in slotted:
+		if str(slotted[item_id]) != "":
+			cards_found[str(slotted[item_id])] = true
+	achievements = {}
+	var saved_ach = data.get("achievements", {})
+	if typeof(saved_ach) == TYPE_DICTIONARY:
+		achievements = saved_ach
+	title = str(data.get("title", ""))
+	if not ORDERS.has(party_order):
+		party_order = "attack"
 	boss_kills = int(data.get("boss_kills", 0))
 	quest_done = bool(data.get("quest_done", false))
 	current_map = str(data.get("current_map", "town"))
@@ -237,6 +289,7 @@ func load_game() -> bool:
 	play_time = float(data.get("play_time", 0.0))
 	demo_end_shown = bool(data.get("demo_end_shown", false))
 	seen_intro = bool(data.get("seen_intro", true))
+	tutorial_step = int(data.get("tutorial_step", 99))  # older saves skip the tutorial
 	var d := derived()
 	hp = clampf(float(data.get("hp", d["max_hp"])), 1.0, float(d["max_hp"]))
 	sp = clampf(float(data.get("sp", d["max_sp"])), 0.0, float(d["max_sp"]))
@@ -316,7 +369,7 @@ func derived() -> Dictionary:
 	d["move_speed"] = 165.0 * (1.0 + 0.6 * agi_c / (agi_c + 100.0))
 	d["stamina_regen"] = 30.0 + 60.0 * agi_c / (agi_c + 100.0)
 	d["sp_regen"] = 1.0 + 15.0 * s_int / (s_int + 100.0)
-	d["skill_power"] = (1.0 + 0.02 * minf(s_int, 30.0) + 0.002 * maxf(0.0, s_int - 30.0)) * (1.0 + 0.0025 * dex_over)
+	d["skill_power"] = (1.0 + 0.02 * minf(s_int, 30.0) + 0.001 * maxf(0.0, s_int - 30.0)) * (1.0 + 0.0025 * dex_over)
 	d["cd_mult"] = 1.0 / (1.0 + 1.5 * dex_c / (dex_c + 100.0))
 	d["dodge_cost"] = 30.0
 	d["element"] = "neutral"
@@ -376,14 +429,18 @@ func _apply_passives(d: Dictionary) -> void:
 		if r <= 0.0:
 			continue
 		match pid:
-			"sword_mastery", "mace_mastery", "dagger_mastery", "steady_aim":
+			"sword_mastery", "steady_aim":
 				d["atk"] = float(d["atk"]) * (1.0 + 0.08 * r)
+			"mace_mastery":
+				d["atk"] = float(d["atk"]) * (1.0 + 0.1 * r)
+			"dagger_mastery":
+				d["atk"] = float(d["atk"]) * (1.0 + 0.05 * r)
 			"toughness":
 				d["max_hp"] = float(d["max_hp"]) * (1.0 + 0.08 * r)
 			"riposte":
 				d["riposte"] = 0.25 * r
 			"spell_mastery":
-				d["skill_power"] = float(d["skill_power"]) * (1.0 + 0.1 * r)
+				d["skill_power"] = float(d["skill_power"]) * (1.0 + 0.06 * r)
 			"mana_flow":
 				d["sp_regen"] = float(d["sp_regen"]) * (1.0 + 0.3 * r)
 			"arcane_shield", "divine_protection":
@@ -776,7 +833,88 @@ func unequip_head() -> void:
 
 func add_card(card_id: String) -> void:
 	cards[card_id] = int(cards.get(card_id, 0)) + 1
+	cards_found[card_id] = true
 	changed.emit()
+
+
+# ---------------------------------------------------------------- achievements
+
+func has_achievement(id: String) -> bool:
+	return bool(achievements.get(id, false))
+
+
+func achievement_info(id: String) -> Dictionary:
+	for a in Data.ACHIEVEMENTS:
+		if str(a["id"]) == id:
+			return a
+	return {}
+
+
+func unlock(id: String) -> void:
+	if has_achievement(id) or achievement_info(id).is_empty():
+		return
+	achievements[id] = true
+	var a := achievement_info(id)
+	Sfx.play("fanfare", 0.0, -2.0)
+	toast.emit("Achievement: %s!  New title: %s (Menu > Album)" % [str(a["name"]), str(a["title"])], Color(1.0, 0.85, 0.35))
+	if title == "":
+		title = str(a["title"])
+
+
+## Checks every achievement that depends on your progress. Cheap, so it runs
+## whenever something changes (re-entrancy guarded).
+func check_achievements() -> void:
+	if _checking:
+		return
+	_checking = true
+	if tutorial_step >= 99:
+		unlock("first_steps")
+	if boss_kills > 0:
+		unlock("king_slayer")
+	if party.size() >= MAX_PARTY:
+		unlock("party_of_three")
+	var mastered := 0
+	for j in Data.JOB_ORDER:
+		if job_mastered(str(j)):
+			mastered += 1
+	if mastered >= 1:
+		unlock("job_master")
+	if mastered >= Data.JOB_ORDER.size():
+		unlock("all_jobs")
+	if cards_found.size() >= 5:
+		unlock("collector")
+	if cards_found.size() >= Data.CARDS.size():
+		unlock("full_album")
+	for item_id in refine:
+		if int(refine[item_id]) >= MAX_REFINE:
+			unlock("shiny")
+	for f in [[10, "floor_10"], [50, "floor_50"], [100, "floor_100"], [170, "floor_170"]]:
+		if tower_best >= int(f[0]):
+			unlock(str(f[1]))
+	for l in [[100, "level_100"], [300, "level_300"], [500, "level_500"]]:
+		if level >= int(l[0]):
+			unlock(str(l[1]))
+	for w in weapon_levels:
+		if int(weapon_levels[w]) >= MAX_WEAPON_LEVEL:
+			unlock("weapon_100")
+	_checking = false
+
+
+## Big numbers (called when a monster takes damage).
+func note_hit(amount: float) -> void:
+	if amount >= 1.0e6:
+		unlock("million")
+	if amount >= 1.0e9:
+		unlock("billion")
+
+
+## The titles you can pick from.
+func unlocked_titles() -> Array:
+	var out: Array = []
+	for a in Data.ACHIEVEMENTS:
+		if has_achievement(str(a["id"])):
+			out.append(str(a["title"]))
+	return out
 
 
 func add_fragment(monster_id: String) -> void:
@@ -901,6 +1039,7 @@ func _setup_input() -> void:
 	_add_button("menu", JOY_BUTTON_START)
 	_add_keys("toggle_touch", [KEY_F2])
 	_add_keys("toggle_fps", [KEY_F3])
+	_add_keys("order", [KEY_O])
 	# Mouse buttons only on desktop; on phones a tap also sends a mouse click.
 	if not use_touch:
 		_add_mouse("attack", MOUSE_BUTTON_LEFT)
