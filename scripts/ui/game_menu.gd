@@ -278,14 +278,8 @@ func _pick_remodel(sid: String, form: String) -> void:
 
 func _build_party() -> void:
 	content.add_child(Ui.label("Party  %d / %d" % [Game.party.size(), Game.MAX_PARTY], 19, Ui.ACCENT))
-	content.add_child(Ui.label("Recruit companions by talking to them in Tansybrook. Up to %d travel with you; their HP and attack follow your own stats. If one falls, they get back up after a few seconds." % Game.MAX_PARTY, 14, Ui.MUTED, true))
-	var o := _row()
-	o.add_child(_fixed("Orders", 120.0, 17, Ui.ACCENT))
-	for order in Game.ORDERS:
-		var b := Ui.button(str(Game.ORDER_NAMES[order]), _set_order.bind(str(order)), 190.0, 15)
-		b.disabled = Game.party_order == str(order)
-		o.add_child(b)
-	content.add_child(Ui.label("Attack my target: they go for whatever is closest to you.   Defend me: they stay close and hit what comes near.   Stay back: they keep out of fights (Sena only heals, Kit shoots from far). Quick key: O (or the ORDER button).", 13, Ui.MUTED, true))
+	content.add_child(Ui.label("Recruit companions by talking to them in Tansybrook. Up to %d travel with you; their HP and attack follow your own stats. In a boss fight, one who falls stays down until the fight ends." % Game.MAX_PARTY, 14, Ui.MUTED, true))
+	content.add_child(Ui.label("They choose their own tactics: Brann goes after whatever is hurting the weakest of you and taunts it away; Sena stays behind you, out of reach, and heals; Kit hunts healers and casters, finishes off the weak, and shoots to stop an enemy's heal. Anyone badly hurt falls back behind you. You can see what each one is doing under their HP bar.", 13, Ui.MUTED, true))
 	for cid in Data.COMPANION_ORDER:
 		var ci: Dictionary = Data.COMPANIONS[cid]
 		var h := _row()
@@ -298,11 +292,6 @@ func _build_party() -> void:
 			h.add_child(Ui.button("Send back to town", _dismiss.bind(str(cid)), 170.0, 14))
 		else:
 			h.add_child(_fixed("In town", 170.0, 14, Ui.MUTED))
-
-
-func _set_order(order: String) -> void:
-	if Game.main != null:
-		Game.main.set_party_order(order)
 
 
 func _dismiss(cid: String) -> void:

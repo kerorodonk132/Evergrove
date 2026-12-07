@@ -28,6 +28,8 @@ var root_secs := 0.0
 var race_mult := {}
 ## Stuns what it hits for this many seconds.
 var stun_secs := 0.0
+## Stopped by rocks, trees and walls (Wren's bolts: you can hide behind cover).
+var blocked_by_walls := false
 
 
 func _ready() -> void:
@@ -35,7 +37,14 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var from := global_position
 	position += vel * delta
+	if blocked_by_walls:
+		var q := PhysicsRayQueryParameters2D.create(from, global_position, 1)
+		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+			Fx.burst(global_position, color, 18.0, 0.25)
+			queue_free()
+			return
 	life -= delta
 	spin += delta * 12.0
 	if life <= 0.0:

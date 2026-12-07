@@ -903,7 +903,7 @@ func drink_potion() -> void:
 		Fx.text(global_position + Vector2(0.0, -46.0), "HP is full", Color(0.8, 0.8, 0.8), 14)
 		return
 	Game.remove_item("red_potion", 1)
-	potion_cd = 0.8
+	potion_cd = 1.0
 	Sfx.play("potion")
 	if Game.boss_fight_active():
 		Game.potion_in_boss_fight = true

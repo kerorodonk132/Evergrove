@@ -216,17 +216,17 @@ func _draw_party() -> void:
 		return
 	var x := 16.0
 	var y := 178.0 if Game.stat_points <= 0 else 196.0
-	var h := 26.0 + 24.0 * float(comps.size())
-	_panel(Rect2(x, y, 220.0, h))
-	var key := "ORDER" if Game.use_touch else "O"
-	_text(Vector2(x + 10.0, y + 18.0), "Order: %s  [%s]" % [str(Game.ORDER_NAMES.get(Game.party_order, "")), key], 13, Color(0.6, 0.9, 1.0))
+	var h := 8.0 + 38.0 * float(comps.size())
+	_panel(Rect2(x, y, 230.0, h))
 	for i in comps.size():
 		var c := comps[i] as Companion
 		if c == null or not is_instance_valid(c):
 			continue
-		var ry := y + 26.0 + 24.0 * float(i)
+		var ry := y + 6.0 + 38.0 * float(i)
 		_text(Vector2(x + 10.0, ry + 13.0), c.display_name, 13, Ui.TEXT if not c.is_dead else Ui.MUTED)
-		_bar(Rect2(x + 64.0, ry + 3.0, 144.0, 12.0), 0.0 if c.is_dead else c.hp, c.max_hp, Color(0.9, 0.3, 0.32), "DOWN" if c.is_dead else "")
+		_bar(Rect2(x + 64.0, ry + 3.0, 154.0, 12.0), 0.0 if c.is_dead else c.hp, c.max_hp, Color(0.9, 0.3, 0.32), "DOWN" if c.is_dead else "")
+		# What they decided to do on their own.
+		_text(Vector2(x + 64.0, ry + 31.0), "" if c.is_dead else c.tactic, 12, Color(0.6, 0.9, 1.0))
 
 
 func _draw_quest() -> void:

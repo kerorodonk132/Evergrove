@@ -7,6 +7,10 @@ name: Ashen Banner simulation
 
 on:
   workflow_dispatch:
+    inputs:
+      experiment:
+        description: "standard, or focus (Ilse first vs nearest first)"
+        default: standard
 
 env:
   GODOT_VERSION: 4.7.2
@@ -34,7 +38,7 @@ jobs:
 
       - name: Fight the Ashen Banner 40 times
         run: |
-          timeout 3000 ./godot --headless --path . --fixed-fps 60 -- --banner-sim ${{ matrix.job }} 2>&1 | tee sim.log || true
+          timeout 3000 ./godot --headless --path . --fixed-fps 60 -- --banner-sim ${{ matrix.job }} ${{ inputs.experiment }} 2>&1 | tee sim.log || true
           echo "Fights: $(grep -c '^BANNERSIM {' sim.log)"
           grep -E "SCRIPT ERROR|Parse Error|ERROR:" sim.log | sort | uniq -c | head -20 || true
           grep -q "BANNERSIM DONE" sim.log || echo "::warning::The simulation did not finish."

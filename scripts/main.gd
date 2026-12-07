@@ -112,8 +112,6 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_fps"):
 		Settings.show_fps = not Settings.show_fps
 		Settings.save_settings()
-	if Input.is_action_just_pressed("order") and not companions.is_empty() and not get_tree().paused:
-		cycle_party_order()
 	if Input.is_action_just_pressed("toggle_touch"):
 		Game.use_touch = not Game.use_touch
 		touch.visible = Game.use_touch and not get_tree().paused
@@ -442,22 +440,21 @@ func dismiss(cid: String) -> void:
 	Game.save_game()
 
 
-func set_party_order(order: String) -> void:
-	if not Game.ORDERS.has(order):
-		return
-	Game.party_order = order
-	Game.toast.emit("Party order: %s" % str(Game.ORDER_NAMES[order]), Color(0.6, 0.9, 1.0))
-	Sfx.play("click")
-	Game.changed.emit()
-
-
-func cycle_party_order() -> void:
-	var i := Game.ORDERS.find(Game.party_order)
-	set_party_order(str(Game.ORDERS[(i + 1) % Game.ORDERS.size()]))
-
-
 func on_player_died() -> void:
-	Game.toast.emit("You were knocked out! Back to town. No EXP lost.", Ui.BAD)
+	if Game.current_map == "tower" and Game.boss_fight_active():
+		# Losing to the Ashen Banner costs half your gold, every
+		# potion you carry, and your place in the tower (back to floor 1).
+		var lost := Game.gold / 2
+		Game.gold -= lost
+		for item_id in Game.items.keys():
+			if Data.ITEMS.has(item_id) and Data.ITEMS[item_id].has("heal"):
+				Game.items[item_id] = 0
+		Game.tower_floor = 1
+		Game.tower_route = 1
+		Game.toast.emit("The Ashen Banner beat you! Lost %d gold and all your potions. Back to floor 1." % lost, Ui.BAD)
+		Game.save_game()
+	else:
+		Game.toast.emit("You were knocked out! Back to town. No EXP lost.", Ui.BAD)
 	await get_tree().create_timer(1.6, false).timeout
 	if on_title:
 		return
@@ -719,7 +716,7 @@ func _talk_keeper() -> void:
 		if Game.tower_best >= GameMap.TOWER_TOP_FLOOR:
 			options.append({"text": "Return to the top floor %d" % GameMap.TOWER_TOP_FLOOR, "action": _set_tower_floor.bind(GameMap.TOWER_TOP_FLOOR, 1)})
 	options.append({"text": "Bye"})
-	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are 3 levels higher than the last. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Every 40 floors the monsters (and the Banner) learn a new trick.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon levels for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s)." % [GameMap.TOWER_TOP_FLOOR, Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
+	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are a few levels higher than the last, and every 10 floors the tower changes into a new biome with its own monsters. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Careful: if they beat you, you lose half your gold and all your potions, and start again from floor 1. Every 40 floors the monsters (and the Banner) learn a new trick.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon levels for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s)." % [GameMap.TOWER_TOP_FLOOR, Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
 	open_dialog("Nether Keeper Vex", body, options)
 
 
@@ -793,7 +790,10 @@ func _banner_sim() -> void:
 	var sim := BannerSim.new()
 	sim.main = self
 	add_child(sim)
-	sim.run(jobs)
+	if "focus" in OS.get_cmdline_user_args():
+		sim.run_focus(jobs)
+	else:
+		sim.run(jobs)
 
 
 # Run with:  godot --path . -- --bench
@@ -1306,9 +1306,7 @@ func _smoke_test() -> void:
 	await change_map("town", "respawn")
 	print("SMOKE: level 500")
 
-	# Party: orders, swapping a companion, fighting together.
-	for i in 3:
-		cycle_party_order()
+	# Party: swapping a companion, then fighting together on their own tactics.
 	_swap_companion("sena", "kit")
 	await change_map("field", "west")
 	player.invuln = 9999.0
@@ -1318,10 +1316,11 @@ func _smoke_test() -> void:
 	var buddy := player._nearest_enemy(99999.0)
 	if buddy != null:
 		player.position = buddy.global_position + Vector2(60.0, 0.0)
-	for o in ["attack", "defend", "back"]:
-		set_party_order(o)
-		await _wait(1.2)
-	print("SMOKE: party ", Game.party, " order ", Game.party_order, " spawned ", companions.size())
+	await _wait(3.0)
+	var tactics: Array = []
+	for c in companions:
+		tactics.append((c as Companion).tactic)
+	print("SMOKE: party ", Game.party, " tactics ", tactics, " spawned ", companions.size())
 	await change_map("town", "respawn")
 	if _find_npc("sena") == null:
 		print("SMOKE: sena missing from town after swap")

@@ -1168,7 +1168,6 @@ func _setup_input() -> void:
 	_add_button("menu", JOY_BUTTON_START)
 	_add_keys("toggle_touch", [KEY_F2])
 	_add_keys("toggle_fps", [KEY_F3])
-	_add_keys("order", [KEY_O])
 	# Mouse buttons only on desktop; on phones a tap also sends a mouse click.
 	if not use_touch:
 		_add_mouse("attack", MOUSE_BUTTON_LEFT)

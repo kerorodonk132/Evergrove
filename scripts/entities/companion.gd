@@ -2,11 +2,12 @@ class_name Companion
 extends Entity
 ## A party member: Brann (tank), Sena (healer) or Kit (archer). Up to 2 can
 ## travel with you. Their HP, attack and defense follow your own stats, so
-## they stay useful at every level. They follow the party order:
-##   attack - go for whatever you're fighting
-##   defend - stay close and hit only what comes near you
-##   back   - keep out of the fight (healer heals, archer shoots from far)
-## If one falls, they get back up after a short while.
+## they stay useful at every level. They choose their own tactics (see _think):
+##   Brann - pulls enemies off whoever they're hurting, the weakest ally first
+##   Sena  - stays behind you, out of reach, and heals
+##   Kit   - hunts healers and casters, finishes the weak, stops enemy heals
+## Anyone badly hurt falls back behind you. If one falls, they get back up
+## after a short while, except in a boss fight: then not until it ends.
 
 const DOWN_TIME := 12.0
 
@@ -18,6 +19,7 @@ var attack_cd := 0.0
 var ability_cd := 3.0
 var target = null
 var down_left := 0.0
+var waiting_for_fight := false
 var facing := Vector2.RIGHT
 var swing_time := 0.0
 var walk_phase := 0.0
@@ -26,6 +28,13 @@ var slot := 0
 ## A rival Paladin's "Face me!": this companion must fight him for a while.
 var forced_by: Entity = null
 var forced_time := 0.0
+## Companions choose their own tactics (no orders): what they decided is shown
+## on the HUD. They rethink a few times a second.
+var tactic := "Following"
+var _think_cd := 0.0
+var _goal := Vector2.ZERO
+var _threat: Entity = null
+var _stop_heal: Entity = null
 
 
 func setup(id: String, party_slot: int) -> void:
@@ -65,8 +74,14 @@ func _physics_process(delta: float) -> void:
 	tick_common(delta)
 	if is_dead:
 		velocity = Vector2.ZERO
-		down_left -= delta
+		# In a boss fight a downed companion stays down until the fight ends.
+		if Game.boss_fight_active():
+			down_left = maxf(down_left, 1.0)
+		else:
+			down_left = minf(down_left, 1.0) if waiting_for_fight else down_left
+			down_left -= delta
 		if down_left <= 0.0:
+			waiting_for_fight = false
 			is_dead = false
 			hp = max_hp * 0.5
 			add_to_group("player_side")
@@ -91,44 +106,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if global_position.distance_to(p.global_position) > 650.0:
 		position = p.global_position + _follow_offset(p)
+	_think_cd -= delta
+	if _think_cd <= 0.0:
+		_think_cd = 0.3
+		_think(p)
 	_use_ability(p)
-	_pick_target(p)
-	var order := Game.party_order
-	if target != null:
-		var to: Vector2 = target.global_position - global_position
-		facing = to.normalized()
-		var ranged := role != "tank"
-		var reach: float = float(info.get("range", 0.0)) if ranged else radius + float(target.radius) + 16.0
-		if ranged:
-			# Ranged companions keep their distance and back off if a monster gets close.
-			var keep := 150.0 if order != "back" else 230.0
-			if to.length() > reach:
-				velocity = to.normalized() * 150.0
-			elif to.length() < keep * 0.6:
-				velocity = -to.normalized() * 140.0
-			else:
-				velocity = Vector2.ZERO
-			if to.length() <= reach and attack_cd <= 0.0:
-				_shoot_at(target)
-		else:
-			if to.length() > reach:
-				velocity = to.normalized() * 155.0
-			else:
-				velocity = Vector2.ZERO
-				if attack_cd <= 0.0:
-					attack_cd = float(info["attack_cd"])
-					swing_time = 0.22
-					stealth = 0.0
-					target.receive_hit(atk * out_mult(), "neutral", 0.05, facing * 120.0)
-					regen_pause = 4.0
-	else:
-		var goal := p.global_position + _follow_offset(p)
-		var to2 := goal - global_position
-		if to2.length() > 26.0:
-			velocity = to2.normalized() * minf(210.0, to2.length() * 3.0)
-			facing = to2.normalized()
-		else:
-			velocity = Vector2.ZERO
+	_act(p)
 	velocity += _keep_apart()
 	move_with_knockback(delta)
 	if velocity.length() > 20.0:
@@ -139,8 +122,7 @@ func _physics_process(delta: float) -> void:
 func _follow_offset(p: Entity) -> Vector2:
 	var back := -1.0 if p.global_position.x >= global_position.x else 1.0
 	var spread := -22.0 if slot == 0 else 26.0
-	var dist := 70.0 if Game.party_order == "back" else 40.0
-	return Vector2(back * dist, spread)
+	return Vector2(back * 40.0, spread)
 
 
 func _keep_apart() -> Vector2:
@@ -155,7 +137,7 @@ func _keep_apart() -> Vector2:
 	return push
 
 
-## Taunted by a rival Paladin: go for him whatever the orders say.
+## Taunted by a rival Paladin: go for him whatever they'd planned.
 func force_target(by: Entity, seconds: float) -> void:
 	forced_by = by
 	forced_time = seconds
@@ -163,40 +145,225 @@ func force_target(by: Entity, seconds: float) -> void:
 	Fx.text(global_position + Vector2(0.0, -46.0), "Grr!", Color(1.0, 0.6, 0.5), 13)
 
 
-func _pick_target(p: Entity) -> void:
+# ---------------------------------------------------------------- tactics
+
+## Look at the fight and decide what to do (target, where to stand, label).
+func _think(p: Entity) -> void:
+	_stop_heal = null
 	if forced_time > 0.0 and forced_by != null and is_instance_valid(forced_by) and not forced_by.is_dead:
 		target = forced_by
+		tactic = "Taunted by %s" % _name_of(forced_by)
+		_goal = Vector2.ZERO
 		return
+	var foes := _foes_near(p.global_position, 460.0)
+	_threat = _closest(foes, global_position)
+	if foes.is_empty():
+		target = null
+		tactic = "Following"
+		_goal = p.global_position + _follow_offset(p)
+		return
+	# Hurt and something is on top of me: get behind the player first.
+	if hp < max_hp * 0.3 and _threat != null and _threat.global_position.distance_to(global_position) < 150.0:
+		_goal = p.global_position + (p.global_position - _threat.global_position).normalized() * 90.0
+		target = _threat if role != "tank" else null
+		tactic = "Falling back"
+		return
+	match role:
+		"tank":
+			_think_tank(p, foes)
+		"healer":
+			_think_healer(p, foes)
+		_:
+			_think_archer(p, foes)
+
+
+## Brann: peel enemies off whoever they're hurting, the weakest ally first.
+func _think_tank(p: Entity, foes: Array) -> void:
+	var best: Entity = null
+	var best_score := -1.0
+	for e in foes:
+		var victim := _victim_of(e)
+		if victim == null or victim == self:
+			continue
+		var score := 1.0 - victim.hp / maxf(1.0, victim.max_hp)
+		if victim is Companion:
+			score += 0.3
+		if score > best_score:
+			best_score = score
+			best = e
+	_goal = Vector2.ZERO
+	if best != null:
+		target = best
+		tactic = "Protecting %s" % _name_of(_victim_of(best))
+	else:
+		target = _closest(foes, p.global_position)
+		tactic = "Holding the line"
+
+
+## Sena: stay behind the player, away from enemies, and keep everyone alive.
+func _think_healer(p: Entity, foes: Array) -> void:
+	var center := Vector2.ZERO
+	for e in foes:
+		center += (e as Entity).global_position
+	center /= float(foes.size())
+	var away := (p.global_position - center).normalized()
+	if away == Vector2.ZERO:
+		away = Vector2.DOWN
+	_goal = p.global_position + away * 120.0 + away.orthogonal() * (30.0 if slot == 0 else -30.0)
+	if _threat != null and _threat.global_position.distance_to(global_position) < 130.0:
+		_goal = global_position + (global_position - _threat.global_position).normalized() * 120.0
+		tactic = "Staying safe"
+	elif _most_hurt(0.7) != null:
+		tactic = "Healing"
+	else:
+		tactic = "Supporting you"
+	target = _closest(foes, p.global_position)
+
+
+## Kit: stop healers, then casters, then finish off the weak, else help the player.
+func _think_archer(p: Entity, foes: Array) -> void:
+	var rng := float(info.get("range", 300.0))
+	_goal = Vector2.ZERO
+	var pick: Entity = null
+	var why := ""
+	for e in foes:
+		var r := e as Rival
+		if r != null and r.role == "priest" and r.state == "heal" and r.global_position.distance_to(global_position) < rng + 80.0:
+			pick = r
+			why = "Stopping %s's heal" % r.display_name
+			_stop_heal = r
+			break
+	if pick == null:
+		var best_score := 1.0e9
+		for e in foes:
+			var ent := e as Entity
+			var d := ent.global_position.distance_to(global_position)
+			var score := d
+			var rv := ent as Rival
+			if rv != null and (rv.role == "priest" or rv.role == "mage"):
+				score -= 300.0
+			if ent.hp < ent.max_hp * 0.3:
+				score -= 200.0
+			if score < best_score:
+				best_score = score
+				pick = ent
+		if pick != null:
+			var rp := pick as Rival
+			if rp != null and (rp.role == "priest" or rp.role == "mage"):
+				why = "Hunting %s" % rp.display_name
+			elif pick.hp < pick.max_hp * 0.3:
+				why = "Finishing %s" % _name_of(pick)
+			else:
+				why = "Covering you"
+	target = pick
+	tactic = why
+
+
+## Move and attack according to the plan.
+func _act(p: Entity) -> void:
 	if target != null and (not is_instance_valid(target) or target.is_dead):
 		target = null
-	var order := Game.party_order
-	# How far from the player a monster may be before this companion goes for it.
-	var leash := 300.0
-	if order == "defend":
-		leash = 170.0
-	elif order == "back":
-		leash = 90.0 if role == "tank" else (float(info.get("range", 0.0)) if role == "archer" else 0.0)
-	if role == "healer" and order == "back":
-		target = null
+	var fleeing := tactic == "Falling back" or tactic == "Staying safe"
+	if target == null or (fleeing and role == "tank"):
+		var goal := _goal if _goal != Vector2.ZERO else p.global_position + _follow_offset(p)
+		_walk_to(goal, 210.0)
 		return
-	var best = null
-	var best_d := 9999.0
+	var to: Vector2 = target.global_position - global_position
+	facing = to.normalized()
+	if role == "tank":
+		var reach := radius + float(target.radius) + 16.0
+		if to.length() > reach:
+			velocity = to.normalized() * 155.0
+		else:
+			velocity = Vector2.ZERO
+			if attack_cd <= 0.0:
+				attack_cd = float(info["attack_cd"])
+				swing_time = 0.22
+				stealth = 0.0
+				target.receive_hit(atk * out_mult(), "neutral", 0.05, facing * 120.0)
+				regen_pause = 4.0
+		return
+	var rng := float(info.get("range", 300.0))
+	if role == "healer" or fleeing:
+		_walk_to(_goal, 180.0)
+	elif to.length() > rng:
+		velocity = to.normalized() * 150.0
+	elif _threat != null and _threat.global_position.distance_to(global_position) < 110.0:
+		velocity = (global_position - _threat.global_position).normalized() * 150.0
+	else:
+		velocity = Vector2.ZERO
+	if to.length() <= rng and attack_cd <= 0.0:
+		_shoot_at(target)
+
+
+func _walk_to(goal: Vector2, spd: float) -> void:
+	var to := goal - global_position
+	if to.length() > 20.0:
+		velocity = to.normalized() * minf(spd, to.length() * 3.0)
+		facing = to.normalized()
+	else:
+		velocity = Vector2.ZERO
+
+
+func _foes_near(at: Vector2, r: float) -> Array:
+	var out: Array = []
 	for n in get_tree().get_nodes_in_group("enemies"):
 		var e := n as Entity
-		if e == null or e.is_dead:
-			continue
-		var from_player := e.global_position.distance_to(p.global_position)
-		if from_player > leash:
-			continue
-		# "Attack": everyone focuses what's closest to you; otherwise closest to them.
-		var d := from_player if order == "attack" else e.global_position.distance_to(global_position)
+		if e != null and not e.is_dead and e.global_position.distance_to(at) <= r:
+			out.append(e)
+	return out
+
+
+func _closest(list: Array, at: Vector2) -> Entity:
+	var best: Entity = null
+	var best_d := 1.0e9
+	for e in list:
+		var ent := e as Entity
+		var d := ent.global_position.distance_to(at)
 		if d < best_d:
 			best_d = d
-			best = e
-	target = best
+			best = ent
+	return best
 
 
-func _shoot_at(t: Entity, spread: float = 0.0) -> void:
+## Who this enemy is going after (monsters and rivals keep a target).
+func _victim_of(e: Entity) -> Entity:
+	var m := e as Monster
+	if m == null or m.target == null or not is_instance_valid(m.target):
+		return null
+	var v := m.target as Entity
+	if v == null or v.is_dead:
+		return null
+	return v
+
+
+func _name_of(e: Entity) -> String:
+	if e == null:
+		return "?"
+	if e is Player:
+		return "you"
+	if e is Companion or e is Monster:
+		return str(e.get("display_name"))
+	return "?"
+
+
+func _most_hurt(below: float) -> Entity:
+	var worst: Entity = null
+	var worst_frac := below
+	for n in get_tree().get_nodes_in_group("player_side"):
+		var ally := n as Entity
+		if ally == null or ally.is_dead or ally.global_position.distance_to(global_position) > 260.0:
+			continue
+		var frac := ally.hp / maxf(1.0, ally.max_hp)
+		if frac < worst_frac:
+			worst_frac = frac
+			worst = ally
+	return worst
+
+
+## heavy: Kit's heal-stopping shot (hits harder and knocks hard enough to
+## break a spell).
+func _shoot_at(t: Entity, spread: float = 0.0, heavy: bool = false) -> void:
 	attack_cd = float(info["attack_cd"])
 	swing_time = 0.2
 	var p := Projectile.new()
@@ -211,6 +378,11 @@ func _shoot_at(t: Entity, spread: float = 0.0) -> void:
 	p.style = "orb" if role == "healer" else "arrow"
 	p.radius = 6.0
 	p.knock = 60.0
+	if heavy:
+		p.damage *= 1.5
+		p.knock = 240.0
+		p.radius = 8.0
+		p.color = Color(1.0, 0.8, 0.4)
 	Fx.add_entity(p)
 
 
@@ -220,27 +392,26 @@ func _use_ability(p: Entity) -> void:
 		return
 	match role:
 		"tank":
-			var pulled := 0
+			# Taunt when it helps: something nearby is after someone else,
+			# or three or more are close.
+			var near: Array = []
+			var peel := false
 			for n in get_tree().get_nodes_in_group("enemies"):
 				var m := n as Monster
 				if m != null and not m.is_dead and m.global_position.distance_to(global_position) < 170.0:
-					m.taunt(self, 3.0)
-					pulled += 1
-			if pulled > 0:
+					near.append(m)
+					var v := _victim_of(m)
+					if v != null and v != self:
+						peel = true
+			if peel or near.size() >= 3:
+				for m2 in near:
+					(m2 as Monster).taunt(self, 3.0)
+			if (peel or near.size() >= 3) and not near.is_empty():
 				ability_cd = 8.0
 				Fx.text(global_position + Vector2(0.0, -46.0), "Over here!", Color(1.0, 0.8, 0.6), 14)
 				Fx.burst(global_position, Color(1.0, 0.75, 0.5), 60.0, 0.35)
 		"healer":
-			var worst: Entity = null
-			var worst_frac := 0.7
-			for n in get_tree().get_nodes_in_group("player_side"):
-				var ally := n as Entity
-				if ally == null or ally.is_dead or ally.global_position.distance_to(global_position) > 260.0:
-					continue
-				var frac := ally.hp / maxf(1.0, ally.max_hp)
-				if frac < worst_frac:
-					worst_frac = frac
-					worst = ally
+			var worst := _most_hurt(0.7)
 			if worst != null:
 				# 20% of the patient's max HP: steady help, not a full refill.
 				worst.heal(worst.max_hp * 0.2)
@@ -248,6 +419,12 @@ func _use_ability(p: Entity) -> void:
 				Sfx.play("heal", 0.05, -6.0)
 				ability_cd = 5.0
 		"archer":
+			if _stop_heal != null and is_instance_valid(_stop_heal) and not _stop_heal.is_dead and global_position.distance_to(_stop_heal.global_position) <= float(info.get("range", 300.0)) + 40.0:
+				# A heavy shot that knocks the healer out of her spell.
+				_shoot_at(_stop_heal, 0.0, true)
+				ability_cd = 9.0
+				Fx.text(global_position + Vector2(0.0, -46.0), "Stop that!", Color(1.0, 0.85, 0.5), 14)
+				return
 			if target != null and is_instance_valid(target) and global_position.distance_to(target.global_position) <= float(info.get("range", 300.0)):
 				for i in 3:
 					var t := target as Entity
@@ -264,7 +441,11 @@ func _on_death() -> void:
 	down_left = DOWN_TIME
 	remove_from_group("player_side")
 	target = null
-	Game.toast.emit("%s is down! Back in %d seconds." % [display_name, int(DOWN_TIME)], Color(1.0, 0.7, 0.5))
+	if Game.boss_fight_active():
+		waiting_for_fight = true
+		Game.toast.emit("%s is down until the fight ends!" % display_name, Color(1.0, 0.7, 0.5))
+	else:
+		Game.toast.emit("%s is down! Back in %d seconds." % [display_name, int(DOWN_TIME)], Color(1.0, 0.7, 0.5))
 
 
 func _draw() -> void:

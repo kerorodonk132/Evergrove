@@ -131,7 +131,7 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.7.0 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.8.0 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
           mkdir -p build/android
           ./godot --headless --export-release "Android" build/android/Thistlewake.apk
@@ -176,7 +176,7 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.7.0 (build $BUILD)" --notes-file notes.txt --latest
+            --repo "$REPO" --title "Thistlewake v0.8.0 (build $BUILD)" --notes-file notes.txt --latest
           # Keep only the 5 newest builds.
           gh release list --repo "$REPO" --limit 100 --json tagName -q '.[].tagName' | tail -n +6 | \
             xargs -r -n1 gh release delete --repo "$REPO" --cleanup-tag -y

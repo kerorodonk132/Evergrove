@@ -270,7 +270,7 @@ static func _tower() -> GameMap:
 		Vector2(250.0, 700.0), Vector2(1050.0, 700.0), Vector2(450.0, 650.0), Vector2(850.0, 650.0),
 	]
 	_border_trees(m, rng, [Rect2(560.0, 880.0, 180.0, 200.0)], str(b["border"]))
-	_tower_layout(m, rng, str(b["layout"]), str(b["prop"]), b["plaza"])
+	_tower_layout(m, rng, str(b["layout"]), str(b["prop"]), b["plaza"], f % 10 == 0)
 	m.ground.scatter_decor(rng, 260, b["flowers"])
 	# The biome's colour tint and weather.
 	var tint := CanvasModulate.new()
@@ -306,7 +306,8 @@ static func _is_clear(pos: Vector2, keep: Array, extra: float) -> bool:
 
 
 ## Places the biome's scenery in one of eight room shapes.
-static func _tower_layout(m: GameMap, rng: RandomNumberGenerator, layout: String, prop: String, plaza: Color) -> void:
+## Boss floors use bigger pieces: cover from Wren's spells and room to dodge.
+static func _tower_layout(m: GameMap, rng: RandomNumberGenerator, layout: String, prop: String, plaza: Color, boss: bool = false) -> void:
 	var keep := _tower_clear(m)
 	var center := Vector2(650.0, 480.0)
 	var spots: Array = []
@@ -375,9 +376,10 @@ static func _tower_layout(m: GameMap, rng: RandomNumberGenerator, layout: String
 					spots.append(center + Vector2(cos(deg_to_rad(deg)) * 380.0, sin(deg_to_rad(deg)) * 290.0))
 	for p2 in spots:
 		var pos: Vector2 = p2
-		if not m.bounds.grow(-60.0).has_point(pos) or not _is_clear(pos, keep, 10.0):
+		var sz := 1.0 if fixed_size else rng.randf_range(0.9, 1.3) * (1.8 if boss else 1.0)
+		if not m.bounds.grow(-60.0).has_point(pos) or not _is_clear(pos, keep, 10.0 + 16.0 * (sz - 1.0)):
 			continue
-		m.add_prop(prop, pos, 1.0 if fixed_size else rng.randf_range(0.9, 1.3))
+		m.add_prop(prop, pos, sz)
 
 
 # ---------------------------------------------------------------- grove

@@ -22,6 +22,12 @@ const HAIR := Color(0.62, 0.6, 0.62)
 const BOOTS := Color(0.22, 0.2, 0.22)
 const CRIMSON := Color(0.78, 0.16, 0.2)
 const HEAL_WIND := 1.4
+## Their cooldowns run out 20% sooner than written (they tick 1.25x as fast).
+## Wind-ups (the warnings) stay the same.
+const CD_SPEED := 1.25
+## They notice your area warnings (Meteor, Arrow Rain, Thunderstorm...) after
+## this long and step out, unless they're busy attacking, casting or healing.
+const REACT := 0.25
 ## Share of the floor's boss HP, attack style and looks for each member.
 const ROLES := {
 	"swordsman": {"name": "Garrick", "title": "Swordsman", "hp": 0.22, "def": 1.0, "speed": 125.0, "color": Color(0.48, 0.46, 0.5)},
@@ -49,11 +55,20 @@ var dive_hit := false
 var heal_target: Rival = null
 var heal_taken := 0.0
 var cry_stage := 0
+var _dodge_time := 0.0
+var _dodge_dir := Vector2.ZERO
+var _los_cd := 0.0
+var _can_see := true
+var _peek_side := 1.0
+var _peek_time := 0.0
+static var _last_scatter_ms := -100000
 var potion_cd := 0.0
 var _block_text_cd := 0.0
 ## Counted for the boss-fight simulation (BannerSim).
 static var heals_done := 0
 static var blocks := 0
+static var dodges := 0
+static var blind_time := 0.0
 ## Damage this member took and healing it got (for the simulation).
 var taken := 0.0
 var healed := 0.0
@@ -285,15 +300,20 @@ func on_potion(drinker: Entity) -> void:
 
 func _ai_custom(delta: float) -> void:
 	velocity = Vector2.ZERO
-	ability_cd = maxf(0.0, ability_cd - delta)
-	ability2_cd = maxf(0.0, ability2_cd - delta)
-	potion_cd = maxf(0.0, potion_cd - delta)
+	ability_cd = maxf(0.0, ability_cd - delta * CD_SPEED)
+	ability2_cd = maxf(0.0, ability2_cd - delta * CD_SPEED)
+	potion_cd = maxf(0.0, potion_cd - delta * CD_SPEED)
+	# Monster already counts attack_cd down at normal speed; add the rest.
+	attack_cd = maxf(0.0, attack_cd - delta * (CD_SPEED - 1.0))
 	_block_text_cd = maxf(0.0, _block_text_cd - delta)
 	swing_t = maxf(0.0, swing_t - delta)
 	if target != null and state != "dive":
 		var to: Vector2 = target.global_position - global_position
 		if to.length() > 1.0:
 			face = to.normalized()
+	if _dodge_area(delta):
+		walk_phase += delta * 10.0
+		return
 	match role:
 		"swordsman", "leader":
 			_ai_fighter()
@@ -310,6 +330,57 @@ func _ai_custom(delta: float) -> void:
 	if role == "assassin":
 		# Half-hidden while stalking; fully visible once he commits.
 		self_modulate.a = 0.5 if state == "idle" and target != null else 1.0
+
+
+## Step out of a player's area warning (not while committed to a move).
+func _dodge_area(delta: float) -> bool:
+	if _dodge_time > 0.0:
+		_dodge_time -= delta
+		velocity = _dodge_dir * speed * 1.3
+		return true
+	if state != "idle" and state != "recover" and state != "retreat":
+		return false
+	if Fx.ground_fx == null or not is_instance_valid(Fx.ground_fx):
+		return false
+	for n in Fx.ground_fx.get_children():
+		var esc := Vector2.ZERO
+		var tg := n as Telegraph
+		if tg != null:
+			if tg.target_group != "enemies" or not tg.deals_damage or tg.elapsed < REACT:
+				continue
+			if tg.duration - tg.elapsed < 0.05 or not tg.contains(global_position, radius * 0.6):
+				continue
+			if tg.shape == "circle":
+				esc = (global_position - tg.global_position).normalized()
+			else:
+				var local := global_position - tg.global_position
+				var perp := local - tg.dir * local.dot(tg.dir)
+				esc = perp.normalized() if perp.length() > 1.0 else tg.dir.orthogonal()
+		else:
+			var zone := n as SkillZone
+			if zone == null or zone.kind != "rain" or zone.target_group != "enemies" or zone.elapsed < REACT:
+				continue
+			if zone.global_position.distance_to(global_position) > zone.radius + radius * 0.6:
+				continue
+			esc = (global_position - zone.global_position).normalized()
+		if esc == Vector2.ZERO:
+			esc = Vector2.from_angle(randf() * TAU)
+		_dodge_dir = esc
+		_dodge_time = 0.35
+		dodges += 1
+		velocity = esc * speed * 1.3
+		var now := Time.get_ticks_msec()
+		if now - _last_scatter_ms > 6000:
+			_last_scatter_ms = now
+			Fx.text(global_position + Vector2(0.0, -50.0), "Scatter!", Color(1.0, 0.75, 0.55), 15)
+		return true
+	return false
+
+
+## Can this member see the spot (no rock, tree or wall in between)?
+func _sees(at: Vector2) -> bool:
+	var q := PhysicsRayQueryParameters2D.create(global_position + Vector2(0.0, -8.0), at, 1)
+	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _walk_toward(point: Vector2, spd: float) -> void:
@@ -412,6 +483,28 @@ func _ai_mage() -> void:
 		return
 	var dist := _dist_to_target()
 	var to: Vector2 = target.global_position - global_position
+	_los_cd -= get_physics_process_delta_time()
+	if _los_cd <= 0.0:
+		_los_cd = 0.2
+		_can_see = _sees(target.global_position)
+		if not _can_see:
+			# Someone else in sight? Wren takes what she can get.
+			for n in get_tree().get_nodes_in_group("player_side"):
+				var e := n as Entity
+				if e != null and not e.is_dead and e.stealth <= 0.0 and e.global_position.distance_to(global_position) < 460.0 and _sees(e.global_position):
+					target = e
+					_can_see = true
+					return
+	if not _can_see:
+		# Hidden behind cover: walk around it to get a clear shot.
+		blind_time += get_physics_process_delta_time()
+		_peek_time -= get_physics_process_delta_time()
+		if _peek_time <= 0.0:
+			_peek_time = 2.0
+			_peek_side = -_peek_side
+			Fx.text(global_position + Vector2(0.0, -48.0), "Where did you go?", Color(0.8, 0.75, 1.0), 13)
+		velocity = (to.normalized().orthogonal() * _peek_side + to.normalized() * 0.4).normalized() * speed
+		return
 	if dist < 220.0:
 		velocity = -to.normalized() * speed
 	elif dist > 340.0:
@@ -631,6 +724,7 @@ func _shoot_at(at: Vector2, spd: float, dmg: float, el: String, col: Color, size
 	var p := Projectile.new()
 	p.position = global_position + dir * 18.0 + Vector2(0.0, -8.0)
 	p.vel = dir * spd
+	p.blocked_by_walls = role == "mage"
 	p.life = 1.6
 	p.radius = size
 	p.damage = dmg

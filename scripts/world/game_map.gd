@@ -201,6 +201,7 @@ func _spawn_rivals() -> void:
 		entities.add_child(r)
 		alive += 1
 	Game.toast.emit(Rival.intro_text(tower_floor), Color(1.0, 0.7, 0.55))
+	Game.toast.emit("Careful: losing here costs half your gold, all your potions, and sends you back to floor 1.", Color(1.0, 0.55, 0.5))
 
 
 func _on_tower_split(bit) -> void:

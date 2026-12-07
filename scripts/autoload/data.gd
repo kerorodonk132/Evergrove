@@ -259,9 +259,9 @@ var SKILLS := {
 	# ---- Mage
 	"fire_bolt": {"name": "Fire Bolt", "short": "FIRE", "job": "mage", "type": "active", "sp": 5, "cd": 1.4, "per_rank": 0.2,
 		"desc": "A bolt of fire for 200% damage. Fire beats Earth.", "ranks": "+20% damage per rank."},
-	"frost_nova": {"name": "Frost Nova", "short": "NOVA", "job": "mage", "type": "active", "sp": 16, "cd": 8.0, "per_rank": 0.2,
+	"frost_nova": {"name": "Frost Nova", "short": "NOVA", "job": "mage", "type": "active", "sp": 16, "cd": 11.0, "per_rank": 0.2,
 		"desc": "Freeze everything around you for 2 seconds, 110% Water damage.", "ranks": "+20% damage and +0.5 s freeze per rank."},
-	"thunderstorm": {"name": "Thunderstorm", "short": "STORM", "job": "mage", "type": "active", "sp": 18, "cd": 9.0, "per_rank": 0.25,
+	"thunderstorm": {"name": "Thunderstorm", "short": "STORM", "job": "mage", "type": "active", "sp": 18, "cd": 13.0, "per_rank": 0.25,
 		"desc": "Call 3 lightning strikes around your target, 120% Wind damage each.", "ranks": "+25% damage per rank. Rank 3 calls 5 strikes."},
 	"spell_mastery": {"name": "Spell Mastery", "job": "mage", "type": "passive", "desc": "+6% skill damage per rank."},
 	"mana_flow": {"name": "Mana Flow", "job": "mage", "type": "passive", "desc": "+30% SP regeneration per rank."},
