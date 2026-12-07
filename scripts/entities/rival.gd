@@ -107,7 +107,9 @@ func setup_rival(role_id: String, pos: Vector2, lvl: int, floor_no: int, total_s
 	var share := float(rd["hp"]) / total_share
 	max_hp *= (10.0 + float(floor_no) / 12.0) * share
 	hp = max_hp
-	atk *= (4.0 + float(floor_no) / 100.0) * 0.9
+	# Five attackers share the pressure of one boss (sim/banner.py): about
+	# King Mochi's damage per second, a little more once 4 can attack at once.
+	atk *= (4.0 + float(floor_no) / 100.0) * (0.55 if floor_no >= 120 else 0.62)
 	def_value *= float(rd["def"])
 	speed = float(rd["speed"])
 	xp_reward = maxi(1, int(float(xp_reward) * share))
