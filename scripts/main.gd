@@ -782,7 +782,10 @@ func _banner_sim() -> void:
 	var sim := BannerSim.new()
 	sim.main = self
 	add_child(sim)
-	sim.run(jobs)
+	if "focus" in OS.get_cmdline_user_args():
+		sim.run_focus(jobs)
+	else:
+		sim.run(jobs)
 
 
 # Run with:  godot --path . -- --bench

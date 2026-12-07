@@ -44,6 +44,21 @@ var push_time := 0.0
 var push_from := Vector2.ZERO
 
 
+## "focus" experiment: the same fights twice, once going for Ilse first and
+## once hitting whatever is nearest (both dodge like a good player).
+func run_focus(jobs: Array) -> void:
+	for j in jobs:
+		for f in FLOORS:
+			for mode in ["solo", "party"]:
+				for rep in 2:
+					for strat in ["healer", "nearest"]:
+						style = strat
+						rng.seed = hash([str(j), int(f), mode, rep])
+						await _fight(str(j), int(f), mode)
+	print("BANNERSIM DONE")
+	get_tree().quit(0)
+
+
 func run(jobs: Array) -> void:
 	for j in jobs:
 		for f in FLOORS:
@@ -141,6 +156,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var was_frozen := false
 	var comp_dead := {}
 	var alone_time := 0.0
+	var ilse_down := -1.0
 	var tactic_time := {}
 	var last_hp: float = p.hp
 	var team_hp := _team_hp()
@@ -199,6 +215,8 @@ func _fight(job: String, f: int, mode: String) -> void:
 			var rv := r as Rival
 			if rv.is_dead and not order.has(rv.role):
 				order.append(rv.role)
+				if rv.role == "priest":
+					ilse_down = t
 		var now_hp := _team_hp()
 		if now_hp < team_hp - 0.5:
 			last_progress = t
@@ -236,7 +254,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	if result == "left":
 		exits = 1
 	var line := {
-		"dodges": Rival.dodges, "wren_blind": snappedf(Rival.blind_time, 0.1),
+		"ilse_down": snappedf(ilse_down, 0.1), "dodges": Rival.dodges, "wren_blind": snappedf(Rival.blind_time, 0.1),
 		"alone": snappedf(alone_time, 0.1), "tactics": tactic_time, "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result,
 		"time": snappedf(t, 0.1), "potions": POTIONS - Game.item_count("red_potion"),
@@ -271,7 +289,7 @@ func _team_hp() -> float:
 
 ## One frame of play. Returns 1 if it rolled.
 func _bot_step(p: Player, dt: float) -> int:
-	var good := style == "good"
+	var good := style != "casual"
 	var rolled := 0
 	_retarget -= dt
 	if _retarget <= 0.0 or _target == null or not is_instance_valid(_target) or _target.is_dead:
@@ -366,7 +384,12 @@ func _pick(p: Player, good: bool) -> Entity:
 			continue
 		var d := rv.global_position.distance_to(p.global_position)
 		var score := d
-		if good:
+		if style == "healer":
+			if rv.role == "priest":
+				score -= 5000.0
+		elif style == "nearest":
+			pass
+		elif good:
 			if rv.role == "priest" and rv.state == "heal":
 				score -= 2000.0
 			elif rv.role == "priest" or rv.role == "mage" or rv.role == "assassin":
