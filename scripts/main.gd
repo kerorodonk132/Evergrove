@@ -3,6 +3,8 @@ extends Node
 
 var world_root: Node2D
 var map: GameMap = null
+## Where the last map change went (shown by the boss-fight simulation).
+var last_change := ""
 var player: Player = null
 var companions: Array = []
 var ui_layer: CanvasLayer
@@ -312,6 +314,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	if changing:
 		return
 	changing = true
+	last_change = "%s:%s" % [map_id, spawn_id]
 	if map_id == "tower_next":
 		map_id = "tower"
 	elif map_id == "tower_goto":

@@ -54,6 +54,9 @@ var _block_text_cd := 0.0
 ## Counted for the boss-fight simulation (BannerSim).
 static var heals_done := 0
 static var blocks := 0
+## Damage this member took and healing it got (for the simulation).
+var taken := 0.0
+var healed := 0.0
 
 
 ## Which members guard a floor (10, 20, ... 170).
@@ -231,6 +234,7 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 	elif role == "leader":
 		knock *= 0.3
 	var dealt := super(raw, attack_element, crit_chance, knock, crit_mult)
+	taken += dealt
 	if role == "priest" and state == "heal" and not is_dead:
 		heal_taken += dealt
 		if heal_taken >= max_hp * 0.08 or knock.length() >= 200.0:
@@ -499,9 +503,11 @@ func _finish_heal() -> void:
 		for m in _alive_members(get_tree()):
 			var r := m as Rival
 			if r.global_position.distance_to(global_position) < 220.0 or r == heal_target:
+				r.healed += minf(r.max_hp * 0.09, r.max_hp - r.hp)
 				r.heal(r.max_hp * 0.09)
 				Fx.burst(r.global_position, Color(1.0, 0.95, 0.6), 30.0, 0.4)
 	elif heal_target != null:
+		heal_target.healed += minf(heal_target.max_hp * 0.15, heal_target.max_hp - heal_target.hp)
 		heal_target.heal(heal_target.max_hp * 0.15)
 		Fx.burst(heal_target.global_position, Color(1.0, 0.95, 0.6), 34.0, 0.4)
 	Sfx.play("heal", 0.05, -4.0)

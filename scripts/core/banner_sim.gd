@@ -176,6 +176,11 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if t >= TIME_CAP:
 			break
 	Game.touch_move = Vector2.ZERO
+	var per_role := {}
+	for r in rivals:
+		if is_instance_valid(r):
+			var rr := r as Rival
+			per_role[rr.role] = [snappedf(rr.taken / rr.max_hp, 0.01), snappedf(rr.healed / rr.max_hp, 0.01)]
 	var alive_roles: Array = []
 	for r in rivals:
 		if not is_instance_valid(r):
@@ -187,7 +192,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	if result == "left":
 		exits = 1
 	var line := {
-		"exits": exits,
+		"exits": exits, "change": main.last_change, "roles": per_role,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result,
 		"time": snappedf(t, 0.1), "potions": POTIONS - Game.item_count("red_potion"),
 		"min_hp": snappedf(min_hp, 0.01), "big_hit": snappedf(big_hit, 0.01),
@@ -265,7 +270,9 @@ func _bot_step(p: Player, dt: float) -> int:
 		if move == Vector2.ZERO:
 			if ranged:
 				if dist < 170.0:
-					move = -to.normalized()
+					# Back off, but towards the middle of the room rather than into a wall.
+					var mid: Vector2 = main.map.bounds.get_center() - p.global_position
+					move = (-to.normalized() + mid.normalized() * 0.8).normalized()
 				elif dist > 290.0:
 					move = to.normalized()
 			else:
