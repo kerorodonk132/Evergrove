@@ -127,6 +127,8 @@ func _fight(job: String, f: int, mode: String) -> void:
 	push_from = Vector2.ZERO
 	Rival.heals_done = 0
 	Rival.blocks = 0
+	Rival.dodges = 0
+	Rival.blind_time = 0.0
 	var interrupts0 := Game.heals_interrupted
 	var order: Array = []
 	var start_ms := Time.get_ticks_msec()
@@ -234,6 +236,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	if result == "left":
 		exits = 1
 	var line := {
+		"dodges": Rival.dodges, "wren_blind": snappedf(Rival.blind_time, 0.1),
 		"alone": snappedf(alone_time, 0.1), "tactics": tactic_time, "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result,
 		"time": snappedf(t, 0.1), "potions": POTIONS - Game.item_count("red_potion"),

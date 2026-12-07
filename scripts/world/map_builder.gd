@@ -259,9 +259,11 @@ static func _tower() -> GameMap:
 	m.ground.add_plaza(Vector2(650.0, 480.0), 360.0, Color(0.38, 0.3, 0.48))
 	m.ground.scatter_decor(rng, 260, [Color(0.85, 0.5, 1.0), Color(0.5, 0.9, 1.0)])
 	_border_trees(m, rng, [Rect2(560.0, 880.0, 180.0, 200.0)], "pine")
+	# Boss floors get big rocks: cover from Wren's spells (and room to dodge).
+	var rock_size := Vector2(1.9, 2.3) if f % 10 == 0 else Vector2(0.9, 1.3)
 	for i in 6:
 		var a := TAU * float(i) / 6.0 + 0.5
-		m.add_prop("rock", Vector2(650.0, 480.0) + Vector2(cos(a) * 250.0, sin(a) * 200.0), rng.randf_range(0.9, 1.3))
+		m.add_prop("rock", Vector2(650.0, 480.0) + Vector2(cos(a) * 250.0, sin(a) * 200.0), rng.randf_range(rock_size.x, rock_size.y))
 	m.add_portal(Vector2(650.0, 950.0), "town", "west", "Leave the tower")
 	m.spawns = {
 		"default": Vector2(650.0, 860.0),
