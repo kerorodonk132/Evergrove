@@ -22,6 +22,10 @@ const HAIR := Color(0.62, 0.6, 0.62)
 const BOOTS := Color(0.22, 0.2, 0.22)
 const CRIMSON := Color(0.78, 0.16, 0.2)
 const HEAL_WIND := 1.4
+## Test rules: 15% faster movement and cooldowns that run out 20% sooner
+## (cooldowns tick 1.25x as fast). Wind-ups (the warnings) stay the same.
+const SPEED_MULT := 1.15
+const CD_SPEED := 1.25
 ## Share of the floor's boss HP, attack style and looks for each member.
 const ROLES := {
 	"swordsman": {"name": "Garrick", "title": "Swordsman", "hp": 0.22, "def": 1.0, "speed": 125.0, "color": Color(0.48, 0.46, 0.5)},
@@ -117,7 +121,7 @@ func setup_rival(role_id: String, pos: Vector2, lvl: int, floor_no: int, total_s
 	# King Mochi's damage per second, a little more once 4 can attack at once.
 	atk *= (4.0 + float(floor_no) / 100.0) * (0.55 if floor_no >= 120 else 0.62)
 	def_value *= float(rd["def"])
-	speed = float(rd["speed"])
+	speed = float(rd["speed"]) * SPEED_MULT
 	xp_reward = maxi(1, int(float(xp_reward) * share))
 	gold_scale *= share
 	remodeled = floor_no >= 50
@@ -285,9 +289,11 @@ func on_potion(drinker: Entity) -> void:
 
 func _ai_custom(delta: float) -> void:
 	velocity = Vector2.ZERO
-	ability_cd = maxf(0.0, ability_cd - delta)
-	ability2_cd = maxf(0.0, ability2_cd - delta)
-	potion_cd = maxf(0.0, potion_cd - delta)
+	ability_cd = maxf(0.0, ability_cd - delta * CD_SPEED)
+	ability2_cd = maxf(0.0, ability2_cd - delta * CD_SPEED)
+	potion_cd = maxf(0.0, potion_cd - delta * CD_SPEED)
+	# Monster already counts attack_cd down at normal speed; add the rest.
+	attack_cd = maxf(0.0, attack_cd - delta * (CD_SPEED - 1.0))
 	_block_text_cd = maxf(0.0, _block_text_cd - delta)
 	swing_t = maxf(0.0, swing_t - delta)
 	if target != null and state != "dive":
@@ -529,7 +535,7 @@ func _ai_assassin() -> void:
 				_enter("dive")
 			return
 		"dive":
-			velocity = dive_dir * 620.0
+			velocity = dive_dir * 620.0 * SPEED_MULT
 			if not dive_hit:
 				for n in get_tree().get_nodes_in_group("player_side"):
 					var e := n as Entity

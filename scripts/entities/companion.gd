@@ -18,6 +18,7 @@ var attack_cd := 0.0
 var ability_cd := 3.0
 var target = null
 var down_left := 0.0
+var waiting_for_fight := false
 var facing := Vector2.RIGHT
 var swing_time := 0.0
 var walk_phase := 0.0
@@ -65,8 +66,14 @@ func _physics_process(delta: float) -> void:
 	tick_common(delta)
 	if is_dead:
 		velocity = Vector2.ZERO
-		down_left -= delta
+		# Test rule: in a boss fight a downed companion stays down until it ends.
+		if Game.boss_fight_active():
+			down_left = maxf(down_left, 1.0)
+		else:
+			down_left = minf(down_left, 1.0) if waiting_for_fight else down_left
+			down_left -= delta
 		if down_left <= 0.0:
+			waiting_for_fight = false
 			is_dead = false
 			hp = max_hp * 0.5
 			add_to_group("player_side")
@@ -264,7 +271,11 @@ func _on_death() -> void:
 	down_left = DOWN_TIME
 	remove_from_group("player_side")
 	target = null
-	Game.toast.emit("%s is down! Back in %d seconds." % [display_name, int(DOWN_TIME)], Color(1.0, 0.7, 0.5))
+	if Game.boss_fight_active():
+		waiting_for_fight = true
+		Game.toast.emit("%s is down until the fight ends!" % display_name, Color(1.0, 0.7, 0.5))
+	else:
+		Game.toast.emit("%s is down! Back in %d seconds." % [display_name, int(DOWN_TIME)], Color(1.0, 0.7, 0.5))
 
 
 func _draw() -> void:

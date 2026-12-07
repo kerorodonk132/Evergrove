@@ -14,8 +14,10 @@ extends Node
 ##   good   - focuses Ilse/Wren/Vey, interrupts heals, walks behind Dorran's
 ##            shield, dodges most attacks
 
-const FLOORS := [30, 60, 100, 140]
-const REPEATS := 5
+const FLOORS := [30, 60, 100, 140, 170]
+const REPEATS := 4
+## Gold carried into each fight, to see the knock-out penalty at work.
+const GOLD := 10000
 const TIME_CAP := 150.0
 const POTIONS := 30
 const SKILLS := {
@@ -90,6 +92,7 @@ func _setup(job: String, f: int, mode: String) -> void:
 	Game.loadouts[job] = [str(sk[0][0]), str(sk[0][1])]
 	Game.remodels = {}
 	Game.items["red_potion"] = POTIONS
+	Game.gold = GOLD
 	Game.party = []
 	if mode == "party":
 		var pool: Array = ["brann", "sena", "kit"]
@@ -135,6 +138,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var comp_downs := 0
 	var was_frozen := false
 	var comp_dead := {}
+	var alone_time := 0.0
 	var last_hp: float = p.hp
 	var team_hp := _team_hp()
 	var last_progress := 0.0
@@ -171,6 +175,12 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if frozen and not was_frozen:
 			freezes += 1
 		was_frozen = frozen
+		var up := 0
+		for c in main.companions:
+			if c != null and is_instance_valid(c) and not c.is_dead:
+				up += 1
+		if mode == "party" and up == 0:
+			alone_time += dt
 		for c in main.companions:
 			if c == null or not is_instance_valid(c):
 				continue
@@ -203,7 +213,8 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if is_instance_valid(r) and not (r as Rival).is_dead:
 			var rp: Vector2 = (r as Rival).global_position
 			spots[(r as Rival).role] = [int(rp.x), int(rp.y)]
-	spots["you"] = [int(p.global_position.x), int(p.global_position.y)]
+	if is_instance_valid(p):
+		spots["you"] = [int(p.global_position.x), int(p.global_position.y)]
 	var per_role := {}
 	for r in rivals:
 		if is_instance_valid(r):
@@ -220,7 +231,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	if result == "left":
 		exits = 1
 	var line := {
-		"exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
+		"alone": snappedf(alone_time, 0.1), "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result,
 		"time": snappedf(t, 0.1), "potions": POTIONS - Game.item_count("red_potion"),
 		"min_hp": snappedf(min_hp, 0.01), "big_hit": snappedf(big_hit, 0.01),
@@ -230,13 +241,17 @@ func _fight(job: String, f: int, mode: String) -> void:
 		"stall": snappedf(longest_stall, 0.1), "level_end": Game.level,
 		"real_ms": Time.get_ticks_msec() - start_ms, "near_exit": snappedf(near_exit, 0.1),
 	}
-	print("BANNERSIM ", JSON.stringify(line))
 	if result == "lost" or result == "left":
 		# The game sends you back to town after a knock-out; let that finish.
 		var waited := 0.0
 		while waited < 4.0:
 			await get_tree().physics_frame
 			waited += dt
+	# What a knock-out cost (the test rule: half the gold, all potions, floor 1).
+	line["gold_after"] = Game.gold
+	line["potions_after"] = Game.item_count("red_potion")
+	line["floor_after"] = Game.tower_floor
+	print("BANNERSIM ", JSON.stringify(line))
 
 
 func _team_hp() -> float:

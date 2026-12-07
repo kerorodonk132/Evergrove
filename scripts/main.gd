@@ -449,7 +449,20 @@ func cycle_party_order() -> void:
 
 
 func on_player_died() -> void:
-	Game.toast.emit("You were knocked out! Back to town. No EXP lost.", Ui.BAD)
+	if Game.current_map == "tower" and Game.boss_fight_active():
+		# Test rule: losing to the Ashen Banner costs half your gold, every
+		# potion you carry, and your place in the tower (back to floor 1).
+		var lost := Game.gold / 2
+		Game.gold -= lost
+		for item_id in Game.items.keys():
+			if Data.ITEMS.has(item_id) and Data.ITEMS[item_id].has("heal"):
+				Game.items[item_id] = 0
+		Game.tower_floor = 1
+		Game.tower_route = 1
+		Game.toast.emit("The Ashen Banner beat you! Lost %d gold and all your potions. Back to floor 1." % lost, Ui.BAD)
+		Game.save_game()
+	else:
+		Game.toast.emit("You were knocked out! Back to town. No EXP lost.", Ui.BAD)
 	await get_tree().create_timer(1.6, false).timeout
 	if on_title:
 		return
