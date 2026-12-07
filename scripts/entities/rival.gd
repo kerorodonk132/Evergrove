@@ -22,9 +22,9 @@ const HAIR := Color(0.62, 0.6, 0.62)
 const BOOTS := Color(0.22, 0.2, 0.22)
 const CRIMSON := Color(0.78, 0.16, 0.2)
 const HEAL_WIND := 1.4
-## Test rules: 15% faster movement and cooldowns that run out 20% sooner
-## (cooldowns tick 1.25x as fast). Wind-ups (the warnings) stay the same.
-const SPEED_MULT := 1.15
+## Test rules: cooldowns run out 20% sooner (they tick 1.25x as fast).
+## Wind-ups (the warnings) stay the same. The +15% speed was tried and dropped.
+const SPEED_MULT := 1.0
 const CD_SPEED := 1.25
 ## Share of the floor's boss HP, attack style and looks for each member.
 const ROLES := {

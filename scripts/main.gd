@@ -110,8 +110,6 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_fps"):
 		Settings.show_fps = not Settings.show_fps
 		Settings.save_settings()
-	if Input.is_action_just_pressed("order") and not companions.is_empty() and not get_tree().paused:
-		cycle_party_order()
 	if Input.is_action_just_pressed("toggle_touch"):
 		Game.use_touch = not Game.use_touch
 		touch.visible = Game.use_touch and not get_tree().paused
@@ -432,20 +430,6 @@ func dismiss(cid: String) -> void:
 	Game.toast.emit("%s heads back to town. Recruit them again there any time." % str(Data.COMPANIONS[cid]["name"]), Ui.MUTED)
 	Game.changed.emit()
 	Game.save_game()
-
-
-func set_party_order(order: String) -> void:
-	if not Game.ORDERS.has(order):
-		return
-	Game.party_order = order
-	Game.toast.emit("Party order: %s" % str(Game.ORDER_NAMES[order]), Color(0.6, 0.9, 1.0))
-	Sfx.play("click")
-	Game.changed.emit()
-
-
-func cycle_party_order() -> void:
-	var i := Game.ORDERS.find(Game.party_order)
-	set_party_order(str(Game.ORDERS[(i + 1) % Game.ORDERS.size()]))
 
 
 func on_player_died() -> void:
@@ -1283,9 +1267,7 @@ func _smoke_test() -> void:
 	await change_map("town", "respawn")
 	print("SMOKE: level 500")
 
-	# Party: orders, swapping a companion, fighting together.
-	for i in 3:
-		cycle_party_order()
+	# Party: swapping a companion, then fighting together on their own tactics.
 	_swap_companion("sena", "kit")
 	await change_map("field", "west")
 	player.invuln = 9999.0
@@ -1295,10 +1277,11 @@ func _smoke_test() -> void:
 	var buddy := player._nearest_enemy(99999.0)
 	if buddy != null:
 		player.position = buddy.global_position + Vector2(60.0, 0.0)
-	for o in ["attack", "defend", "back"]:
-		set_party_order(o)
-		await _wait(1.2)
-	print("SMOKE: party ", Game.party, " order ", Game.party_order, " spawned ", companions.size())
+	await _wait(3.0)
+	var tactics: Array = []
+	for c in companions:
+		tactics.append((c as Companion).tactic)
+	print("SMOKE: party ", Game.party, " tactics ", tactics, " spawned ", companions.size())
 	await change_map("town", "respawn")
 	if _find_npc("sena") == null:
 		print("SMOKE: sena missing from town after swap")

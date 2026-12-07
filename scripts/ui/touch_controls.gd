@@ -29,7 +29,6 @@ func _layout() -> Array:
 		["skill_2", "SKILL", br + Vector2(-6.0, -142.0) * k, 38.0 * k],
 		["potion", "POT", br + Vector2(-226.0, 44.0) * k, 32.0 * k],
 		["interact", "TALK", br + Vector2(-212.0, -60.0) * k, 34.0 * k],
-		["order", "ORDER", br + Vector2(-226.0, -160.0) * k, 28.0 * k],
 		["menu", "MENU", Vector2(60.0, 200.0), 30.0 * k],
 	]
 
@@ -54,8 +53,6 @@ func _input(event: InputEvent) -> void:
 		if st.pressed:
 			for b in _layout():
 				var center: Vector2 = b[2]
-				if str(b[0]) == "order" and (Game.main == null or Game.main.companions.is_empty()):
-					continue
 				if st.position.distance_to(center) <= float(b[3]) + 10.0:
 					button_touches[st.index] = str(b[0])
 					Input.action_press(str(b[0]))
@@ -118,8 +115,6 @@ func _draw() -> void:
 			if idx < ids.size():
 				sid = str(ids[idx])
 				dimmed = not Game.skill_unlocked(sid)
-		if action == "order" and (Game.main == null or Game.main.companions.is_empty()):
-			continue
 		draw_circle(center, r, Color(0.1, 0.1, 0.15, alpha if not dimmed else 0.15))
 		draw_arc(center, r, 0.0, TAU, 40, Color(1.0, 0.9, 0.6, minf(1.0, 0.7 * op) if not dimmed else 0.25), 3.0, true)
 		if action == highlight:
@@ -136,7 +131,5 @@ func _draw() -> void:
 			label = Game.skill_label(sid, true)
 		if action == "potion":
 			label = "POT %d" % Game.item_count("red_potion")
-		if action == "order":
-			label = str(Game.ORDER_SHORT.get(Game.party_order, "ORDER"))
 		var tc := Color(1.0, 1.0, 1.0, 0.9 if not dimmed else 0.35)
 		draw_string(font, center + Vector2(-r, 6.0), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(15.0 * clampf(Settings.touch_scale, 0.85, 1.3)), tc)

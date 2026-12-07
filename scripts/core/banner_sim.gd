@@ -139,6 +139,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var was_frozen := false
 	var comp_dead := {}
 	var alone_time := 0.0
+	var tactic_time := {}
 	var last_hp: float = p.hp
 	var team_hp := _team_hp()
 	var last_progress := 0.0
@@ -179,6 +180,8 @@ func _fight(job: String, f: int, mode: String) -> void:
 		for c in main.companions:
 			if c != null and is_instance_valid(c) and not c.is_dead:
 				up += 1
+				var tk: String = c.display_name + ": " + str(c.tactic).split(" ")[0]
+				tactic_time[tk] = float(tactic_time.get(tk, 0.0)) + dt
 		if mode == "party" and up == 0:
 			alone_time += dt
 		for c in main.companions:
@@ -231,7 +234,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	if result == "left":
 		exits = 1
 	var line := {
-		"alone": snappedf(alone_time, 0.1), "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
+		"alone": snappedf(alone_time, 0.1), "tactics": tactic_time, "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result,
 		"time": snappedf(t, 0.1), "potions": POTIONS - Game.item_count("red_potion"),
 		"min_hp": snappedf(min_hp, 0.01), "big_hit": snappedf(big_hit, 0.01),
