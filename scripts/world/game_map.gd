@@ -17,6 +17,8 @@ var monster_spawns: Array = []
 ## Hands out attack turns and flank spots; tactics tier set by MapBuilder.
 var squad := Squad.new()
 var boss_spawn := Vector2.ZERO
+## The tower biome of this floor (see Biomes), empty elsewhere.
+var biome := {}
 var has_boss := false
 # Nether Tower floors
 var is_tower := false
@@ -30,7 +32,7 @@ const TOWER_KINDS := [
 	"mochi", "fire_mochi", "thornling", "buzzbee", "hopkin", "twin_mochi", "shroomp", "pebblet",
 	"cactling", "clackle", "wisp", "nightwing", "skelly_pup", "ember_imp",
 ]
-const TOWER_TOP_FLOOR := 170
+const TOWER_TOP_FLOOR := 200
 const TOWER_XP_BONUS := 3.0
 ## Tower routes: how many floors each portal jumps. Jumps never pass a boss floor.
 const ROUTES := [1, 5, 10]
@@ -38,8 +40,9 @@ const ROUTE_NAMES := {1: "next floor", 5: "risky route", 10: "very risky route"}
 
 
 ## Monster level on a tower floor. Floor 1 = Lv 16, floor 82 = Lv 502.
+## Monster level on a tower floor: 13 on floor 1, 520 on floor 200.
 static func floor_level(f: int) -> int:
-	return 10 + 3 * f
+	return 10 + roundi(2.55 * float(f))
 
 
 func setup(id: String, p_name: String, rect: Rect2, grass: Color) -> void:
@@ -156,12 +159,16 @@ func _spawn_tower_floor() -> void:
 		Game.potion_in_boss_fight = false
 		_spawn_rivals()
 		count = 0
+	# Each biome has its own five monsters (themed versions of the regular ones).
+	var roster: Array = biome.get("monsters", [])
 	for i in count:
-		var kind := str(TOWER_KINDS[rng.randi_range(0, TOWER_KINDS.size() - 1)])
+		var entry: Array = roster[rng.randi_range(0, roster.size() - 1)] if not roster.is_empty() else [str(TOWER_KINDS[rng.randi_range(0, TOWER_KINDS.size() - 1)]), "", null, ""]
+		var kind := str(entry[0])
 		var pos: Vector2 = tower_spots[i % tower_spots.size()]
 		pos += Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
 		var m := Monster.new()
 		m.setup(kind, pos, tower_level + rng.randi_range(-2, 2))
+		m.apply_variant(Biomes.variant(entry))
 		m.respawns = false
 		m.aggressive = true
 		m.xp_bonus = TOWER_XP_BONUS

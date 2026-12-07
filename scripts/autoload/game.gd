@@ -1017,7 +1017,7 @@ func check_achievements() -> void:
 	for item_id in refine:
 		if int(refine[item_id]) >= MAX_REFINE:
 			unlock("shiny")
-	for f in [[10, "floor_10"], [50, "floor_50"], [100, "floor_100"], [170, "floor_170"]]:
+	for f in [[10, "floor_10"], [50, "floor_50"], [100, "floor_100"], [GameMap.TOWER_TOP_FLOOR, "floor_170"]]:
 		if tower_best >= int(f[0]):
 			unlock(str(f[1]))
 	for l in [[100, "level_100"], [300, "level_300"], [500, "level_500"]]:

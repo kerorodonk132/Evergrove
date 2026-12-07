@@ -249,19 +249,15 @@ static func _hollow() -> GameMap:
 static func _tower() -> GameMap:
 	var m := GameMap.new()
 	var f := maxi(1, Game.tower_floor)
-	m.setup("tower", "Nether Tower  ·  Floor %d" % f, Rect2(0.0, 0.0, 1300.0, 1000.0), Color(0.3, 0.24, 0.38))
+	var b: Dictionary = Biomes.for_floor(f)
+	m.setup("tower", "Nether Tower  ·  Floor %d  ·  %s" % [f, str(b["name"])], Rect2(0.0, 0.0, 1300.0, 1000.0), b["base"])
 	m.is_tower = true
 	m.tower_floor = f
 	m.tower_level = GameMap.floor_level(f)
+	m.biome = b
 	m.squad.tactics = Squad.tier_for_floor(f)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4004 + f
-	m.ground.add_plaza(Vector2(650.0, 480.0), 360.0, Color(0.38, 0.3, 0.48))
-	m.ground.scatter_decor(rng, 260, [Color(0.85, 0.5, 1.0), Color(0.5, 0.9, 1.0)])
-	_border_trees(m, rng, [Rect2(560.0, 880.0, 180.0, 200.0)], "pine")
-	for i in 6:
-		var a := TAU * float(i) / 6.0 + 0.5
-		m.add_prop("rock", Vector2(650.0, 480.0) + Vector2(cos(a) * 250.0, sin(a) * 200.0), rng.randf_range(0.9, 1.3))
 	m.add_portal(Vector2(650.0, 950.0), "town", "west", "Leave the tower")
 	m.spawns = {
 		"default": Vector2(650.0, 860.0),
@@ -273,7 +269,115 @@ static func _tower() -> GameMap:
 		Vector2(980.0, 520.0), Vector2(520.0, 420.0), Vector2(780.0, 420.0), Vector2(650.0, 560.0),
 		Vector2(250.0, 700.0), Vector2(1050.0, 700.0), Vector2(450.0, 650.0), Vector2(850.0, 650.0),
 	]
+	_border_trees(m, rng, [Rect2(560.0, 880.0, 180.0, 200.0)], str(b["border"]))
+	_tower_layout(m, rng, str(b["layout"]), str(b["prop"]), b["plaza"])
+	m.ground.scatter_decor(rng, 260, b["flowers"])
+	# The biome's colour tint and weather.
+	var tint := CanvasModulate.new()
+	tint.color = b["tint"]
+	m.add_child(tint)
+	var weather := Weather.new()
+	weather.kind = str(b["weather"])
+	m.top_fx.add_child(weather)
 	return m
+
+
+## Where scenery must never go: monster spots, the Ashen Banner's formation,
+## your start, the exit and the route portals.
+static func _tower_clear(m: GameMap) -> Array:
+	var keep: Array = []
+	for spot in m.tower_spots:
+		keep.append([spot, 40.0])
+	for off in GameMap.RIVAL_SPOTS.values():
+		keep.append([m.boss_spawn + (off as Vector2), 48.0])
+	keep.append([m.boss_spawn, 70.0])
+	keep.append([Vector2(650.0, 860.0), 100.0])
+	keep.append([Vector2(650.0, 950.0), 80.0])
+	for r in [Vector2(650.0, 540.0), Vector2(460.0, 560.0), Vector2(840.0, 560.0)]:
+		keep.append([r, 60.0])
+	return keep
+
+
+static func _is_clear(pos: Vector2, keep: Array, extra: float) -> bool:
+	for k in keep:
+		if pos.distance_to(k[0]) < float(k[1]) + extra:
+			return false
+	return true
+
+
+## Places the biome's scenery in one of eight room shapes.
+static func _tower_layout(m: GameMap, rng: RandomNumberGenerator, layout: String, prop: String, plaza: Color) -> void:
+	var keep := _tower_clear(m)
+	var center := Vector2(650.0, 480.0)
+	var spots: Array = []
+	var fixed_size := false
+	match layout:
+		"ring":
+			m.ground.add_plaza(center, 360.0, plaza)
+			for i in 6:
+				var a := TAU * float(i) / 6.0
+				spots.append(center + Vector2(cos(a) * 250.0, sin(a) * 200.0))
+		"scatter":
+			m.ground.add_plaza(center, 340.0, plaza)
+			var tries := 0
+			while spots.size() < 12 and tries < 400:
+				tries += 1
+				var p := Vector2(rng.randf_range(170.0, 1130.0), rng.randf_range(170.0, 800.0))
+				var ok := true
+				for q in spots:
+					if p.distance_to(q) < 120.0:
+						ok = false
+						break
+				if ok and _is_clear(p, keep, 10.0):
+					spots.append(p)
+		"islands":
+			for c in [Vector2(330.0, 300.0), Vector2(970.0, 300.0), Vector2(300.0, 700.0), Vector2(1000.0, 700.0), center]:
+				m.ground.add_plaza(c, 200.0 if c == center else 150.0, plaza)
+			for c2 in [Vector2(650.0, 160.0), Vector2(180.0, 500.0), Vector2(1120.0, 500.0), Vector2(470.0, 780.0), Vector2(830.0, 780.0)]:
+				for k in 3:
+					spots.append(c2 + Vector2.from_angle(TAU * float(k) / 3.0 + rng.randf()) * 34.0)
+		"cross":
+			m.ground.add_plaza(center, 300.0, plaza)
+			for line in [[Vector2(190.0, 160.0), Vector2(520.0, 400.0)], [Vector2(1110.0, 160.0), Vector2(780.0, 400.0)],
+					[Vector2(190.0, 820.0), Vector2(500.0, 620.0)], [Vector2(1110.0, 820.0), Vector2(800.0, 620.0)]]:
+				for k in 4:
+					spots.append((line[0] as Vector2).lerp(line[1], float(k) / 3.0))
+		"pillars":
+			m.ground.add_plaza(center, 380.0, plaza)
+			for x in [325.0, 525.0, 775.0, 975.0]:
+				for y in [330.0, 640.0]:
+					spots.append(Vector2(x, y))
+		"colonnade":
+			m.ground.add_path(PackedVector2Array([Vector2(650.0, 900.0), Vector2(650.0, 160.0)]), 300.0, plaza)
+			for y in range(190, 800, 110):
+				spots.append(Vector2(390.0, float(y)))
+				spots.append(Vector2(910.0, float(y)))
+		"maze":
+			m.ground.add_plaza(center, 300.0, plaza)
+			fixed_size = true
+			for seg in [[Vector2(200.0, 260.0), Vector2(500.0, 260.0)], [Vector2(800.0, 260.0), Vector2(1100.0, 260.0)],
+					[Vector2(290.0, 420.0), Vector2(290.0, 760.0)], [Vector2(1010.0, 420.0), Vector2(1010.0, 760.0)],
+					[Vector2(400.0, 720.0), Vector2(560.0, 720.0)], [Vector2(740.0, 720.0), Vector2(900.0, 720.0)]]:
+				var a2: Vector2 = seg[0]
+				var b2: Vector2 = seg[1]
+				var n := int(a2.distance_to(b2) / 32.0)
+				for k in n + 1:
+					spots.append(a2.lerp(b2, float(k) / float(maxi(1, n))))
+		"crater":
+			m.ground.add_plaza(center, 380.0, plaza)
+			for k in 40:
+				var deg := float(k) * 9.0
+				var gap := false
+				for g in [0.0, 90.0, 180.0, 270.0]:
+					if absf(fposmod(deg - g + 180.0, 360.0) - 180.0) < 20.0:
+						gap = true
+				if not gap:
+					spots.append(center + Vector2(cos(deg_to_rad(deg)) * 380.0, sin(deg_to_rad(deg)) * 290.0))
+	for p2 in spots:
+		var pos: Vector2 = p2
+		if not m.bounds.grow(-60.0).has_point(pos) or not _is_clear(pos, keep, 10.0):
+			continue
+		m.add_prop(prop, pos, 1.0 if fixed_size else rng.randf_range(0.9, 1.3))
 
 
 # ---------------------------------------------------------------- grove

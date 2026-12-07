@@ -78,6 +78,21 @@ func setup(kind_id: String, pos: Vector2, lvl: int = 0) -> void:
 	anim = randf() * TAU
 
 
+## A tower biome's version of this monster: new name, colour and element
+## (its moves, stats and drops stay the same).
+var variant := {}
+
+
+func apply_variant(v: Dictionary) -> void:
+	variant = v
+	if v.has("name"):
+		display_name = str(v["name"])
+	if v.has("color"):
+		body_color = v["color"]
+	if v.has("element"):
+		element = str(v["element"])
+
+
 func _ready() -> void:
 	# Mask 1 = walls and props, 8 = Frost Wall (only monsters bump into it).
 	setup_body(float(info.get("size", 13.0)), 4, 1 | 8)
@@ -591,6 +606,10 @@ func _on_death() -> void:
 			bit.provoked = true
 			bit.xp_bonus = xp_bonus
 			bit.knock_velocity = Vector2(-120.0 + 240.0 * float(i), -40.0)
+			if not variant.is_empty():
+				var v := variant.duplicate()
+				v.erase("name")
+				bit.apply_variant(v)
 			split_spawned.emit(bit)
 			Fx.add_entity(bit)
 	if randf() < 0.02:

@@ -397,7 +397,7 @@ const ACHIEVEMENTS := [
 	{"id": "floor_10", "name": "Climber", "desc": "Clear Nether Tower floor 10.", "title": "Climber"},
 	{"id": "floor_50", "name": "Sky Walker", "desc": "Clear Nether Tower floor 50.", "title": "Sky Walker"},
 	{"id": "floor_100", "name": "Cloud Breaker", "desc": "Clear Nether Tower floor 100.", "title": "Cloud Breaker"},
-	{"id": "floor_170", "name": "Top of the Tower", "desc": "Clear the top floor of the Nether Tower.", "title": "Tower Master"},
+	{"id": "floor_170", "name": "Top of the Tower", "desc": "Clear floor 200, the top of the Nether Tower.", "title": "Tower Master"},
 	{"id": "daredevil", "name": "Daredevil", "desc": "Clear a floor you reached on the very risky route.", "title": "Daredevil"},
 	{"id": "brave_belly", "name": "Brave Belly", "desc": "Beat the Ashen Banner without drinking a potion in the fight.", "title": "Iron Stomach"},
 	{"id": "banner_breaker", "name": "Banner Breaker", "desc": "Beat the Ashen Banner in the Nether Tower.", "title": "Banner Breaker"},

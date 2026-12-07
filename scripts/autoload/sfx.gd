@@ -88,6 +88,11 @@ func play_music(track: String) -> void:
 	_music.play()
 
 
+## Tower biomes play the battle music higher or lower (1.0 = normal).
+func set_music_pitch(p: float) -> void:
+	_music.pitch_scale = clampf(p, 0.5, 2.0)
+
+
 ## Which music each map uses.
 func track_for_map(map_id: String) -> String:
 	if map_id == "town":

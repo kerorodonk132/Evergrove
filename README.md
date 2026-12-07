@@ -1,4 +1,4 @@
-# Thistlewake — Demo v0.6
+# Thistlewake — Demo v0.7
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
@@ -6,7 +6,7 @@ files to buy or download; swap in pixel art later.
 
 **Demo length:** about 20–30 minutes for the story, then as long as you like in the Nether Tower.
 Tansybrook (town) → Mochi Meadow (field, levels 1–6) → Hollow Woods (north, levels 6–7)
-→ Grove of the King (boss) → Nether Tower (post-game, 170 floors).
+→ Grove of the King (boss) → Nether Tower (post-game, 200 floors in 20 biomes).
 
 ## Run it on your PC
 
@@ -76,11 +76,17 @@ be played in the browser", viewport 1280 × 720).
   targeted blasts) and the King Mochi boss (slam, roll, summon; faster in phase 2). Twin Mochi splits in two.
 - **Level cap 500, Disgaea-style.** Big damage numbers (thousands, millions and up), multi-level jumps,
   stats up to 999 with +1/+10/+100 buttons. No rebirth in the demo.
-- **Nether Tower** (west of town, opens after the boss; talk to Vex). 170 floors, each 3 monster levels
-  higher than the last, 3× XP. Every cleared floor gives your weapon +1 weapon level.
+- **Nether Tower** (west of town, opens after the boss; talk to Vex). 200 floors, monsters from level 13
+  to 520, 3× XP. Every cleared floor gives your weapon +1 weapon level.
+  **20 biomes**, a new one every 10 floors, each with its own look (ground, scenery, colour tint,
+  weather), room layout and five themed monsters with their own element: Violet Halls, Mossy Cellars,
+  Mushroom Grotto, Sunken Garden, Ember Forge, Frost Hollow, Sandstone Ruins, Thorn Maze, Crystal
+  Caverns, Bone Catacombs, Storm Ramparts, Clockwork Workshop, Shadow Library, Floating Isles, Coral
+  Depths, Ashen Barracks, Poison Bog, Molten Core, Starlit Observatory and The Summit
+  (`scripts/world/biomes.gd`).
   Every 10th floor is guarded by the **Ashen Banner**, a rival party that comes back stronger every time:
   Garrick (swordsman), Wren (mage) and Ilse (priest) from floor 10, Vey (assassin) from 20, Dorran
-  (paladin) from 30, skill remodels from 50, and their leader Marshal Corvin on floor 170. Their
+  (paladin) from 30, skill remodels from 50, and their leader Marshal Corvin on floor 200. Their
   teamwork grows with the tower's tactics tiers (Dorran guards Ilse, they gang up on your weakest
   companion, Wren freezes you when you drink a potion, Dorran taunts your companions). Every move has
   a tell: interrupt Ilse's heal with a big hit, stun or pin; Dorran's shield only blocks from the front;

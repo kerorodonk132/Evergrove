@@ -7,7 +7,7 @@ extends Monster
 ##   floor 20+  Vey (assassin) joins
 ##   floor 30+  Dorran (paladin) joins
 ##   floor 50+  they use skill remodels (Cleave, Meteor, Sanctuary, Envenom, Rally)
-##   floor 170  Marshal Corvin, their leader, fights with them
+##   floor 200  Marshal Corvin, their leader, fights with them at the top
 ## Their teamwork follows the tower's tactics tiers (see Squad):
 ##   1  everyone fights on their own; Ilse heals
 ##   2  Dorran guards Ilse
@@ -59,14 +59,14 @@ var taken := 0.0
 var healed := 0.0
 
 
-## Which members guard a floor (10, 20, ... 170).
+## Which members guard a floor (10, 20, ... 200).
 static func team_for_floor(f: int) -> Array:
 	var team: Array = ["swordsman", "mage", "priest"]
 	if f >= 20:
 		team.append("assassin")
 	if f >= 30:
 		team.append("paladin")
-	if f >= 170:
+	if f >= GameMap.TOWER_TOP_FLOOR:
 		team.append("leader")
 	return team
 
@@ -80,6 +80,8 @@ static func share_total(team: Array) -> float:
 
 ## The message shown when the Banner appears: new members come with a tip.
 static func intro_text(f: int) -> String:
+	if f >= GameMap.TOWER_TOP_FLOOR:
+		return "Marshal Corvin leads the Ashen Banner himself. This is the last fight of the tower!"
 	match f:
 		10:
 			return "The Ashen Banner blocks the way! Tip: hit Ilse hard, stun or pin her while she's healing."
@@ -89,8 +91,6 @@ static func intro_text(f: int) -> String:
 			return "Dorran the paladin joins. Tip: his shield blocks hits from the front. Get around him."
 		50:
 			return "The Ashen Banner has learned skill remodels: watch for Meteor and Sanctuary."
-		170:
-			return "Marshal Corvin leads the Ashen Banner himself. This is the last fight of the tower!"
 	return "The Ashen Banner is back, stronger than before."
 
 
@@ -674,7 +674,7 @@ func _team_defeated() -> void:
 	for i in 2:
 		LootDrop.spawn(global_position, "item", "red_potion", 1)
 	var line := "The Ashen Banner falls back... for now."
-	if rfloor >= 170:
+	if rfloor >= GameMap.TOWER_TOP_FLOOR:
 		line = "Marshal Corvin yields. The Ashen Banner salutes you!"
 	Game.toast.emit(line, Color(1.0, 0.75, 0.5))
 	Fx.shake(10.0)

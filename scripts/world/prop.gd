@@ -1,6 +1,7 @@
 class_name Prop
 extends StaticBody2D
-## Solid scenery: trees, rocks, houses, the fountain, the shop stall, the anvil, the statue.
+## Solid scenery: trees, rocks, houses, the fountain, the shop stall, the anvil, the statue,
+## and the tower biomes' pieces (mushrooms, crystals, pillars, coral, cogs...).
 ## The node's position is the object's base, so y-sorting puts you behind or in front of it.
 
 var kind := "tree"
@@ -32,6 +33,16 @@ func _ready() -> void:
 			c3.radius = 56.0 * size
 			cs.shape = c3
 			cs.position = Vector2(0.0, -10.0)
+		"mushroom", "lavarock", "ice", "thornbush", "crystal", "bones", "pillar", "cog", "cloud", "coral", "banner":
+			var cb := CircleShape2D.new()
+			cb.radius = float({"mushroom": 14.0, "lavarock": 15.0, "ice": 13.0, "thornbush": 15.0, "crystal": 12.0,
+				"bones": 13.0, "pillar": 15.0, "cog": 16.0, "cloud": 18.0, "coral": 13.0, "banner": 8.0}[kind]) * size
+			cs.shape = cb
+		"sandstone", "shelf":
+			var rb := RectangleShape2D.new()
+			rb.size = (Vector2(40.0, 26.0) if kind == "sandstone" else Vector2(58.0, 18.0)) * size
+			cs.shape = rb
+			cs.position = Vector2(0.0, -8.0 * size)
 		"stall", "anvil", "statue", "sign":
 			var r2 := RectangleShape2D.new()
 			r2.size = Vector2(60.0, 26.0) * size
@@ -44,11 +55,13 @@ func _ready() -> void:
 			c4.radius = 12.0
 			cs.shape = c4
 	add_child(cs)
-	set_process(kind == "fountain" or kind == "anvil")
+	set_process(kind in ["fountain", "anvil", "lavarock", "banner", "crystal", "cog"])
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	# Animated pieces only redraw while they're on screen.
+	if Fx.near_view(global_position, 120.0):
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -136,6 +149,133 @@ func _draw() -> void:
 			draw_rect(Rect2(-3.0, -26.0, 6.0, 26.0), Color(0.5, 0.33, 0.2))
 			draw_rect(Rect2(-26.0, -44.0, 52.0, 22.0), Color(0.78, 0.6, 0.38))
 			draw_rect(Rect2(-26.0, -44.0, 52.0, 22.0), o, false, 2.0)
+		_:
+			_draw_biome_piece()
+
+
+## Scenery for the tower biomes.
+func _draw_biome_piece() -> void:
+	var o := DrawUtil.OUTLINE
+	var s := size
+	var t := float(Time.get_ticks_msec()) * 0.001
+	match kind:
+		"mushroom":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 22.0 * s)
+			draw_rect(Rect2(-6.0 * s, -26.0 * s, 12.0 * s, 28.0 * s), Color(0.92, 0.88, 0.8))
+			draw_rect(Rect2(-6.0 * s, -26.0 * s, 12.0 * s, 28.0 * s), o, false, 2.0)
+			var cap := Color(0.85, 0.35, 0.5).lerp(Color(0.6, 0.4, 0.85), seed_value)
+			DrawUtil.ellipse_outlined(self, Vector2(0.0, -32.0 * s), 26.0 * s, 16.0 * s, cap)
+			for i in 3:
+				draw_circle(Vector2(-12.0 + 11.0 * float(i), -36.0 + 3.0 * float(i % 2)) * s, 3.5 * s, Color(1.0, 0.95, 0.9))
+		"lavarock":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 20.0 * s)
+			DrawUtil.ellipse_outlined(self, Vector2(0.0, -8.0 * s), 18.0 * s, 13.0 * s, Color(0.25, 0.18, 0.17))
+			var glow := 0.5 + 0.5 * sin(t * 2.0 + seed_value * 6.0)
+			draw_line(Vector2(-9.0, -10.0) * s, Vector2(2.0, -4.0) * s, Color(1.0, 0.45 + 0.2 * glow, 0.15), 2.5 * s)
+			draw_line(Vector2(2.0, -4.0) * s, Vector2(8.0, -13.0) * s, Color(1.0, 0.45 + 0.2 * glow, 0.15), 2.5 * s)
+			draw_circle(Vector2(0.0, -8.0) * s, 22.0 * s, Color(1.0, 0.4, 0.1, 0.08 + 0.06 * glow))
+		"ice":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 18.0 * s)
+			for i in 3:
+				var x := (-10.0 + 10.0 * float(i)) * s
+				var h := (28.0 + 10.0 * float((i + 1) % 3)) * s
+				var spike := PackedVector2Array([Vector2(x - 7.0 * s, 0.0), Vector2(x, -h), Vector2(x + 7.0 * s, 0.0)])
+				draw_colored_polygon(spike, Color(0.72, 0.88, 1.0).lightened(0.1 * float(i)))
+				spike.append(spike[0])
+				draw_polyline(spike, o, 2.0, true)
+		"sandstone":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 24.0 * s)
+			var r := Rect2(-20.0 * s, -34.0 * s, 40.0 * s, 34.0 * s)
+			draw_rect(r, Color(0.82, 0.7, 0.48))
+			draw_rect(r, o, false, 2.0)
+			draw_line(Vector2(-20.0, -17.0) * s, Vector2(20.0, -17.0) * s, Color(0.65, 0.54, 0.36), 2.0)
+			draw_line(Vector2(-4.0, -34.0) * s, Vector2(-4.0, -17.0) * s, Color(0.65, 0.54, 0.36), 2.0)
+		"thornbush":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 22.0 * s)
+			DrawUtil.circle_outlined(self, Vector2(-8.0, -12.0) * s, 13.0 * s, Color(0.24, 0.42, 0.22))
+			DrawUtil.circle_outlined(self, Vector2(8.0, -14.0) * s, 13.0 * s, Color(0.27, 0.46, 0.24))
+			DrawUtil.circle_outlined(self, Vector2(0.0, -24.0) * s, 13.0 * s, Color(0.3, 0.5, 0.26))
+			for i in 6:
+				var a := TAU * float(i) / 6.0 + seed_value
+				var base := Vector2(0.0, -16.0 * s) + Vector2.from_angle(a) * 16.0 * s
+				draw_line(base, base + Vector2.from_angle(a) * 7.0 * s, Color(0.85, 0.82, 0.6), 2.0)
+			draw_circle(Vector2(6.0, -26.0) * s, 3.0 * s, Color(0.95, 0.3, 0.4))
+		"crystal":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 16.0 * s)
+			var shine := 0.5 + 0.5 * sin(t * 1.5 + seed_value * 6.0)
+			var cc := Color(0.6, 0.8, 1.0).lerp(Color(0.85, 0.6, 1.0), seed_value)
+			for i in 3:
+				var x2 := (-8.0 + 8.0 * float(i)) * s
+				var h2 := (22.0 + 14.0 * float(i % 2) + 8.0 * float(i)) * s
+				var shard := PackedVector2Array([Vector2(x2 - 6.0 * s, 0.0), Vector2(x2 - 3.0 * s, -h2), Vector2(x2 + 2.0 * s, -h2 - 6.0 * s), Vector2(x2 + 6.0 * s, 0.0)])
+				draw_colored_polygon(shard, cc.lightened(0.08 * float(i)))
+				shard.append(shard[0])
+				draw_polyline(shard, o, 2.0, true)
+			draw_circle(Vector2(0.0, -24.0) * s, 20.0 * s, Color(cc.r, cc.g, cc.b, 0.08 + 0.1 * shine))
+		"bones":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 18.0 * s)
+			var bone := Color(0.88, 0.85, 0.76)
+			draw_line(Vector2(-14.0, -2.0) * s, Vector2(14.0, -6.0) * s, o, 6.0 * s)
+			draw_line(Vector2(-14.0, -2.0) * s, Vector2(14.0, -6.0) * s, bone, 3.5 * s)
+			DrawUtil.circle_outlined(self, Vector2(-2.0, -14.0) * s, 10.0 * s, bone)
+			draw_circle(Vector2(-6.0, -15.0) * s, 2.5 * s, o)
+			draw_circle(Vector2(2.0, -15.0) * s, 2.5 * s, o)
+		"pillar":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 20.0 * s)
+			var pc := Color(0.62, 0.6, 0.66).lerp(Color(0.72, 0.7, 0.74), seed_value)
+			var pr := Rect2(-13.0 * s, -70.0 * s, 26.0 * s, 70.0 * s)
+			draw_rect(pr, pc)
+			draw_rect(pr, o, false, 2.0)
+			draw_rect(Rect2(-17.0 * s, -76.0 * s, 34.0 * s, 8.0 * s), pc.lightened(0.1))
+			draw_rect(Rect2(-17.0 * s, -76.0 * s, 34.0 * s, 8.0 * s), o, false, 2.0)
+			draw_line(Vector2(-4.0, -66.0) * s, Vector2(-4.0, -4.0) * s, pc.darkened(0.15), 2.0)
+			draw_line(Vector2(5.0, -66.0) * s, Vector2(5.0, -4.0) * s, pc.darkened(0.15), 2.0)
+		"cog":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 20.0 * s)
+			var center := Vector2(0.0, -20.0 * s)
+			var spin := t * (0.6 if seed_value > 0.5 else -0.6)
+			var teeth := PackedVector2Array()
+			for i in 16:
+				var a2 := TAU * float(i) / 16.0 + spin
+				teeth.append(center + Vector2.from_angle(a2) * (18.0 if i % 2 == 0 else 14.0) * s)
+			draw_colored_polygon(teeth, Color(0.72, 0.58, 0.32))
+			teeth.append(teeth[0])
+			draw_polyline(teeth, o, 2.0, true)
+			DrawUtil.circle_outlined(self, center, 5.0 * s, Color(0.45, 0.38, 0.28))
+		"shelf":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 30.0 * s)
+			var sr := Rect2(-29.0 * s, -54.0 * s, 58.0 * s, 54.0 * s)
+			draw_rect(sr, Color(0.36, 0.25, 0.18))
+			draw_rect(sr, o, false, 2.0)
+			for row in 3:
+				var y := (-50.0 + 17.0 * float(row)) * s
+				for b in 6:
+					var bc := Color(0.6, 0.3, 0.35).lerp(Color(0.35, 0.4, 0.65), fposmod(seed_value * 7.0 + float(b * 3 + row), 3.0) / 3.0)
+					draw_rect(Rect2((-26.0 + 8.8 * float(b)) * s, y, 7.0 * s, 13.0 * s), bc)
+		"cloud":
+			for i in 4:
+				var off := Vector2(-18.0 + 12.0 * float(i), -10.0 - 4.0 * float(i % 2)) * s
+				draw_circle(off, (12.0 + 3.0 * float(i % 2)) * s, Color(0.97, 0.98, 1.0, 0.95))
+			draw_arc(Vector2(0.0, -8.0) * s, 22.0 * s, 0.2, PI - 0.2, 16, Color(0.75, 0.8, 0.9), 2.0, true)
+		"coral":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 16.0 * s)
+			var col := Color(1.0, 0.5, 0.5).lerp(Color(1.0, 0.7, 0.35), seed_value)
+			for i in 5:
+				var a3 := -PI * 0.5 + (-0.7 + 0.35 * float(i))
+				var tip := Vector2.from_angle(a3) * (24.0 + 6.0 * float(i % 2)) * s
+				draw_line(Vector2.ZERO, tip, o, 7.0 * s)
+				draw_line(Vector2.ZERO, tip, col, 4.5 * s)
+				draw_circle(tip, 3.5 * s, col.lightened(0.15))
+		"banner":
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 12.0 * s)
+			draw_line(Vector2(0.0, 0.0), Vector2(0.0, -84.0 * s), o, 5.0)
+			draw_line(Vector2(0.0, 0.0), Vector2(0.0, -84.0 * s), Color(0.45, 0.38, 0.32), 3.0)
+			var wave := sin(t * 3.0 + seed_value * 6.0) * 3.0
+			var flag := PackedVector2Array([Vector2(2.0, -82.0) * s, Vector2(30.0, -78.0 + wave) * s, Vector2(30.0, -54.0 + wave) * s, Vector2(2.0, -58.0) * s])
+			draw_colored_polygon(flag, Color(0.78, 0.16, 0.2))
+			flag.append(flag[0])
+			draw_polyline(flag, o, 2.0, true)
+			draw_line(Vector2(10.0, -70.0) * s, Vector2(22.0, -66.0 + wave) * s, Color(0.85, 0.85, 0.88), 2.0)
 
 
 func _draw_house() -> void:

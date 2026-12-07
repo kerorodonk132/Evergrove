@@ -5,6 +5,8 @@ var world_root: Node2D
 var map: GameMap = null
 ## Where the last map change went (shown by the boss-fight simulation).
 var last_change := ""
+## The tower floor you were last on (to announce a new biome).
+var _last_tower_floor := 0
 var player: Player = null
 var companions: Array = []
 var ui_layer: CanvasLayer
@@ -331,6 +333,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	_clear_world()
 	map = MapBuilder.build(map_id)
 	Sfx.play_music(Sfx.track_for_map(map_id))
+	Sfx.set_music_pitch(float(map.biome.get("pitch", 1.0)))
 	world_root.add_child(map)
 	Fx.set_layers(map.entities, map.ground_fx, map.top_fx)
 	Fx.squad = map.squad
@@ -352,6 +355,11 @@ func change_map(map_id: String, spawn_id: String) -> void:
 			hud.show_controls_hint()
 		Game.toast.emit("Welcome to Tansybrook! Talk to Elder Mira (the ! above her head).", Ui.ACCENT)
 	if map_id == "tower":
+		var bname := str(map.biome.get("name", ""))
+		var el := str(map.biome.get("element", "neutral"))
+		if (map.tower_floor - 1) % 10 == 0 or Biomes.index_for_floor(map.tower_floor) != Biomes.index_for_floor(_last_tower_floor):
+			Game.toast.emit("You enter the %s!%s" % [bname, "" if el == "neutral" else " Most monsters here are %s." % el], Color(1.0, 0.85, 0.55))
+		_last_tower_floor = map.tower_floor
 		Game.toast.emit("Nether Tower floor %d: monsters are level %d. Defeat them all to go up." % [map.tower_floor, map.tower_level], Color(0.8, 0.65, 1.0))
 		if map.tower_floor == 1 or Squad.tier_for_floor(map.tower_floor) != Squad.tier_for_floor(map.tower_floor - 1):
 			Game.toast.emit(str(Squad.TIER_NAMES[map.squad.tactics]), Color(1.0, 0.75, 0.55))
@@ -1164,21 +1172,49 @@ func _smoke_test() -> void:
 	await _wait(3.2)
 	dialog.close()
 
+	# Every biome: its look, layout and monsters, with nothing standing where
+	# you start or where monsters appear.
+	var biome_report: Array = []
+	var blocked := 0
+	for bi in Biomes.LIST.size():
+		_set_tower_floor(bi * 10 + 1)
+		await change_map("tower", "start")
+		await _wait(0.3)
+		var props := 0
+		for n in map.entities.get_children():
+			if n is Prop:
+				props += 1
+		var space := map.get_world_2d().direct_space_state
+		for spot in [map.get_spawn("start")] + map.tower_spots:
+			var q := PhysicsPointQueryParameters2D.new()
+			q.position = spot
+			q.collision_mask = 1
+			if not space.intersect_point(q).is_empty():
+				blocked += 1
+		var names: Array = []
+		for n2 in map.entities.get_children():
+			var mon := n2 as Monster
+			if mon != null and not names.has(mon.display_name):
+				names.append(mon.display_name)
+		biome_report.append("%s(%s,%d props,%d kinds)" % [str(map.biome["name"]), str(map.biome["layout"]), props, names.size()])
+	print("SMOKE: biomes ", biome_report.size(), " blocked spots ", blocked)
+	print("SMOKE: ", ", ".join(biome_report))
+
 	# The top floor: the full Banner with Marshal Corvin, remodels and tier 4 teamwork.
-	_set_tower_floor(170)
+	_set_tower_floor(GameMap.TOWER_TOP_FLOOR)
 	await change_map("tower", "start")
 	player.invuln = 9999.0
 	await _wait(5.0)
-	var roles170: Array = []
+	var roles_top: Array = []
 	for r in Game.rivals:
-		roles170.append((r as Rival).role)
+		roles_top.append((r as Rival).role)
 	player.invuln = 0.0
 	player.hp = player.max_hp * 0.5
 	Game.add_item("red_potion", 1)
 	player.drink_potion()
 	player.invuln = 9999.0
 	await _wait(1.5)
-	print("SMOKE: banner floor 170 ", roles170, " tier ", map.squad.tactics, " potion noted ", Game.potion_in_boss_fight)
+	print("SMOKE: banner floor ", map.tower_floor, " ", map.biome["name"], " ", roles_top, " tier ", map.squad.tactics, " potion noted ", Game.potion_in_boss_fight)
 	for i in 4:
 		_smoke_kill_all()
 		await _wait(0.5)
