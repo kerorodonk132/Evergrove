@@ -14,6 +14,8 @@ const SKILL_SOUNDS := {
 }
 const ATTACK_SOUNDS := {"bolt": "magic", "arrow": "bow"}
 const ROLL_TIME := 0.26
+## Seconds between potions.
+const POTION_CD := 5.0
 ## Chance that a hit misses a Thief completely.
 const THIEF_EVADE := 0.2
 ## Bash breaks a shield guard (Dorran) for this long.
@@ -927,7 +929,7 @@ func drink_potion() -> void:
 		Fx.text(global_position + Vector2(0.0, -46.0), "HP is full", Color(0.8, 0.8, 0.8), 14)
 		return
 	Game.remove_item("red_potion", 1)
-	potion_cd = 1.0
+	potion_cd = POTION_CD
 	Sfx.play("potion")
 	if Game.boss_fight_active():
 		Game.potion_in_boss_fight = true

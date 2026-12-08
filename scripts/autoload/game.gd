@@ -104,6 +104,10 @@ var rare_kills := 0
 ## normal play. Keys: atk, dmg_cut, hp, speed (fractions, e.g. 0.10 = 10%).
 ## While set, weapons and armor add no flat Attack/Defense: base Attack is 12.
 var sim_gear := {}
+## Party roles: melee (Swordsman, Acolyte, Thief, Brann, Sena) deal this much
+## more damage; ranged (Mage, Archer, Kit) take this much more damage.
+const MELEE_DMG := 0.25
+const RANGED_TAKEN := 0.25
 var use_touch := false
 var touch_move := Vector2.ZERO
 var in_game := false
@@ -464,6 +468,11 @@ func derived() -> Dictionary:
 		d["dmg_taken_mult"] = float(d["dmg_taken_mult"]) * (1.0 - float(sim_gear.get("dmg_cut", 0.0)))
 		d["max_hp"] = float(d["max_hp"]) * (1.0 + float(sim_gear.get("hp", 0.0)))
 		d["move_speed"] = float(d["move_speed"]) * (1.0 + float(sim_gear.get("speed", 0.0)))
+	# Close-range fighters hit harder; ranged ones are glass cannons.
+	if str(ji["attack"]) == "melee":
+		d["dmg_mult"] = float(d["dmg_mult"]) * (1.0 + MELEE_DMG)
+	else:
+		d["dmg_taken_mult"] = float(d["dmg_taken_mult"]) * (1.0 + RANGED_TAKEN)
 	_apply_passives(d)
 	return d
 

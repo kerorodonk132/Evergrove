@@ -12,6 +12,7 @@ extends Entity
 const DOWN_TIME := 12.0
 
 var comp_id := "brann"
+var taken_mult := 1.0
 var info: Dictionary = {}
 var role := "tank"
 var atk := 10.0
@@ -70,7 +71,16 @@ func refresh() -> void:
 	max_hp = float(d["max_hp"]) * float(info["hp_mult"])
 	def_value = float(d["def"]) * float(info.get("def_mult", 1.0))
 	atk = float(d["atk"]) * float(info["atk_mult"])
+	# Same party rule as the player: melee hit harder, the archer is fragile.
+	if role == "archer":
+		taken_mult = 1.0 + Game.RANGED_TAKEN
+	else:
+		atk *= 1.0 + Game.MELEE_DMG
 	hp = minf(hp, max_hp)
+
+
+func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
+	return super(raw * taken_mult, attack_element, crit_chance, knock, crit_mult)
 
 
 func _physics_process(delta: float) -> void:
