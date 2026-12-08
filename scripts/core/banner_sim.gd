@@ -78,27 +78,9 @@ func run_climb(jobs: Array) -> void:
 	get_tree().quit(0)
 
 
-## The planned gear a player has at the Banner on floor f: the tier crafted
-## after first clearing floor 40, 100 or 160, every slot refined to +3, job
-## mastery = floor (max 100), Garrick's Signet from floor 50 and Dorran's
-## Charm from floor 90. Fractions: 0.10 = 10%.
+## The planned gear a player has at the Banner on floor f (see GearPlan).
 static func pct_gear(f: int) -> Dictionary:
-	var tier := 0.04
-	if f > 160:
-		tier = 0.15
-	elif f > 100:
-		tier = 0.11
-	elif f > 40:
-		tier = 0.07
-	var slot := tier + 0.03
-	var mastery := 0.001 * float(mini(100, f))
-	var hp := slot
-	var cut := slot
-	if f >= 50:
-		hp = (1.0 + hp) * 1.10 - 1.0
-	if f >= 90:
-		cut = 1.0 - (1.0 - cut) * 0.92
-	return {"atk": (1.0 + slot) * (1.0 + mastery) - 1.0, "dmg_cut": cut, "hp": hp, "speed": slot}
+	return GearPlan.player_kit(f)
 
 
 func run(jobs: Array) -> void:
@@ -184,6 +166,9 @@ func _fight(job: String, f: int, mode: String) -> void:
 	push_time = 0.0
 	push_from = Vector2.ZERO
 	Rival.heals_done = 0
+	Rival.guard_breaks = 0
+	Rival.wounds = 0
+	Rival.misses = 0
 	Rival.blocks = 0
 	Rival.dodges = 0
 	Rival.blind_time = 0.0
@@ -305,6 +290,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 		"freezes": freezes, "rolls": rolls, "comp_downs": comp_downs,
 		"order": order, "left": alive_roles, "heals": Rival.heals_done,
 		"interrupts": Game.heals_interrupted - interrupts0, "blocks": Rival.blocks,
+		"guard_breaks": Rival.guard_breaks, "wounds": Rival.wounds, "misses": Rival.misses,
 		"stall": snappedf(longest_stall, 0.1), "level_end": Game.level,
 		"real_ms": Time.get_ticks_msec() - start_ms, "near_exit": snappedf(near_exit, 0.1),
 	}

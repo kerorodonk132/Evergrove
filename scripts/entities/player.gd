@@ -14,6 +14,10 @@ const SKILL_SOUNDS := {
 }
 const ATTACK_SOUNDS := {"bolt": "magic", "arrow": "bow"}
 const ROLL_TIME := 0.26
+## Chance that a hit misses a Thief completely.
+const THIEF_EVADE := 0.2
+## Bash breaks a shield guard (Dorran) for this long.
+const GUARD_BREAK := 4.0
 const SWING_TIME := 0.2
 const SKIN := Color(1.0, 0.86, 0.72)
 const HAIR := Color(0.45, 0.28, 0.18)
@@ -284,6 +288,12 @@ func _raw(mult: float, is_skill: bool) -> float:
 
 ## Guard, Blessing and defensive passives reduce damage before defense.
 func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
+	# Thief: nimble enough that some hits miss outright.
+	if job == "thief" and not is_dead and invuln <= 0.0 and randf() < THIEF_EVADE:
+		Fx.text(global_position + Vector2(0.0, -46.0), "Miss", Color(0.85, 0.95, 1.0), 15)
+		if Game.boss_fight_active():
+			Rival.misses += 1
+		return 0.0
 	var m := float(s.get("dmg_taken_mult", 1.0))
 	if guard_time > 0.0:
 		m *= 1.0 - guard_cut
@@ -337,6 +347,14 @@ func _hit_circle(r: float, mult: float, knock_force: float, element_override: St
 		hits.append(e)
 	_hit_feel(hits.size(), true)
 	return hits
+
+
+## Bash knocks a shield aside: Dorran can't block for a few seconds.
+func _break_guards(hits: Array) -> void:
+	for e in hits:
+		var r := e as Rival
+		if r != null and not r.is_dead and r.role == "paladin":
+			r.break_guard(GUARD_BREAK)
 
 
 func _hit_feel(hits: int, is_skill: bool) -> void:
@@ -462,11 +480,12 @@ func use_skill(id: String, from_action: String = "") -> void:
 			swing_kind = "bash"
 			if form == "a":
 				knock_velocity += swing_dir * 200.0
-				_hit_arc(swing_dir, 88.0, deg_to_rad(170.0), 1.45 * rk, 220.0, true)
+				_break_guards(_hit_arc(swing_dir, 88.0, deg_to_rad(170.0), 1.45 * rk, 220.0, true))
 			else:
 				knock_velocity += swing_dir * (150.0 if form == "b" else 300.0)
 				var mult := 1.2 if form == "b" else 2.2
 				var bashed := _hit_arc(swing_dir, 72.0, deg_to_rad(95.0), mult * rk, 120.0 if form == "b" else 380.0, true)
+				_break_guards(bashed)
 				var stun_s := 2.5 if form == "b" else (1.0 if rank >= 3 else 0.0)
 				if stun_s > 0.0:
 					for e in bashed:
@@ -915,7 +934,7 @@ func drink_potion() -> void:
 	Monster.sense_potion(self)
 	# 10% of max HP, but never less than the old flat 70 (so early levels don't lose out).
 	var pinfo: Dictionary = Data.item("red_potion")
-	heal(maxf(float(pinfo.get("heal", 70)), max_hp * float(pinfo.get("heal_pct", 0.0))))
+	heal(maxf(float(pinfo.get("heal", 70)), max_hp * float(pinfo.get("heal_pct", 0.0))), false)
 	Fx.burst(global_position, Color(1.0, 0.45, 0.55), 26.0, 0.3)
 
 

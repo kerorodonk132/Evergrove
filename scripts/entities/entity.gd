@@ -29,6 +29,8 @@ var poison_timer := 0.0
 ## Short-lived effects from skills (Rally, Party Blessing, Shatter, slows, Plague).
 var ward_time := 0.0
 var ward_cut := 0.0
+## Wounded (Vey's poisoned daggers): heals from skills do half.
+var wound_time := 0.0
 var buff_time := 0.0
 var buff_dmg := 0.0
 var vuln_time := 0.0
@@ -84,9 +86,12 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 	return amount
 
 
-func heal(amount: float) -> void:
+## from_skill: a potion is false, so a wound doesn't halve it.
+func heal(amount: float, from_skill: bool = true) -> void:
 	if is_dead:
 		return
+	if wound_time > 0.0 and from_skill:
+		amount *= 0.5
 	var before := hp
 	hp = minf(max_hp, hp + amount)
 	var gained := hp - before
@@ -149,6 +154,7 @@ func tick_common(delta: float) -> void:
 	stealth = maxf(0.0, stealth - delta)
 	stun = maxf(0.0, stun - delta)
 	ward_time = maxf(0.0, ward_time - delta)
+	wound_time = maxf(0.0, wound_time - delta)
 	buff_time = maxf(0.0, buff_time - delta)
 	vuln_time = maxf(0.0, vuln_time - delta)
 	slow_time = maxf(0.0, slow_time - delta)

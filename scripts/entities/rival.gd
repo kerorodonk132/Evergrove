@@ -28,6 +28,10 @@ const CD_SPEED := 1.25
 ## They notice your area warnings (Meteor, Arrow Rain, Thunderstorm...) after
 ## this long and step out, unless they're busy attacking, casting or healing.
 const REACT := 0.25
+## With gear on, the team's base HP is trimmed so fights don't drag.
+const GEAR_HP_TRIM := 0.8
+## How long Vey's wound halves the healing on whoever she stabs.
+const WOUND_TIME := 5.0
 ## Share of the floor's boss HP, attack style and looks for each member.
 const ROLES := {
 	"swordsman": {"name": "Garrick", "title": "Swordsman", "hp": 0.22, "def": 1.0, "speed": 125.0, "color": Color(0.48, 0.46, 0.5)},
@@ -64,8 +68,16 @@ var _peek_time := 0.0
 static var _last_scatter_ms := -100000
 var potion_cd := 0.0
 var _block_text_cd := 0.0
+## Dorran can't block while a Swordsman's Bash has broken his guard.
+var guard_broken := 0.0
+## The planned gear for this floor (GearPlan): share of damage it stops.
+var gear_cut := 0.0
+var crit_bonus := 0.0
 ## Counted for the boss-fight simulation (BannerSim).
 static var heals_done := 0
+static var guard_breaks := 0
+static var wounds := 0
+static var misses := 0
 static var blocks := 0
 static var dodges := 0
 static var blind_time := 0.0
@@ -143,6 +155,30 @@ func setup_rival(role_id: String, pos: Vector2, lvl: int, floor_no: int, total_s
 	stun_resist = 0.75 if role == "leader" else 0.5
 	ability_cd = randf_range(2.0, 4.0)
 	attack_cd = randf_range(0.8, 1.6)
+	if not Game.sim_gear.is_empty():
+		_wear_gear(floor_no)
+
+
+## They're adventurers too: the same planned gear you should have on this
+## floor, plus each member's own keepsake (the one they drop).
+func _wear_gear(f: int) -> void:
+	var slot := GearPlan.slot_bonus(f)
+	max_hp *= (1.0 + slot) * GEAR_HP_TRIM
+	atk *= (1.0 + slot) * (1.0 + GearPlan.mastery(f))
+	gear_cut = slot
+	speed *= 1.0 + slot
+	match role:
+		"swordsman":
+			max_hp *= 1.10  # Garrick's Signet
+		"mage":
+			atk *= 1.12  # Wren's Prism
+		"assassin":
+			crit_bonus = 0.05  # Vey's Fang
+		"paladin":
+			gear_cut = 1.0 - (1.0 - gear_cut) * 0.92  # Dorran's Charm
+		"leader":
+			atk *= 1.10  # Corvin's Seal
+	hp = max_hp
 
 
 func _ready() -> void:
@@ -167,14 +203,22 @@ func _pick_target() -> void:
 		return
 	var t := _tactics()
 	var pick: Entity = null
-	if (role == "assassin" or role == "swordsman" or role == "leader") and t >= 3:
-		if role == "assassin" and t >= 4:
-			pick = _companion_with_role("healer")
-		if pick == null:
-			pick = _weakest_companion()
+	# Vey always goes for the healer first: Sena, or you if you're an Acolyte.
+	if role == "assassin":
+		pick = _healer_foe()
+	if pick == null and (role == "assassin" or role == "swordsman" or role == "leader") and t >= 3:
+		pick = _weakest_companion()
 	if pick == null:
 		pick = _nearest_foe()
 	target = pick
+
+
+func _healer_foe() -> Entity:
+	if Game.job == "acolyte":
+		var p := get_tree().get_first_node_in_group("player") as Entity
+		if p != null and not p.is_dead and p.stealth <= 0.0:
+			return p
+	return _companion_with_role("healer")
 
 
 func _nearest_foe() -> Entity:
@@ -233,7 +277,8 @@ func _member(r: String) -> Rival:
 
 ## Dorran's shield: hits from the front (pushing him backwards) do a quarter.
 func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
-	if role == "paladin" and not is_dead and stun <= 0.0:
+	raw *= 1.0 - gear_cut
+	if role == "paladin" and not is_dead and stun <= 0.0 and guard_broken <= 0.0:
 		var dir := knock.normalized()
 		if dir == Vector2.ZERO:
 			var p := get_tree().get_first_node_in_group("player") as Node2D
@@ -255,6 +300,13 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 		if heal_taken >= max_hp * 0.08 or knock.length() >= 200.0:
 			interrupt()
 	return dealt
+
+
+func break_guard(seconds: float) -> void:
+	if guard_broken <= 0.0:
+		guard_breaks += 1
+		Fx.text(global_position + Vector2(0.0, -50.0), "Guard broken!", Color(1.0, 0.75, 0.4), 16)
+	guard_broken = seconds
 
 
 func apply_stun(seconds: float) -> void:
@@ -306,6 +358,7 @@ func _ai_custom(delta: float) -> void:
 	# Monster already counts attack_cd down at normal speed; add the rest.
 	attack_cd = maxf(0.0, attack_cd - delta * (CD_SPEED - 1.0))
 	_block_text_cd = maxf(0.0, _block_text_cd - delta)
+	guard_broken = maxf(0.0, guard_broken - delta)
 	swing_t = maxf(0.0, swing_t - delta)
 	if target != null and state != "dive":
 		var to: Vector2 = target.global_position - global_position
@@ -629,9 +682,13 @@ func _ai_assassin() -> void:
 					if e == null or e.is_dead or e.invuln > 0.0:
 						continue
 					if e.global_position.distance_to(global_position) < radius + e.radius + 4.0:
-						e.receive_hit(_hit(0.7), "neutral", 0.0, dive_dir * 260.0)
+						e.receive_hit(_hit(0.7), "neutral", crit_bonus, dive_dir * 260.0)
 						if remodeled:
 							e.apply_poison(_hit(0.06), 5)
+						if e.wound_time <= 0.0:
+							Fx.text(e.global_position + Vector2(0.0, -60.0), "Wounded: heals halved", Color(1.0, 0.5, 0.5), 13)
+						e.wound_time = WOUND_TIME
+						wounds += 1
 						dive_hit = true
 						break
 			if dive_hit or state_time >= 0.4:
