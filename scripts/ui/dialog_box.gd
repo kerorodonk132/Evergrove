@@ -63,6 +63,7 @@ func close() -> void:
 
 
 func _on_option(opt: Dictionary) -> void:
+	CrashTrail.note("choice: %s" % str(opt.get("text", "OK")))
 	close()
 	var action = opt.get("action", null)
 	if action is Callable:

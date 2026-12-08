@@ -144,3 +144,11 @@ be played in the browser", viewport 1280 × 720).
 
 Open the game in Godot, play until it breaks, then copy the red error from the
 **Debugger** panel at the bottom. Paste it to Claude with what you were doing.
+
+**If the game closes by itself on a phone:** open it again. The title screen
+says "Sorry about that" and shows the game's last steps before it closed.
+Tap **Send crash report** to open a pre-filled GitHub issue (you need to be
+signed in to GitHub), then press Create. The steps come from
+`scripts/core/crash_trail.gd`, which writes each important step to
+`user://trail.txt` and saves it to disk straight away, so even a hard crash
+can't lose them.

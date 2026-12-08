@@ -21,6 +21,9 @@ var on_title := true
 ## Set when the last session ended without closing normally (see _check_last_session).
 var closed_unexpectedly := false
 var last_log_tail := ""
+## The last steps the game wrote down before it closed (see CrashTrail).
+var last_trail_tail := ""
+var last_trail_full := ""
 var autosave_time := 0.0
 const AUTOSAVE_EVERY := 90.0
 const RUN_FLAG := "user://running.flag"
@@ -75,6 +78,7 @@ func _ready() -> void:
 	title.new_game_pressed.connect(_start.bind(false))
 	title.continue_pressed.connect(_start.bind(true))
 	var test_run := OS.get_cmdline_user_args().size() > 0
+	CrashTrail.begin(CrashTrail.device_header(Updater.read_local_build()))
 	if not test_run:
 		_check_last_session()
 	show_title()
@@ -181,11 +185,13 @@ func _notification(what: int) -> void:
 			_on_back()
 		NOTIFICATION_APPLICATION_PAUSED:
 			# Phone home button / app switcher: save, and pause behind the menu.
+			CrashTrail.note("app paused")
 			_save_if_playing()
 			_clear_run_flag()
 			if not on_title and not menu.is_open and not dialog.is_open:
 				open_menu()
 		NOTIFICATION_APPLICATION_RESUMED:
+			CrashTrail.note("app resumed")
 			_set_run_flag()
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
 			_save_if_playing()
@@ -244,18 +250,29 @@ func _check_last_session() -> void:
 			for i in range(start, lines.size()):
 				tail.append(lines[i].strip_edges().left(110))
 			last_log_tail = "\n".join(tail)
+		last_trail_tail = CrashTrail.previous_tail(5)
+		last_trail_full = CrashTrail.previous_tail(20)
 	_set_run_flag()
 
 
 func _show_unexpected_close() -> void:
 	closed_unexpectedly = false
-	var body := "The game closed unexpectedly last time. Your progress is saved every 90 seconds and on every map change.\n\nIf this keeps happening, take a screenshot of this and send it to the developer, with what you were doing at the time."
-	if last_log_tail != "":
+	var body := "The game closed unexpectedly last time. Your progress is saved every 90 seconds and on every map change.\n\nTap Send crash report to open a ready-made report on GitHub, then press Create there. Or take a screenshot of this."
+	if last_trail_tail != "":
+		body += "\n\nLast steps:\n" + last_trail_tail
+	elif last_log_tail != "":
 		body += "\n\nEnd of the last log:\n" + last_log_tail
 	# The title screen sits above the dialog box; lift the dialog over it (fade stays on top).
 	ui_layer.move_child(dialog, ui_layer.get_child_count() - 1)
 	ui_layer.move_child(fade, ui_layer.get_child_count() - 1)
-	open_dialog("Sorry about that", body, [{"text": "OK"}])
+	open_dialog("Sorry about that", body, [
+		{"text": "Send crash report", "action": _send_crash_report},
+		{"text": "OK"},
+	])
+
+
+func _send_crash_report() -> void:
+	OS.shell_open(Settings.crash_report_link(last_trail_full, last_log_tail))
 
 
 func show_title() -> void:
@@ -325,6 +342,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 			Game.tower_route = int(parts[1])
 		map_id = "tower"
 		spawn_id = "start"
+	CrashTrail.note("map -> %s (%s)" % [map_id, spawn_id])
 	touch.release_all()
 	Sfx.play("portal")
 	await _fade_to(1.0)
@@ -369,6 +387,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 		Game.toast.emit("The King is strong. Level 6 and Brann's help are recommended.", Color(1.0, 0.7, 0.5))
 	await _fade_to(0.0)
 	changing = false
+	CrashTrail.note("map ready: %s, party %s" % [map.map_id if map != null else "?", str(Game.party)])
 	if first_visit:
 		_job_dialog(true)
 
@@ -390,6 +409,7 @@ func _spawn_party() -> void:
 
 
 func _spawn_companion(cid: String, party_slot: int) -> void:
+	CrashTrail.note("spawn %s (slot %d)" % [cid, party_slot])
 	var c := Companion.new()
 	c.setup(cid, party_slot)
 	c.position = player.position + Vector2(-40.0, -20.0 + 40.0 * float(party_slot))
@@ -404,23 +424,67 @@ func recruit(cid: String) -> void:
 	if Game.party.size() >= Game.MAX_PARTY:
 		Game.toast.emit("Your party is full (%d/%d). Send someone back first." % [Game.party.size(), Game.MAX_PARTY], Ui.MUTED)
 		return
+	CrashTrail.note("recruit %s: start, party %s" % [cid, str(Game.party)])
+	# Take the townsperson away first, so the new companion never appears
+	# inside their body and the Talk button can't point at someone leaving.
+	_remove_town_npc(cid)
 	Game.party.append(cid)
-	if map != null and player != null:
+	if map != null and is_instance_valid(map) and player != null and is_instance_valid(player):
 		_spawn_companion(cid, Game.party.size() - 1)
-	for n in get_tree().get_nodes_in_group("interactable"):
-		var npc := n as Npc
-		if npc != null and npc.npc_id == cid:
-			npc.queue_free()
 	Game.toast.emit("%s joined your party!" % str(Data.COMPANIONS[cid]["name"]), Ui.ACCENT)
 	Sfx.play("fanfare", 0.0, -4.0)
+	CrashTrail.note("recruit %s: stats" % cid)
 	Game.changed.emit()
+	CrashTrail.note("recruit %s: saving" % cid)
 	Game.save_game()
+	CrashTrail.note("recruit %s: done" % cid)
+	_note_frames_after("recruit " + cid)
+
+
+## A dialog choice: change the party on the next frame, once the tap that
+## chose it has been fully handled, not in the middle of the button's input.
+func _recruit_from_dialog(cid: String) -> void:
+	CrashTrail.note("recruit %s: chosen in dialog" % cid)
+	recruit.call_deferred(cid)
+
+
+func _swap_from_dialog(out_id: String, in_id: String) -> void:
+	CrashTrail.note("swap %s -> %s: chosen in dialog" % [out_id, in_id])
+	_swap_companion.call_deferred(out_id, in_id)
+
+
+## The companion's townsperson leaves: no longer talkable, solid or drawn,
+## and freed at the end of the frame.
+func _remove_town_npc(cid: String) -> void:
+	for n in get_tree().get_nodes_in_group("interactable"):
+		var npc := n as Npc
+		if npc == null or npc.npc_id != cid:
+			continue
+		if player != null and is_instance_valid(player) and player.interact_target == npc:
+			player.interact_target = null
+		npc.remove_from_group("interactable")
+		npc.visible = false
+		npc.collision_layer = 0
+		npc.process_mode = Node.PROCESS_MODE_DISABLED
+		npc.queue_free()
+
+
+## Writes down when the next frames after a change have been drawn, so a
+## crash in the graphics driver shows up in the trail as "drawn 0 frames".
+func _note_frames_after(what: String) -> void:
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	CrashTrail.note("%s: 3 frames drawn" % what)
+	for i in 57:
+		await RenderingServer.frame_post_draw
+	CrashTrail.note("%s: 60 frames drawn" % what)
 
 
 ## Send a companion back to their spot in town.
 func dismiss(cid: String) -> void:
 	if not Game.party.has(cid):
 		return
+	CrashTrail.note("dismiss %s" % cid)
 	Game.party.erase(cid)
 	for c in companions.duplicate():
 		var comp := c as Companion
@@ -486,6 +550,7 @@ func on_boss_defeated() -> void:
 func open_menu() -> void:
 	if on_title:
 		return
+	CrashTrail.note("menu open")
 	get_tree().paused = true
 	touch.release_all()
 	touch.visible = false
@@ -500,6 +565,7 @@ func close_menu() -> void:
 
 
 func open_dialog(title_text: String, body: String, options: Array) -> void:
+	CrashTrail.note("dialog: %s" % title_text)
 	get_tree().paused = true
 	touch.release_all()
 	touch.visible = false
@@ -742,10 +808,10 @@ func _talk_companion(cid: String) -> void:
 	var body := "%s\n\n%s: %s\nNo charge. Just share the snacks.\n\nParty: %d/%d" % [str(lines.get(cid, "")), str(ci["title"]), str(ci["desc"]), Game.party.size(), Game.MAX_PARTY]
 	var options: Array = []
 	if Game.party.size() < Game.MAX_PARTY:
-		options.append({"text": "Join me, %s!" % str(ci["name"]), "action": recruit.bind(cid)})
+		options.append({"text": "Join me, %s!" % str(ci["name"]), "action": _recruit_from_dialog.bind(cid)})
 	else:
 		for other in Game.party:
-			options.append({"text": "Swap: send %s back, take %s" % [str(Data.COMPANIONS[str(other)]["name"]), str(ci["name"])], "action": _swap_companion.bind(str(other), cid)})
+			options.append({"text": "Swap: send %s back, take %s" % [str(Data.COMPANIONS[str(other)]["name"]), str(ci["name"])], "action": _swap_from_dialog.bind(str(other), cid)})
 	options.append({"text": "Maybe later"})
 	open_dialog(str(ci["name"]), body, options)
 
@@ -993,8 +1059,15 @@ func _smoke_test() -> void:
 	touch.visible = false
 	Game.use_touch = false
 
-	recruit("brann")
+	# Recruit Brann the way a player does: talk to him and pick the first choice.
+	interact(_find_npc("brann"))
+	await _wait(0.05)
+	(dialog.options_box.get_child(0) as Button).pressed.emit()
+	await _wait(0.2)
+	print("SMOKE: recruited by dialog ", Game.party, " npc gone ", _find_npc("brann") == null, " spawned ", companions.size())
 	recruit("sena")
+	var trail := FileAccess.get_file_as_string(CrashTrail.PATH)
+	print("SMOKE: crash trail ", trail.count("\n"), " lines, recruit noted ", trail.contains("recruit brann: done"))
 	await change_map("field", "west")
 	player.invuln = 9999.0
 	Game.gain_xp(1500)

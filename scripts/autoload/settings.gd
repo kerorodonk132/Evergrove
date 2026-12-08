@@ -58,6 +58,14 @@ func buzz(ms: int = 40) -> void:
 		Input.vibrate_handheld(ms)
 
 
+## Link for the "Send crash report" button: a pre-filled GitHub issue with
+## the phone, the graphics chip and the game's last steps before it closed.
+func crash_report_link(trail: String, log_tail: String) -> String:
+	var body := "What were you doing when it closed?\n\n\n**Build %d, %s, %s**\n\nLast steps:\n```\n%s\n```\n\nEnd of log:\n```\n%s\n```\n" % [
+		Updater.read_local_build(), OS.get_name(), OS.get_model_name(), trail.left(2600), log_tail.left(1400)]
+	return FEEDBACK_URL + "?title=" + "Crash report".uri_encode() + "&labels=crash&body=" + body.uri_encode()
+
+
 ## Link for the feedback button, pre-filled with the build and platform.
 func feedback_link() -> String:
 	var body := "Build: %d\nPlatform: %s\nJob / level: %s Lv %d\n\nWhat happened, or what would you change?\n" % [

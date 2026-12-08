@@ -35,6 +35,9 @@ var _think_cd := 0.0
 var _goal := Vector2.ZERO
 var _threat: Entity = null
 var _stop_heal: Entity = null
+## For the crash trail: note the first update and first drawing once.
+var _noted_tick := false
+var _noted_draw := false
 
 
 func setup(id: String, party_slot: int) -> void:
@@ -71,6 +74,9 @@ func refresh() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not _noted_tick:
+		_noted_tick = true
+		CrashTrail.note("%s: first update" % display_name)
 	tick_common(delta)
 	if is_dead:
 		velocity = Vector2.ZERO
@@ -449,6 +455,9 @@ func _on_death() -> void:
 
 
 func _draw() -> void:
+	if not _noted_draw:
+		_noted_draw = true
+		CrashTrail.note("%s: first drawing" % display_name)
 	var col: Color = info.get("color", Color(0.72, 0.75, 0.82))
 	var acc: Color = info.get("accent", Color(0.3, 0.45, 0.85))
 	DrawUtil.shadow(self, Vector2(0.0, 13.0), 14.0)
