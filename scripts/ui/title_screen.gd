@@ -10,7 +10,7 @@ var anim := 0.0
 var _box: VBoxContainer
 var _update_url := ""
 var _update_btn: Button = null
-var _version_text := "Demo  ·  v0.8"
+var _version_text := "Demo  ·  v0.9"
 
 
 func _ready() -> void:

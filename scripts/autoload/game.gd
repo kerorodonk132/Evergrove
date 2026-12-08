@@ -98,6 +98,8 @@ var rivals: Array = []
 ## Times the Ashen Banner was beaten, and Ilse's heals you've interrupted.
 var rival_wins := 0
 var heals_interrupted := 0
+## Rare tower monsters defeated.
+var rare_kills := 0
 var use_touch := false
 var touch_move := Vector2.ZERO
 var in_game := false
@@ -172,6 +174,7 @@ func new_game() -> void:
 	boss_kills = 0
 	rival_wins = 0
 	heals_interrupted = 0
+	rare_kills = 0
 	quest_done = false
 	current_map = "town"
 	kills = 0
@@ -222,7 +225,7 @@ func save_game() -> void:
 		"refine": refine, "refine_pity": refine_pity, "slotted": slotted,
 		"cards": cards, "fragments": fragments, "party": party, "party_order": party_order,
 		"cards_found": cards_found, "achievements": achievements, "title": title,
-		"boss_kills": boss_kills, "rival_wins": rival_wins, "heals_interrupted": heals_interrupted, "quest_done": quest_done, "hp": hp, "sp": sp,
+		"boss_kills": boss_kills, "rival_wins": rival_wins, "heals_interrupted": heals_interrupted, "rare_kills": rare_kills, "quest_done": quest_done, "hp": hp, "sp": sp,
 		"current_map": current_map, "kills": kills, "play_time": play_time,
 		"demo_end_shown": demo_end_shown, "seen_intro": seen_intro, "tutorial_step": tutorial_step,
 	}
@@ -312,6 +315,7 @@ func load_game() -> bool:
 	boss_kills = int(data.get("boss_kills", 0))
 	rival_wins = int(data.get("rival_wins", 0))
 	heals_interrupted = int(data.get("heals_interrupted", 0))
+	rare_kills = int(data.get("rare_kills", 0))
 	quest_done = bool(data.get("quest_done", false))
 	current_map = str(data.get("current_map", "town"))
 	kills = int(data.get("kills", 0))
@@ -1002,6 +1006,10 @@ func check_achievements() -> void:
 		unlock("banner_breaker")
 	if heals_interrupted >= 10:
 		unlock("silencer")
+	if rare_kills > 0:
+		unlock("lucky_find")
+	if rare_kills >= 10:
+		unlock("rare_hunter")
 	var mastered := 0
 	for j in Data.JOB_ORDER:
 		if job_mastered(str(j)):

@@ -253,23 +253,23 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 	if role == "priest" and state == "heal" and not is_dead:
 		heal_taken += dealt
 		if heal_taken >= max_hp * 0.08 or knock.length() >= 200.0:
-			_interrupt()
+			interrupt()
 	return dealt
 
 
 func apply_stun(seconds: float) -> void:
 	super(seconds)
 	if role == "priest" and state == "heal" and stun > 0.0:
-		_interrupt()
+		interrupt()
 
 
 func apply_slow(seconds: float, mult: float) -> void:
 	super(seconds, mult)
 	if role == "priest" and state == "heal" and mult <= 0.0:
-		_interrupt()
+		interrupt()
 
 
-func _interrupt() -> void:
+func interrupt() -> void:
 	heal_target = null
 	ability_cd = 4.0
 	_enter("recover")

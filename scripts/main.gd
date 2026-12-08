@@ -850,6 +850,14 @@ func _smoke_update_found(build: int, url: String, _notes: String) -> void:
 	_smoke_found = [build, url]
 
 
+func _smoke_exit_sealed() -> bool:
+	for n in map.ground_fx.get_children():
+		var p := n as Portal
+		if p != null and p.target_map == "town":
+			return p.is_sealed()
+	return false
+
+
 func _smoke_kill_all() -> void:
 	for n in get_tree().get_nodes_in_group("enemies"):
 		var e := n as Entity
@@ -1103,7 +1111,7 @@ func _smoke_test() -> void:
 		roles.append(rv.role)
 		if rv.role == "priest":
 			ilse = rv
-	print("SMOKE: banner floor 10 ", roles, " fight active ", Game.boss_fight_active())
+	print("SMOKE: banner floor 10 ", roles, " fight active ", Game.boss_fight_active(), " exit sealed ", _smoke_exit_sealed())
 	# Ilse heals a hurt friend; a stun stops it.
 	if ilse != null:
 		var garrick := Game.rivals[0] as Rival
@@ -1122,7 +1130,7 @@ func _smoke_test() -> void:
 		await _wait(0.5)
 	if not map.cleared:
 		print("SMOKE: tower floor 10 not cleared, left ", map.alive)
-	print("SMOKE: banner beaten ", Game.rival_wins, " fight active ", Game.boss_fight_active())
+	print("SMOKE: banner beaten ", Game.rival_wins, " fight active ", Game.boss_fight_active(), " exit sealed ", _smoke_exit_sealed())
 	await _wait(3.2)
 	dialog.close()
 	print("SMOKE: tower")
@@ -1198,6 +1206,32 @@ func _smoke_test() -> void:
 				names.append(mon.display_name)
 		biome_report.append("%s(%s,%d props,%d kinds)" % [str(map.biome["name"]), str(map.biome["layout"]), props, names.size()])
 	print("SMOKE: biomes ", biome_report.size(), " blocked spots ", blocked)
+
+	# The tower's own monsters: every one of the 220 spawns, moves and draws.
+	player.invuln = 9999.0
+	var made := 0
+	for bi2 in Biomes.LIST.size():
+		var batch: Array = []
+		for id in Bestiary.ids_for_biome(bi2) + [Bestiary.rare_id(bi2)]:
+			var mm := Monster.new()
+			mm.setup(str(id), player.global_position + Vector2(randf_range(-260.0, 260.0), randf_range(-220.0, -60.0)), 20)
+			Fx.add_entity(mm)
+			batch.append(mm)
+			made += 1
+		await _wait(0.15)
+		for mm in batch:
+			if is_instance_valid(mm):
+				mm.queue_free()
+	print("SMOKE: bestiary ", made, " monsters spawned")
+	var rare_m := Monster.new()
+	rare_m.setup(Bestiary.rare_id(4), player.global_position + Vector2(120.0, 0.0), 30)
+	Fx.add_entity(rare_m)
+	await _wait(0.1)
+	var rare_name := rare_m.display_name
+	var rare_hp := rare_m.max_hp
+	rare_m.receive_hit(1.0e12, "neutral", 0.0, Vector2.ZERO)
+	await _wait(0.3)
+	print("SMOKE: rare ", rare_name, " hp ", int(rare_hp), " kills ", Game.rare_kills, " lucky ", Game.achievements.has("lucky_find"))
 	print("SMOKE: ", ", ".join(biome_report))
 
 	# The top floor: the full Banner with Marshal Corvin, remodels and tier 4 teamwork.

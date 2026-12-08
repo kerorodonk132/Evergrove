@@ -54,6 +54,15 @@ func request_turn(m: Node, seconds: float) -> bool:
 	return true
 
 
+## True if another monster could start an attack right now.
+func has_free_turn() -> bool:
+	var now := _now()
+	for k in _turns.keys():
+		if float(_turns[k]) < now or not is_instance_id_valid(int(k)):
+			_turns.erase(k)
+	return _turns.size() < max_attackers()
+
+
 func end_turn(m: Node) -> void:
 	_turns.erase(m.get_instance_id())
 

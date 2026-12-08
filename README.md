@@ -1,4 +1,4 @@
-# Thistlewake — Demo v0.8
+# Thistlewake — Demo v0.9
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
@@ -79,7 +79,11 @@ be played in the browser", viewport 1280 × 720).
 - **Nether Tower** (west of town, opens after the boss; talk to Vex). 200 floors, monsters from level 13
   to 520, 3× XP. Every cleared floor gives your weapon +1 weapon level.
   **20 biomes**, a new one every 10 floors, each with its own look (ground, scenery, colour tint,
-  weather), room layout and five themed monsters with their own element: Violet Halls, Mossy Cellars,
+  weather), room layout and 15 monsters: five themed versions of the regular ones and ten of its own
+  (220 tower monsters in all, drawn from 21 species, see `scripts/world/bestiary.gd`), plus a **rare
+  monster** per biome. Each monster has a 5% chance to be the rare one (at most one per floor): it
+  glows gold, wears a crown, has 4x HP and gives 8x XP and gold, 3 ore, 2 potions and a 25% card
+  chance. Biomes: Violet Halls, Mossy Cellars,
   Mushroom Grotto, Sunken Garden, Ember Forge, Frost Hollow, Sandstone Ruins, Thorn Maze, Crystal
   Caverns, Bone Catacombs, Storm Ramparts, Clockwork Workshop, Shadow Library, Floating Isles, Coral
   Depths, Ashen Barracks, Poison Bog, Molten Core, Starlit Observatory and The Summit
@@ -95,7 +99,7 @@ be played in the browser", viewport 1280 × 720).
   to cast: hide behind the bigger scenery on boss floors. Their cooldowns run 20% faster than other
   monsters'. Level-ups don't heal while any of them stands, and companions who go down stay down until
   the fight ends. **Losing to the Banner costs half your gold, all your potions, and sends you back to
-  floor 1.**
+  floor 1**, and the tower exit is sealed until they fall.
   Routes: after each floor, pick a portal for the next floor, the risky route (+5 floors) or the very risky
   route (+10) for much more XP. Your route sticks until you change it, and routes never skip a boss floor.
   Skipped floors still count for weapon levels.
@@ -114,7 +118,7 @@ be played in the browser", viewport 1280 × 720).
 - **Guided start** for new characters (move, attack, roll, skill, menu, talk), with a replay button.
 - **Settings tab:** music and sound volume, touch button size and opacity, vibration on hit,
   tutorial hints, FPS counter, and a Send feedback button.
-- **Album tab:** 22 achievements that unlock titles shown under your name, plus a card album
+- **Album tab:** 24 achievements that unlock titles shown under your name, plus a card album
   showing which cards you've found.
 - Shop, smith, free stat reset, cosmetic headgear (Flower Hat, Mochi Crown).
 - Auto-save on every map change, plus Save in the menu.

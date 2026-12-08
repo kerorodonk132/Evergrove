@@ -52,6 +52,9 @@ var taunt_time := 0.0
 func setup(kind_id: String, pos: Vector2, lvl: int = 0) -> void:
 	kind = kind_id
 	info = Data.monster(kind_id)
+	rare = bool(info.get("rare", false))
+	if rare:
+		stun_resist = maxf(stun_resist, 0.5)
 	ai = str(info["ai"])
 	display_name = str(info["name"])
 	var base_lv := int(info.get("level", 1))
@@ -81,6 +84,8 @@ func setup(kind_id: String, pos: Vector2, lvl: int = 0) -> void:
 ## A tower biome's version of this monster: new name, colour and element
 ## (its moves, stats and drops stay the same).
 var variant := {}
+## A rare tower monster (5% of spawns): golden glow, crown, big rewards.
+var rare := false
 
 
 func apply_variant(v: Dictionary) -> void:
@@ -137,6 +142,10 @@ func _physics_process(delta: float) -> void:
 			_ai_caster(delta)
 		_:
 			_ai_custom(delta)
+	# Waiting for a turn: as soon as someone's turn ends, come back in. (Before,
+	# a waiting monster only asked again once you walked right up to it.)
+	if waiting and attack_cd <= 0.0 and Fx.squad != null and Fx.squad.has_free_turn():
+		waiting = false
 	velocity += _separation()
 	velocity *= move_mult()
 	move_with_knockback(delta)
@@ -612,8 +621,13 @@ func _on_death() -> void:
 				bit.apply_variant(v)
 			split_spawned.emit(bit)
 			Fx.add_entity(bit)
-	if randf() < 0.02:
+	if randf() < (0.25 if rare else 0.02):
 		LootDrop.spawn(global_position, "card", str(info["card"]), 1)
+	if rare:
+		Game.rare_kills += 1
+		Game.toast.emit("You defeated the rare %s!" % display_name, Color(1.0, 0.85, 0.35))
+		Sfx.play("levelup", 0.0, -4.0)
+		Game.check_achievements()
 	Fx.burst(global_position, body_color, radius * 2.4, 0.4)
 	queue_free()
 
@@ -622,6 +636,21 @@ func _on_death() -> void:
 
 func _draw() -> void:
 	var c := DrawUtil.tint(body_color, flash)
+	if info.has("parts"):
+		MonsterLook.draw(self, c, info["parts"])
+	else:
+		_draw_by_kind(c)
+	draw_status_effects()
+	if alert_time > 0.0:
+		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 16.0), "!", 20, Color(1.0, 0.85, 0.3))
+	draw_hp_bar(-radius * 2.0 - 8.0)
+	if rare:
+		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 26.0), "★ " + display_name, 12, Color(1.0, 0.85, 0.35))
+	if hp_bar_timer > 0.0:
+		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 12.0), "Lv %d" % level, 11, Color(0.9, 0.9, 1.0))
+
+
+func _draw_by_kind(c: Color) -> void:
 	match kind:
 		"thornling":
 			_draw_thornling(c)
@@ -647,12 +676,6 @@ func _draw() -> void:
 			_draw_imp(c)
 		_:
 			_draw_mochi_default(c)
-	draw_status_effects()
-	if alert_time > 0.0:
-		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 16.0), "!", 20, Color(1.0, 0.85, 0.3))
-	draw_hp_bar(-radius * 2.0 - 8.0)
-	if hp_bar_timer > 0.0:
-		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 12.0), "Lv %d" % level, 11, Color(0.9, 0.9, 1.0))
 
 
 func _draw_mochi_default(c: Color) -> void:

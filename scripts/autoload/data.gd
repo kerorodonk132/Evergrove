@@ -292,7 +292,7 @@ var SKILLS := {
 	"cloak": {"name": "Cloak", "short": "CLOAK", "job": "thief", "type": "active", "sp": 12, "cd": 10.0, "per_rank": 0.0,
 		"desc": "Vanish for 4 seconds. Monsters lose you, and your next hit is a big critical.", "ranks": "+1 s and a stronger ambush per rank."},
 	"backstab": {"name": "Backstab", "short": "STAB", "job": "thief", "type": "active", "sp": 8, "cd": 4.0, "per_rank": 0.2,
-		"desc": "Blink behind the nearest monster and stab for 250%.", "ranks": "+20% damage per rank."},
+		"desc": "Blink behind the nearest monster and stab for 250%. Breaks an enemy healer's spell.", "ranks": "+20% damage per rank."},
 	"double_attack": {"name": "Double Attack", "job": "thief", "type": "passive", "desc": "Basic attacks have a 7% chance per rank to hit twice."},
 	"improve_dodge": {"name": "Improve Dodge", "job": "thief", "type": "passive", "desc": "Dodge rolls keep you immune a little longer and cost 8% less per rank."},
 	"dagger_mastery": {"name": "Dagger Mastery", "job": "thief", "type": "passive", "desc": "+5% damage per rank."},
@@ -400,6 +400,8 @@ const ACHIEVEMENTS := [
 	{"id": "floor_170", "name": "Top of the Tower", "desc": "Clear floor 200, the top of the Nether Tower.", "title": "Tower Master"},
 	{"id": "daredevil", "name": "Daredevil", "desc": "Clear a floor you reached on the very risky route.", "title": "Daredevil"},
 	{"id": "brave_belly", "name": "Brave Belly", "desc": "Beat the Ashen Banner without drinking a potion in the fight.", "title": "Iron Stomach"},
+	{"id": "lucky_find", "name": "Lucky Find", "desc": "Defeat a rare monster in the Nether Tower.", "title": "Lucky"},
+	{"id": "rare_hunter", "name": "Rare Hunter", "desc": "Defeat 10 rare monsters.", "title": "Treasure Hunter"},
 	{"id": "banner_breaker", "name": "Banner Breaker", "desc": "Beat the Ashen Banner in the Nether Tower.", "title": "Banner Breaker"},
 	{"id": "silencer", "name": "Silencer", "desc": "Interrupt Ilse's healing 10 times.", "title": "Silencer"},
 	{"id": "level_100", "name": "Veteran", "desc": "Reach level 100.", "title": "Veteran"},
@@ -419,6 +421,11 @@ var ELEMENT_COLORS := {
 	"holy": Color(1.0, 0.95, 0.6),
 	"shadow": Color(0.65, 0.5, 0.9),
 }
+
+
+func _ready() -> void:
+	# The Nether Tower's own monsters (10 per biome plus a rare one).
+	Bestiary.register(MONSTERS)
 
 
 func monster(id: String) -> Dictionary:

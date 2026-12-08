@@ -780,6 +780,11 @@ func use_skill(id: String, from_action: String = "") -> void:
 			swing_kind = "bash"
 			var mult2 := 2.0 if form == "a" else (1.7 if form == "b" else 2.5)
 			var stabbed := _hit_arc(swing_dir, 70.0, deg_to_rad(100.0), mult2 * rk, 200.0, true)
+			# A stab in the back breaks a healer's spell (Ilse).
+			for e in stabbed:
+				var rv := e as Rival
+				if rv != null and not rv.is_dead and rv.role == "priest" and rv.state == "heal":
+					rv.interrupt()
 			if form == "b":
 				for e in stabbed:
 					var se := e as Entity

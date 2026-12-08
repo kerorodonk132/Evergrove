@@ -33,6 +33,8 @@ const TOWER_KINDS := [
 	"cactling", "clackle", "wisp", "nightwing", "skelly_pup", "ember_imp",
 ]
 const TOWER_TOP_FLOOR := 200
+## Chance for each tower monster to be the biome's rare one (max one per floor).
+const RARE_CHANCE := 0.05
 const TOWER_XP_BONUS := 3.0
 ## Tower routes: how many floors each portal jumps. Jumps never pass a boss floor.
 const ROUTES := [1, 5, 10]
@@ -159,10 +161,21 @@ func _spawn_tower_floor() -> void:
 		Game.potion_in_boss_fight = false
 		_spawn_rivals()
 		count = 0
-	# Each biome has its own five monsters (themed versions of the regular ones).
-	var roster: Array = biome.get("monsters", [])
+	# Each biome has 15 monsters: five themed versions of the regular ones and
+	# ten of its own (see Bestiary). Each spawn has a 5% chance to be the
+	# biome's rare monster instead (at most one per floor).
+	var roster: Array = (biome.get("monsters", []) as Array).duplicate()
+	var bi := Biomes.index_for_floor(tower_floor)
+	for id in Bestiary.ids_for_biome(bi):
+		roster.append([id, "", null, ""])
+	var rare_spawned := false
 	for i in count:
 		var entry: Array = roster[rng.randi_range(0, roster.size() - 1)] if not roster.is_empty() else [str(TOWER_KINDS[rng.randi_range(0, TOWER_KINDS.size() - 1)]), "", null, ""]
+		# Not seeded: a rare can turn up on any visit, not on fixed floors.
+		if not rare_spawned and randf() < RARE_CHANCE:
+			rare_spawned = true
+			entry = [Bestiary.rare_id(bi), "", null, ""]
+			Game.toast.emit("Something rare lurks on this floor: %s!" % str(Data.monster(Bestiary.rare_id(bi))["name"]), Color(1.0, 0.85, 0.35))
 		var kind := str(entry[0])
 		var pos: Vector2 = tower_spots[i % tower_spots.size()]
 		pos += Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
