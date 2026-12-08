@@ -71,11 +71,11 @@ func refresh() -> void:
 	max_hp = float(d["max_hp"]) * float(info["hp_mult"])
 	def_value = float(d["def"]) * float(info.get("def_mult", 1.0))
 	atk = float(d["atk"]) * float(info["atk_mult"])
-	# Same party rule as the player: melee hit harder, the archer is fragile.
-	if role == "archer":
-		taken_mult = 1.0 + Game.RANGED_TAKEN
-	else:
-		atk *= 1.0 + Game.MELEE_DMG
+	# Same class identities as the player (Brann like a Swordsman, Sena like
+	# an Acolyte, Kit like an Archer).
+	var tune: Array = Game.CLASS_TUNING.get(str(Game.COMPANION_CLASS.get(role, "")), [0.0, 0.0])
+	atk *= 1.0 + float(tune[0])
+	taken_mult = 1.0 + float(tune[1])
 	hp = minf(hp, max_hp)
 
 

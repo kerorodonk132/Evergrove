@@ -18,6 +18,8 @@ const ROLL_TIME := 0.26
 const POTION_CD := 5.0
 ## Chance that a hit misses a Thief completely.
 const THIEF_EVADE := 0.2
+## Thief identity: poison and debuffs. Envenom's poison is this much stronger.
+const THIEF_POISON := 1.5
 ## Bash breaks a shield guard (Dorran) for this long.
 const GUARD_BREAK := 4.0
 const SWING_TIME := 0.2
@@ -750,7 +752,7 @@ func use_skill(id: String, from_action: String = "") -> void:
 			swing_total = 0.22
 			swing_kind = "bash"
 			var hit := _hit_arc(swing_dir, 60.0, deg_to_rad(80.0), (1.2 if form != "" else 1.5) * rk, 160.0, true)
-			var per_tick := float(s["atk"]) * 0.3 * rk
+			var per_tick := float(s["atk"]) * 0.3 * rk * THIEF_POISON
 			for e in hit:
 				var ent2 := e as Entity
 				if ent2 == null or ent2.is_dead:
@@ -763,6 +765,8 @@ func use_skill(id: String, from_action: String = "") -> void:
 					if ent2.is_dead:
 						continue
 				ent2.apply_poison(per_tick, 5)
+				# The Thief's poison also weakens: the target hits 15% softer.
+				ent2.weaken_time = 5.0
 				if form == "a":
 					ent2.plague_dmg = per_tick
 		"cloak":

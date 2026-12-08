@@ -31,6 +31,9 @@ var ward_time := 0.0
 var ward_cut := 0.0
 ## Wounded (Vey's poisoned daggers): heals from skills do half.
 var wound_time := 0.0
+## Weakened (a Thief's Envenom): this deals less damage for a while.
+var weaken_time := 0.0
+const WEAKEN := 0.15
 var buff_time := 0.0
 var buff_dmg := 0.0
 var vuln_time := 0.0
@@ -136,7 +139,10 @@ static func _closer_first(a: Array, b: Array) -> bool:
 
 ## How much harder this hits right now (Party Blessing, War Cry).
 func out_mult() -> float:
-	return 1.0 + buff_dmg if buff_time > 0.0 else 1.0
+	var m := 1.0 + buff_dmg if buff_time > 0.0 else 1.0
+	if weaken_time > 0.0:
+		m *= 1.0 - WEAKEN
+	return m
 
 
 func _on_hurt(_amount: float, _crit: bool) -> void:
@@ -155,6 +161,7 @@ func tick_common(delta: float) -> void:
 	stun = maxf(0.0, stun - delta)
 	ward_time = maxf(0.0, ward_time - delta)
 	wound_time = maxf(0.0, wound_time - delta)
+	weaken_time = maxf(0.0, weaken_time - delta)
 	buff_time = maxf(0.0, buff_time - delta)
 	vuln_time = maxf(0.0, vuln_time - delta)
 	slow_time = maxf(0.0, slow_time - delta)
