@@ -1,7 +1,7 @@
 class_name BannerSim
 extends Node
 ## Plays Ashen Banner boss floors with a bot and prints one line per fight.
-## Run with:  godot --headless --path . --fixed-fps 60 -- --banner-sim <job>
+## Run with:  godot --headless --path . --fixed-fps 60 -- --banner-sim <job> [focus|climb]
 ## (--fixed-fps makes the game run as fast as the computer can, 1/60 s a frame.)
 ##
 ## For each job: floors 30, 60, 100 and 140 (one per tactics tier, 5 members),
@@ -20,6 +20,7 @@ const REPEATS := 4
 const GOLD := 10000
 const TIME_CAP := 150.0
 const POTIONS := 30
+const CLIMB_REPEATS := 6
 const SKILLS := {
 	"swordsman": [["bash", "whirl"], ["sword_mastery", "toughness"]],
 	"mage": [["fire_bolt", "thunderstorm"], ["spell_mastery", "mana_flow"]],
@@ -42,6 +43,8 @@ var near_exit := 0.0
 var stuck := 0.0
 var push_time := 0.0
 var push_from := Vector2.ZERO
+## "today" = the gear in the game now; "pct" = the planned percentage gear.
+var gear_mode := "today"
 
 
 ## "focus" experiment: the same fights twice, once going for Ilse first and
@@ -57,6 +60,45 @@ func run_focus(jobs: Array) -> void:
 						await _fight(str(j), int(f), mode)
 	print("BANNERSIM DONE")
 	get_tree().quit(0)
+
+
+## "climb" experiment: every Banner floor from 10 to 200 with the planned
+## percentage gear, 12 fights a floor (alone and with 2 companions, good and
+## casual players). The results feed a climb model (sim/climb.py).
+func run_climb(jobs: Array) -> void:
+	gear_mode = "pct"
+	for j in jobs:
+		for f in range(10, 201, 10):
+			for mode in ["solo", "party"]:
+				for rep in CLIMB_REPEATS:
+					style = "good" if rep % 2 == 0 else "casual"
+					rng.seed = hash([str(j), int(f), mode, rep, "climb"])
+					await _fight(str(j), int(f), mode)
+	print("BANNERSIM DONE")
+	get_tree().quit(0)
+
+
+## The planned gear a player has at the Banner on floor f: the tier crafted
+## after first clearing floor 40, 100 or 160, every slot refined to +3, job
+## mastery = floor (max 100), Garrick's Signet from floor 50 and Dorran's
+## Charm from floor 90. Fractions: 0.10 = 10%.
+static func pct_gear(f: int) -> Dictionary:
+	var tier := 0.04
+	if f > 160:
+		tier = 0.15
+	elif f > 100:
+		tier = 0.11
+	elif f > 40:
+		tier = 0.07
+	var slot := tier + 0.03
+	var mastery := 0.001 * float(mini(100, f))
+	var hp := slot
+	var cut := slot
+	if f >= 50:
+		hp = (1.0 + hp) * 1.10 - 1.0
+	if f >= 90:
+		cut = 1.0 - (1.0 - cut) * 0.92
+	return {"atk": (1.0 + slot) * (1.0 + mastery) - 1.0, "dmg_cut": cut, "hp": hp, "speed": slot}
 
 
 func run(jobs: Array) -> void:
@@ -115,6 +157,7 @@ func _setup(job: String, f: int, mode: String) -> void:
 		Game.party = pool
 	Game.tower_floor = f
 	Game.tower_route = 1
+	Game.sim_gear = pct_gear(f) if gear_mode == "pct" else {}
 	var d := Game.derived()
 	Game.hp = d["max_hp"]
 	Game.sp = d["max_sp"]
@@ -256,7 +299,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var line := {
 		"ilse_down": snappedf(ilse_down, 0.1), "dodges": Rival.dodges, "wren_blind": snappedf(Rival.blind_time, 0.1),
 		"alone": snappedf(alone_time, 0.1), "tactics": tactic_time, "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
-		"job": job, "floor": f, "mode": mode, "style": style, "result": result,
+		"job": job, "floor": f, "mode": mode, "style": style, "result": result, "gear": gear_mode,
 		"time": snappedf(t, 0.1), "potions": POTIONS - Game.item_count("red_potion"),
 		"min_hp": snappedf(min_hp, 0.01), "big_hit": snappedf(big_hit, 0.01),
 		"freezes": freezes, "rolls": rolls, "comp_downs": comp_downs,

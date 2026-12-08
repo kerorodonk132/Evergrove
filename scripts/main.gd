@@ -792,6 +792,8 @@ func _banner_sim() -> void:
 	add_child(sim)
 	if "focus" in OS.get_cmdline_user_args():
 		sim.run_focus(jobs)
+	elif "climb" in OS.get_cmdline_user_args():
+		sim.run_climb(jobs)
 	else:
 		sim.run(jobs)
 

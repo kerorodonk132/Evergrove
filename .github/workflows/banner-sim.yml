@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       experiment:
-        description: "standard, or focus (Ilse first vs nearest first)"
+        description: "standard, focus (Ilse first vs nearest first) or climb (floors 10-200, planned % gear)"
         default: standard
 
 env:
@@ -36,9 +36,9 @@ jobs:
       - name: Import project
         run: ./godot --headless --import || true
 
-      - name: Fight the Ashen Banner 40 times
+      - name: Fight the Ashen Banner
         run: |
-          timeout 3000 ./godot --headless --path . --fixed-fps 60 -- --banner-sim ${{ matrix.job }} ${{ inputs.experiment }} 2>&1 | tee sim.log || true
+          timeout 5400 ./godot --headless --path . --fixed-fps 60 -- --banner-sim ${{ matrix.job }} ${{ inputs.experiment }} 2>&1 | tee sim.log || true
           echo "Fights: $(grep -c '^BANNERSIM {' sim.log)"
           grep -E "SCRIPT ERROR|Parse Error|ERROR:" sim.log | sort | uniq -c | head -20 || true
           grep -q "BANNERSIM DONE" sim.log || echo "::warning::The simulation did not finish."

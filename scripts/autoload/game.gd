@@ -100,6 +100,10 @@ var rival_wins := 0
 var heals_interrupted := 0
 ## Rare tower monsters defeated.
 var rare_kills := 0
+## Simulator only: the planned percentage gear (see the gear list). Empty in
+## normal play. Keys: atk, dmg_cut, hp, speed (fractions, e.g. 0.10 = 10%).
+## While set, weapons and armor add no flat Attack/Defense: base Attack is 12.
+var sim_gear := {}
 var use_touch := false
 var touch_move := Vector2.ZERO
 var in_game := false
@@ -387,7 +391,10 @@ func derived() -> Dictionary:
 	var d := {}
 	d["max_hp"] = (80.0 + s_vit * 12.0 + lv * 10.0) * float(ji["hp_mult"]) * g * CombatMath.vit_power(s_vit)
 	d["max_sp"] = (30.0 + s_int * 6.0 + lv * 3.0) * float(ji["sp_mult"])
-	d["atk"] = ((float(w.get("atk", 0)) + w_ref * 3.0) * (1.0 + w_lv * 0.05) + main_stat * 3.0 + s_str * 0.5 + lv) * g
+	var weapon_part := (float(w.get("atk", 0)) + w_ref * 3.0) * (1.0 + w_lv * 0.05)
+	if not sim_gear.is_empty():
+		weapon_part = 12.0
+	d["atk"] = (weapon_part + main_stat * 3.0 + s_str * 0.5 + lv) * g
 	# The "past 300" bonuses only come from stats that aren't your main stat:
 	# the main stat already compounds (this keeps Thief and Archer in line).
 	var main_key := str(ji["atk_stat"])
@@ -395,6 +402,8 @@ func derived() -> Dictionary:
 	var dex_over := 0.0 if main_key == "dex" else maxf(0.0, s_dex - over)
 	d["atk"] = float(d["atk"]) * CombatMath.stat_power(main_stat) * (1.0 + 0.0025 * agi_over)
 	d["def"] = float(a.get("def", 0)) + a_ref * 2.0 + s_vit
+	if not sim_gear.is_empty():
+		d["def"] = s_vit
 	d["crit"] = 0.03 + 0.7 * luk_c / (luk_c + 100.0) + float(ji["crit_bonus"])
 	d["crit_dmg"] = 1.4 + 0.002 * luk_c + 0.004 * maxf(0.0, s_luk - over)
 	d["heal_power"] = (40.0 + s_int * 8.0 + lv * 5.0) * g * CombatMath.stat_power(s_int)
@@ -450,6 +459,11 @@ func derived() -> Dictionary:
 			"king_mochi_card":
 				d["dmg_mult"] = 1.12
 				d["whirl_radius"] = 84.0 * 1.3
+	if not sim_gear.is_empty():
+		d["atk"] = float(d["atk"]) * (1.0 + float(sim_gear.get("atk", 0.0)))
+		d["dmg_taken_mult"] = float(d["dmg_taken_mult"]) * (1.0 - float(sim_gear.get("dmg_cut", 0.0)))
+		d["max_hp"] = float(d["max_hp"]) * (1.0 + float(sim_gear.get("hp", 0.0)))
+		d["move_speed"] = float(d["move_speed"]) * (1.0 + float(sim_gear.get("speed", 0.0)))
 	_apply_passives(d)
 	return d
 
