@@ -958,6 +958,37 @@ func unequip_head() -> void:
 	changed.emit()
 
 
+## Stats now, and with item `id` worn instead (nothing is changed). [before, after]
+func gear_compare(id: String) -> Array:
+	var before := derived()
+	var t := str(Data.item(id).get("type", ""))
+	if t == "":
+		return [before, before]
+	var had := equipment.has(t)
+	var old := str(equipment.get(t, ""))
+	equipment[t] = id
+	var after := derived()
+	if had:
+		equipment[t] = old
+	else:
+		equipment.erase(t)
+	return [before, after]
+
+
+## Stats now, and with `card_id` in item `item_id` instead. [before, after]
+func card_compare(item_id: String, card_id: String) -> Array:
+	var before := derived()
+	var had := slotted.has(item_id)
+	var old := str(slotted.get(item_id, ""))
+	slotted[item_id] = card_id
+	var after := derived()
+	if had:
+		slotted[item_id] = old
+	else:
+		slotted.erase(item_id)
+	return [before, after]
+
+
 # ---------------------------------------------------------------- cards
 
 func add_card(card_id: String) -> void:

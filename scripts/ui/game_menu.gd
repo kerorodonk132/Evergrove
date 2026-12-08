@@ -1,11 +1,10 @@
 class_name GameMenu
 extends Control
-## The pause menu: stats, equipment and cards, card crafting, items, help.
+## The pause menu: stats, skills, party, the Bag (gear, cards, items), the
+## card album, settings and help.
 
 signal resume_pressed
 signal title_pressed
-
-const SLOT_NAMES := {"weapon": "Weapon", "armor": "Armor", "head": "Headgear (looks only)"}
 
 var tab := "status"
 var content: VBoxContainer
@@ -32,7 +31,7 @@ func _ready() -> void:
 	panel.add_child(vb)
 	tabs_row = Ui.hbox(8)
 	vb.add_child(tabs_row)
-	for t in [["status", "Status"], ["skills", "Skills"], ["party", "Party"], ["equip", "Gear"], ["cards", "Album"], ["items", "Items"], ["settings", "Settings"], ["help", "Help"]]:
+	for t in [["status", "Status"], ["skills", "Skills"], ["party", "Party"], ["equip", "Bag"], ["cards", "Album"], ["settings", "Settings"], ["help", "Help"]]:
 		tabs_row.add_child(Ui.button(str(t[1]), _set_tab.bind(str(t[0])), 96.0, 15))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(840.0, 430.0)
@@ -100,12 +99,10 @@ func rebuild() -> void:
 			_build_party()
 		"settings":
 			_build_settings()
-		"equip":
-			_build_equipment()
+		"equip", "items":
+			content.add_child(GearScreen.new())
 		"cards":
 			_build_cards()
-		"items":
-			_build_items()
 		_:
 			_build_help()
 
@@ -168,6 +165,7 @@ func _build_status() -> void:
 	for line in lines:
 		content.add_child(Ui.label(str(line), 16, Ui.TEXT))
 	content.add_child(Ui.label("Respec any time for free at the Statue of Beginnings in town.", 14, Ui.MUTED))
+	content.add_child(Ui.label("Monsters defeated: %d     Play time: %d min" % [Game.kills, int(Game.play_time / 60.0)], 14, Ui.MUTED))
 
 
 
@@ -299,67 +297,6 @@ func _dismiss(cid: String) -> void:
 		Game.main.dismiss(cid)
 
 
-# ---------------------------------------------------------------- equipment
-
-func _item_line(id: String) -> String:
-	if id == "":
-		return "(nothing)"
-	var info: Dictionary = Data.item(id)
-	var txt := str(info.get("name", id))
-	var lvl := Game.refine_level(id)
-	if lvl > 0:
-		txt = "+%d %s" % [lvl, txt]
-	var wl := Game.weapon_level(id)
-	if wl > 0:
-		txt += "  (weapon Lv %d)" % wl
-	if info.has("atk"):
-		txt += "   ATK %d" % int((float(info["atk"]) + float(lvl) * 3.0) * (1.0 + float(wl) * 0.05))
-	if info.has("def"):
-		txt += "   DEF %d" % (int(info["def"]) + lvl * 2)
-	return txt
-
-
-func _build_equipment() -> void:
-	for slot in ["weapon", "armor", "head"]:
-		var slot_id := str(slot)
-		var current := str(Game.equipment.get(slot_id, ""))
-		content.add_child(Ui.label(str(SLOT_NAMES[slot_id]), 15, Ui.MUTED))
-		var h := _row()
-		h.add_child(_fixed(_item_line(current), 420.0, 19, Ui.ACCENT))
-		if slot_id == "head" and current != "":
-			h.add_child(Ui.button("Take off", Game.unequip_head, 120.0, 16))
-		for other in Game.owned_of_type(slot_id):
-			var oid := str(other)
-			if slot_id == "weapon" and str(Data.item(oid).get("wtype", "")) != str(Data.job(Game.job)["wtype"]):
-				continue
-			if oid != current:
-				h.add_child(Ui.button("Wear %s" % Data.item_name(oid), Game.equip.bind(oid), 0.0, 16))
-		if slot_id != "head" and current != "":
-			_build_card_slot(slot_id, current)
-		content.add_child(Ui.label(" ", 6))
-
-
-func _build_card_slot(slot_id: String, item_id: String) -> void:
-	var slotted := str(Game.slotted.get(item_id, ""))
-	var h := _row()
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(24.0, 0.0)
-	h.add_child(spacer)
-	if slotted != "":
-		h.add_child(_fixed("Card: %s — %s" % [Data.item_name(slotted), str(Data.card(slotted).get("desc", ""))], 560.0, 15, Color(0.85, 0.72, 1.0)))
-		h.add_child(Ui.button("Remove", Game.unslot_card.bind(item_id), 110.0, 15))
-		return
-	h.add_child(_fixed("Card slot: empty", 160.0, 15, Ui.MUTED))
-	var any := false
-	for c in Game.cards.keys():
-		var cid := str(c)
-		if str(Data.card(cid).get("slot", "")) == slot_id and int(Game.cards[c]) > 0:
-			h.add_child(Ui.button("Insert %s" % Data.item_name(cid), Game.slot_card.bind(item_id, cid), 0.0, 15))
-			any = true
-	if not any:
-		h.add_child(_fixed("No %s cards yet. Craft them in the Cards tab." % slot_id, 420.0, 14, Ui.MUTED))
-
-
 # ---------------------------------------------------------------- cards
 
 func _build_cards() -> void:
@@ -417,34 +354,6 @@ func _next_title() -> void:
 func _clear_title() -> void:
 	Game.title = ""
 	Game.changed.emit()
-
-
-# ---------------------------------------------------------------- items
-
-func _build_items() -> void:
-	var any := false
-	for id in Game.items.keys():
-		var item_id := str(id)
-		var count := int(Game.items[id])
-		if count <= 0:
-			continue
-		any = true
-		var info: Dictionary = Data.item(item_id)
-		var h := _row()
-		h.add_child(_fixed("%s  x%d" % [str(info.get("name", item_id)), count], 220.0, 18))
-		h.add_child(_fixed(str(info.get("desc", "")), 420.0, 14, Ui.MUTED))
-		if item_id == "red_potion":
-			h.add_child(Ui.button("Drink", _drink, 100.0, 16))
-	if not any:
-		content.add_child(Ui.label("Your bag is empty.", 16, Ui.MUTED))
-	content.add_child(Ui.label(" ", 6))
-	content.add_child(Ui.label("Gold: %d" % Game.gold, 18, Ui.ACCENT))
-	content.add_child(Ui.label("Monsters defeated: %d     Play time: %d min" % [Game.kills, int(Game.play_time / 60.0)], 15, Ui.MUTED))
-
-
-func _drink() -> void:
-	if Game.main != null and Game.main.player != null and is_instance_valid(Game.main.player):
-		Game.main.player.drink_potion()
 
 
 # ---------------------------------------------------------------- help

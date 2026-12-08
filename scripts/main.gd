@@ -574,7 +574,7 @@ func _talk_elder(npc: Npc) -> void:
 
 
 func _explain_cards() -> void:
-	open_dialog("Elder Mira", "Every monster you defeat leaves a fragment of its card. Collect 20 and craft the card in your menu (Cards tab).\n\nSlot a card into your weapon or armor in the Equipment tab. Try the Fire Mochi Card: it makes your sword Fire, and Fire beats Earth monsters like the King!", [{"text": "Got it"}])
+	open_dialog("Elder Mira", "Every monster you defeat leaves a fragment of its card. Collect 20 and craft the card in your menu (Album tab).\n\nInsert a card into your weapon or armor in the Bag tab: tap the card, then Insert. Try the Fire Mochi Card: it makes your sword Fire, and Fire beats Earth monsters like the King!", [{"text": "Got it"}])
 
 
 func _explain_combat() -> void:
@@ -858,6 +858,72 @@ func _smoke_exit_sealed() -> bool:
 	return false
 
 
+func _gear_screen() -> GearScreen:
+	for c in menu.content.get_children():
+		if c is GearScreen:
+			return c as GearScreen
+	return null
+
+
+## Taps through the Bag screen: each bag tab, each slot, and each action.
+func _smoke_bag() -> void:
+	Game.add_item("iron_sword")
+	Game.add_item("flower_hat")
+	Game.add_item("hunter_bow")
+	Game.add_card("fire_mochi_card")
+	Game.add_card("pebblet_card")
+	await _wait(0.05)
+	if _gear_screen() == null:
+		print("SMOKE: bag screen missing")
+		return
+	for t in ["gear", "cards", "items"]:
+		_gear_screen()._set_bag_tab(str(t))
+		await _wait(0.03)
+	for s in ["head", "weapon", "weapon_card", "armor", "armor_card", "title"]:
+		_gear_screen()._on_slot(str(s))
+		await _wait(0.03)
+	_gear_screen()._set_bag_tab("gear")
+	_gear_screen()._pick("item", "hunter_bow")
+	await _wait(0.03)
+	_gear_screen()._pick("item", "flower_hat")
+	await _wait(0.03)
+	_gear_screen()._equip("flower_hat")
+	await _wait(0.03)
+	var hat := str(Game.equipment.get("head", ""))
+	_gear_screen()._pick("item", "iron_sword")
+	await _wait(0.03)
+	_gear_screen()._equip("iron_sword")
+	await _wait(0.03)
+	var weapon := str(Game.equipment.get("weapon", ""))
+	_gear_screen()._set_bag_tab("cards")
+	_gear_screen()._pick("card", "fire_mochi_card")
+	await _wait(0.03)
+	_gear_screen()._insert(weapon, "fire_mochi_card")
+	await _wait(0.03)
+	var element := str(Game.derived()["element"])
+	var socket := GearScreen.sel_kind
+	_gear_screen()._remove_card(weapon, "fire_mochi_card")
+	await _wait(0.03)
+	var back := int(Game.cards.get("fire_mochi_card", 0))
+	_gear_screen()._show_bag("gear", "weapon")
+	await _wait(0.03)
+	_gear_screen()._clear_filter()
+	_gear_screen()._set_bag_tab("items")
+	_gear_screen()._pick("item", "red_potion")
+	await _wait(0.03)
+	_gear_screen()._drink()
+	_gear_screen()._pick("title", "title")
+	await _wait(0.03)
+	_gear_screen()._next_title()
+	await _wait(0.03)
+	_gear_screen()._hide_title()
+	await _wait(0.03)
+	_gear_screen()._close_detail()
+	Game.unequip_head()
+	await _wait(0.03)
+	print("SMOKE: bag hat ", hat, " weapon ", weapon, " card element ", element, " ", socket, " card back ", back, " compare ", Game.gear_compare("training_sword").size())
+
+
 func _smoke_kill_all() -> void:
 	for n in get_tree().get_nodes_in_group("enemies"):
 		var e := n as Entity
@@ -892,13 +958,14 @@ func _smoke_test() -> void:
 	print("SMOKE: npcs")
 
 	open_menu()
-	for t in ["status", "skills", "party", "equip", "cards", "items", "settings", "help"]:
+	for t in ["status", "skills", "party", "equip", "cards", "settings", "help"]:
 		menu._set_tab(t)
 		await _wait(0.05)
 	Game.add_card("mochi_card")
 	Game.slot_card(str(Game.equipment["armor"]), "mochi_card")
 	menu._set_tab("equip")
 	await _wait(0.05)
+	await _smoke_bag()
 	close_menu()
 	print("SMOKE: menu")
 
