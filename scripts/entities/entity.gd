@@ -33,7 +33,7 @@ var ward_cut := 0.0
 var wound_time := 0.0
 ## Weakened (a Thief's Envenom): this deals less damage for a while.
 var weaken_time := 0.0
-const WEAKEN := 0.15
+const WEAKEN := 0.25
 var buff_time := 0.0
 var buff_dmg := 0.0
 var vuln_time := 0.0

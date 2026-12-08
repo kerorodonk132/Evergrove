@@ -20,6 +20,8 @@ const POTION_CD := 5.0
 const THIEF_EVADE := 0.2
 ## Thief identity: poison and debuffs. Envenom's poison is this much stronger.
 const THIEF_POISON := 1.5
+## The Acolyte's Heal and Sanctuary are this strong on the Acolyte itself.
+const SELF_HEAL := 0.5
 ## Bash breaks a shield guard (Dorran) for this long.
 const GUARD_BREAK := 4.0
 const SWING_TIME := 0.2
@@ -698,7 +700,11 @@ func use_skill(id: String, from_action: String = "") -> void:
 					var ally := n as Entity
 					if ally != null and not ally.is_dead and ally.global_position.distance_to(global_position) < 180.0:
 						# Capped so the Acolyte stays a strong survivor, not an unkillable one.
-						ally.heal(minf(amount, ally.max_hp * cap))
+						# A healer heals others best: half strength on yourself.
+						var amt := minf(amount, ally.max_hp * cap)
+						if ally == self:
+							amt *= SELF_HEAL
+						ally.heal(amt)
 						Fx.burst(ally.global_position, Color(1.0, 0.95, 0.6), 34.0, 0.4)
 		"holy_light":
 			swing_time = 0.25
@@ -765,7 +771,7 @@ func use_skill(id: String, from_action: String = "") -> void:
 					if ent2.is_dead:
 						continue
 				ent2.apply_poison(per_tick, 5)
-				# The Thief's poison also weakens: the target hits 15% softer.
+				# The Thief's poison also weakens: the target hits 25% softer.
 				ent2.weaken_time = 5.0
 				if form == "a":
 					ent2.plague_dmg = per_tick

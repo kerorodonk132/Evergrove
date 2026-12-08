@@ -63,7 +63,10 @@ func _do_tick() -> void:
 				var a := n as Entity
 				if a == null or a.is_dead or a.global_position.distance_to(global_position) > radius:
 					continue
-				a.heal(minf(amount, a.max_hp * cap_share))
+				var amt := minf(amount, a.max_hp * cap_share)
+				if a is Player:
+					amt *= Player.SELF_HEAL
+				a.heal(amt)
 		"cloud":
 			var ground := global_position + Vector2(0.0, 70.0)
 			var best: Entity = null

@@ -112,7 +112,7 @@ const CLASS_TUNING := {
 	"swordsman": [0.25, 0.0],
 	"thief": [0.0, 0.0],
 	"archer": [0.0, 0.0],
-	"mage": [0.0, 0.25],
+	"mage": [0.0, 0.15],
 	"acolyte": [-0.25, 0.25],
 }
 ## Companions follow the class closest to their role.
