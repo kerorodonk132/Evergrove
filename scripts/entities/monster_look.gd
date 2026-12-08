@@ -165,7 +165,7 @@ static func _front(m: Monster, ex: Array, body: String, cen: Vector2, r: float, 
 		var n := 3 if ex.has("legs6") else 2
 		for s in [-1.0, 1.0]:
 			for i in n:
-				var x := s * r * (0.35 + 0.35 * float(i))
+				var x: float = s * r * (0.35 + 0.35 * float(i))
 				m.draw_line(Vector2(x, foot_y - r * 0.4), Vector2(x + s * 3.0, foot_y + (step if i % 2 == 0 else -step) * 0.5), O, 4.0, true)
 				m.draw_line(Vector2(x, foot_y - r * 0.4), Vector2(x + s * 3.0, foot_y + (step if i % 2 == 0 else -step) * 0.5), dark, 2.0, true)
 	var top := cen + Vector2(0.0, -r * 0.9 * sy)
