@@ -21,6 +21,11 @@ const GOLD := 10000
 const TIME_CAP := 150.0
 const POTIONS := 30
 const CLIMB_REPEATS := 6
+## "climb100": full climbs from floor 1 to 200, repeated.
+const FULL_CLIMBS := 100
+## A climb that keeps losing stops after this many resets (counted as stuck).
+const MAX_RESETS := 30
+const PROFILES := [["good", "solo"], ["good", "party"], ["casual", "solo"], ["casual", "party"]]
 const SKILLS := {
 	"swordsman": [["bash", "whirl"], ["sword_mastery", "toughness"]],
 	"mage": [["fire_bolt", "thunderstorm"], ["spell_mastery", "mana_flow"]],
@@ -43,6 +48,10 @@ var near_exit := 0.0
 var stuck := 0.0
 var push_time := 0.0
 var push_from := Vector2.ZERO
+## The last fight's result and line (for the full-climb experiment).
+var last_result := ""
+var last_line := {}
+var climb_no := -1
 
 
 ## "focus" experiment: the same fights twice, once going for Ilse first and
@@ -71,6 +80,62 @@ func run_climb(jobs: Array) -> void:
 					style = "good" if rep % 2 == 0 else "casual"
 					rng.seed = hash([str(j), int(f), mode, rep, "climb"])
 					await _fight(str(j), int(f), mode)
+	print("BANNERSIM DONE")
+	get_tree().quit(0)
+
+
+## "climb100": real climbs from floor 1 to 200, one character type per climb
+## (good or casual, alone or with 2 companions, in turn). Each Banner floor is
+## fought in order. A loss sends you back to floor 1: the floors you already
+## beat are re-cleared far over your level (counted, not fought again), then
+## you try the floor that beat you again. A fight that runs past the time cap
+## (the bot stuck, or still fighting) counts as a win for the climb, since a
+## player would keep going. shard/shards split the 100 climbs over jobs.
+func run_full_climbs(jobs: Array, shard: int, shards: int) -> void:
+	var per := int(ceil(float(FULL_CLIMBS) / float(shards)))
+	for j in jobs:
+		for i in range(shard * per, mini(FULL_CLIMBS, (shard + 1) * per)):
+			climb_no = i
+			var prof: Array = PROFILES[i % PROFILES.size()]
+			style = str(prof[0])
+			var mode := str(prof[1])
+			var resets := 0
+			var refights := 0
+			var lost_at: Array = []
+			var fights := 0
+			var slow := 0
+			var potions := 0
+			var fight_time := 0.0
+			var f := 10
+			var attempt := 0
+			while f <= 200:
+				rng.seed = hash([str(j), i, f, attempt, "climb100"])
+				await _fight(str(j), f, mode)
+				fights += 1
+				potions += int(last_line.get("potions", 0))
+				fight_time += float(last_line.get("time", 0.0))
+				if last_result == "lost":
+					resets += 1
+					lost_at.append(f)
+					refights += f / 10 - 1
+					attempt += 1
+					if resets >= MAX_RESETS:
+						break
+					continue
+				if last_result == "left":
+					attempt += 1
+					continue
+				if last_result == "timeout":
+					slow += 1
+				f += 10
+				attempt = 0
+			var summary := {
+				"job": str(j), "climb": i, "style": style, "mode": mode,
+				"finished": f > 200, "resets": resets, "lost_at": lost_at,
+				"refights": refights, "fights": fights, "slow": slow,
+				"potions": potions, "fight_time": snappedf(fight_time, 0.1),
+			}
+			print("CLIMB ", JSON.stringify(summary))
 	print("BANNERSIM DONE")
 	get_tree().quit(0)
 
@@ -293,6 +358,9 @@ func _fight(job: String, f: int, mode: String) -> void:
 	line["gold_after"] = Game.gold
 	line["potions_after"] = Game.item_count("red_potion")
 	line["floor_after"] = Game.tower_floor
+	line["climb"] = climb_no
+	last_result = result
+	last_line = line
 	print("BANNERSIM ", JSON.stringify(line))
 
 

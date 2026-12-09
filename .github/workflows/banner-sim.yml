@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       experiment:
-        description: "standard, focus (Ilse first vs nearest first) or climb (floors 10-200, planned % gear)"
+        description: "standard, focus (Ilse first vs nearest first), climb (floors 10-200, 12 fights each) or climb100 (100 full climbs per job, split over 4 jobs each)"
         default: standard
 
 env:
@@ -18,10 +18,12 @@ env:
 jobs:
   simulate:
     runs-on: ubuntu-latest
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
         job: [swordsman, mage, archer, acolyte, thief]
+        shard: ${{ fromJSON(inputs.experiment == 'climb100' && '[0, 1, 2, 3]' || '[0]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -38,7 +40,10 @@ jobs:
 
       - name: Fight the Ashen Banner
         run: |
-          timeout 5400 ./godot --headless --path . --fixed-fps 60 -- --banner-sim ${{ matrix.job }} ${{ inputs.experiment }} 2>&1 | tee sim.log || true
+          SHARDS=1
+          if [ "${{ inputs.experiment }}" = "climb100" ]; then SHARDS=4; fi
+          timeout 12600 ./godot --headless --path . --fixed-fps 60 -- --banner-sim ${{ matrix.job }} ${{ inputs.experiment }} shard=${{ matrix.shard }}/$SHARDS 2>&1 | tee sim.log || true
+          echo "Climbs: $(grep -c '^CLIMB {' sim.log)"
           echo "Fights: $(grep -c '^BANNERSIM {' sim.log)"
           grep -E "SCRIPT ERROR|Parse Error|ERROR:" sim.log | sort | uniq -c | head -20 || true
           grep -q "BANNERSIM DONE" sim.log || echo "::warning::The simulation did not finish."

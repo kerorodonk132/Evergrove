@@ -909,6 +909,16 @@ func _banner_sim() -> void:
 		sim.run_focus(jobs)
 	elif "climb" in OS.get_cmdline_user_args():
 		sim.run_climb(jobs)
+	elif "climb100" in OS.get_cmdline_user_args():
+		var shard := 0
+		var shards := 1
+		for a in OS.get_cmdline_user_args():
+			var arg := str(a)
+			if arg.begins_with("shard="):
+				var parts := arg.substr(6).split("/")
+				shard = int(parts[0])
+				shards = maxi(1, int(parts[1]) if parts.size() > 1 else 1)
+		sim.run_full_climbs(jobs, shard, shards)
 	else:
 		sim.run(jobs)
 
@@ -1402,6 +1412,9 @@ func _smoke_test() -> void:
 	if vex != null:
 		interact(vex)
 		await _wait(0.1)
+		# Vex's long text scrolls: every choice stays on screen.
+		var bottom := dialog.opts_scroll.get_global_rect().end.y
+		print("SMOKE: vex dialog fits ", bottom <= dialog.get_viewport_rect().size.y, " (bottom ", int(bottom), " of ", int(dialog.get_viewport_rect().size.y), ", text box ", int(dialog.body_scroll.size.y), ")")
 		dialog.close()
 	var wl_before := Game.mastery_level()
 	var jump_to := Game.tower_best + 10
