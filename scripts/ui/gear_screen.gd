@@ -6,7 +6,11 @@ extends Control
 ## you tap (stats, card socket, a before/after compare, Equip / Insert / Drink).
 
 const H := 426.0
-const SLOT := 72.0
+const SLOT := 58.0
+## Wearable slots (the item's own slot key in Game.equipment).
+const WEAR_SLOTS := ["head", "weapon", "armor", "garment", "shoes", "acc1", "acc2"]
+const TIER_COLORS := {1: Color(0.92, 0.93, 0.97), 2: Color(0.55, 0.95, 0.6), 3: Color(0.5, 0.75, 1.0), 4: Color(0.85, 0.6, 1.0), 5: Color(1.0, 0.8, 0.3)}
+const KEEPSAKE_COLOR := Color(1.0, 0.65, 0.4)
 const TILE := 76.0
 const CARD_COLOR := Color(0.86, 0.74, 1.0)
 const PANEL_BG := Color(0.07, 0.08, 0.12, 0.92)
@@ -14,9 +18,13 @@ const EDGE := Color(0.95, 0.85, 0.55, 0.35)
 const TILE_BG := Color(0.15, 0.16, 0.22)
 const PLAIN_EDGE := Color(0.38, 0.4, 0.5)
 const SLOT_NAMES := {"head": "Head", "weapon": "Weapon", "weapon_card": "Weapon card",
-	"armor": "Armor", "armor_card": "Armor card", "title": "Title"}
+	"armor": "Armor", "armor_card": "Armor card", "title": "Title", "garment": "Garment",
+	"shoes": "Shoes", "acc1": "Accessory", "acc2": "Accessory"}
 const FILTER_NAMES := {"weapon": "Weapons", "armor": "Armor", "head": "Headgear",
-	"weapon_card": "Weapon cards", "armor_card": "Armor cards"}
+	"weapon_card": "Weapon cards", "armor_card": "Armor cards", "garment": "Garments",
+	"shoes": "Shoes", "accessory": "Accessories"}
+## Bag order for gear types.
+const GEAR_ORDER := ["weapon", "armor", "garment", "shoes", "accessory", "head"]
 const COMPARE := [["atk", "Attack"], ["def", "Defense"], ["max_hp", "Max HP"], ["max_sp", "Max SP"],
 	["crit", "Critical"], ["skill_power", "Skill power"], ["aspd", "Attack speed"], ["move_speed", "Move speed"]]
 
@@ -29,6 +37,8 @@ static var bag_tab := "gear"
 ## "" or one of FILTER_NAMES: tapping an empty slot shows only what fits it.
 static var bag_filter := ""
 static var scroll_y := 0
+## Which accessory slot to fill when you tapped an empty one ("" = first free).
+static var acc_target := ""
 
 var doll: PaperDoll
 var bag_scroll: ScrollContainer
@@ -113,7 +123,7 @@ func _check_selection() -> void:
 			var t := str(Data.item(sel).get("type", ""))
 			if t == "":
 				_clear_sel()
-			elif t == "weapon" or t == "armor" or t == "head":
+			elif Data.is_gear(sel):
 				if not Game.owns(sel):
 					_clear_sel()
 			elif Game.item_count(sel) <= 0:
@@ -134,29 +144,30 @@ func _build_left() -> void:
 	var ji: Dictionary = Data.job(Game.job)
 	var name_l := Ui.label("Lv %d  %s  ·  Job Lv %d" % [Game.level, str(ji["name"]), Game.job_level()], 15, Color(1.0, 0.88, 0.55))
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_l.position = Vector2(84.0, 8.0)
-	name_l.size = Vector2(220.0, 22.0)
+	name_l.position = Vector2(72.0, 6.0)
+	name_l.size = Vector2(244.0, 22.0)
 	add_child(name_l)
 	doll = PaperDoll.new()
-	doll.position = Vector2(84.0, 24.0)
-	doll.size = Vector2(220.0, 300.0)
+	doll.position = Vector2(72.0, 22.0)
+	doll.size = Vector2(244.0, 250.0)
+	doll.doll_scale = 3.6
 	if sel_kind == "item" and str(Data.item(sel).get("type", "")) == "head":
 		doll.preview_head = sel
 	add_child(doll)
-	var y := 30.0
-	for s in ["head", "weapon", "weapon_card"]:
+	var y := 8.0
+	for s in ["head", "weapon", "weapon_card", "garment", "acc1"]:
 		_slot(str(s), Vector2(8.0, y))
-		y += SLOT + 26.0
-	y = 30.0
-	for s in ["armor", "armor_card", "title"]:
+		y += SLOT + 24.0
+	y = 8.0
+	for s in ["armor", "armor_card", "shoes", "acc2", "title"]:
 		_slot(str(s), Vector2(388.0 - 8.0 - SLOT, y))
-		y += SLOT + 26.0
-	_stats_strip(Rect2(8.0, 330.0, 372.0, 88.0))
+		y += SLOT + 24.0
+	_stats_strip(Rect2(72.0, 282.0, 244.0, 136.0))
 
 
 func _slot_content(slot: String) -> String:
 	match slot:
-		"head", "weapon", "armor":
+		"head", "weapon", "armor", "garment", "shoes", "acc1", "acc2":
 			return str(Game.equipment.get(slot, ""))
 		"weapon_card", "armor_card":
 			var worn := str(Game.equipment.get(slot.trim_suffix("_card"), ""))
@@ -170,7 +181,7 @@ func _slot(slot: String, pos: Vector2) -> void:
 	var id := _slot_content(slot)
 	var picked := false
 	match slot:
-		"head", "weapon", "armor":
+		"head", "weapon", "armor", "garment", "shoes", "acc1", "acc2":
 			picked = sel_kind == "item" and id != "" and sel == id
 		"weapon_card", "armor_card":
 			picked = sel_kind == "socket" and sel == slot.trim_suffix("_card")
@@ -182,21 +193,21 @@ func _slot(slot: String, pos: Vector2) -> void:
 	add_child(b)
 	if picked:
 		_picked_tile = b
-	if slot == "weapon" or slot == "armor":
-		var r := Game.refine_level(id)
-		if id != "" and r > 0:
-			_badge(b, "+%d" % r, _grade(id), 0)
+	if slot in Data.REFINE_SLOTS:
+		var r := Game.refine_slot(slot)
+		if r > 0:
+			_badge(b, "+%d" % r, Ui.ACCENT, 0)
 	var cap_text := str(SLOT_NAMES[slot])
 	var cap_col := Ui.MUTED
 	if id != "":
 		cap_text = Game.title if slot == "title" else Data.item_name(id)
 		cap_col = Color(1.0, 0.85, 0.4) if slot == "title" else _grade(id)
-	var cap := Ui.label(cap_text, 11, cap_col)
+	var cap := Ui.label(cap_text, 10, cap_col)
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap.clip_text = true
 	cap.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	cap.position = pos + Vector2(-6.0, SLOT + 2.0)
-	cap.size = Vector2(SLOT + 12.0, 18.0)
+	cap.position = pos + Vector2(-6.0, SLOT + 1.0)
+	cap.size = Vector2(SLOT + 12.0, 16.0)
 	add_child(cap)
 
 
@@ -204,10 +215,10 @@ func _stats_strip(r: Rect2) -> void:
 	var p := _panel(r, Color(0.12, 0.13, 0.18, 0.95))
 	var d := Game.derived()
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 4)
-	grid.position = Vector2(14.0, 8.0)
+	grid.position = Vector2(12.0, 8.0)
 	p.add_child(grid)
 	var cells := [
 		["Attack", _num(float(d["atk"]))],
@@ -219,7 +230,7 @@ func _stats_strip(r: Rect2) -> void:
 	]
 	for c in cells:
 		var vb := Ui.vbox(0)
-		vb.custom_minimum_size = Vector2(112.0, 0.0)
+		vb.custom_minimum_size = Vector2(106.0, 0.0)
 		vb.add_child(Ui.label(str(c[0]), 11, Ui.MUTED))
 		vb.add_child(Ui.label(str(c[1]), 16, Ui.TEXT))
 		grid.add_child(vb)
@@ -227,12 +238,13 @@ func _stats_strip(r: Rect2) -> void:
 
 func _on_slot(slot: String) -> void:
 	match slot:
-		"head", "weapon", "armor":
+		"head", "weapon", "armor", "garment", "shoes", "acc1", "acc2":
 			var worn := str(Game.equipment.get(slot, ""))
+			acc_target = slot if slot.begins_with("acc") else ""
 			if worn != "":
 				_pick("item", worn)
 			else:
-				_show_bag("gear", slot)
+				_show_bag("gear", "accessory" if slot.begins_with("acc") else slot)
 		"weapon_card", "armor_card":
 			var base := slot.trim_suffix("_card")
 			if _slot_content(slot) != "":
@@ -300,7 +312,7 @@ func _bag_list() -> Array:
 	match bag_tab:
 		"gear":
 			var wtype := str(Data.job(Game.job)["wtype"])
-			for t in ["weapon", "armor", "head"]:
+			for t in GEAR_ORDER:
 				var tt := str(t)
 				if bag_filter != "" and bag_filter != tt:
 					continue
@@ -309,7 +321,7 @@ func _bag_list() -> Array:
 				for id in ids:
 					var iid := str(id)
 					var usable := tt != "weapon" or str(Data.item(iid).get("wtype", "")) == wtype
-					out.append([iid, "item", 1, str(Game.equipment.get(tt, "")) == iid, usable])
+					out.append([iid, "item", 1, _is_worn(iid), usable])
 		"cards":
 			var ids2: Array = []
 			for c in Game.cards.keys():
@@ -337,11 +349,18 @@ func _gear_rank(id: String) -> float:
 	var info: Dictionary = Data.item(id)
 	var t := str(info.get("type", ""))
 	var r := 0.0
-	if str(Game.equipment.get(t, "")) == id:
+	if _is_worn(id):
 		r += 100000.0
 	if t != "weapon" or str(info.get("wtype", "")) == str(Data.job(Game.job)["wtype"]):
 		r += 50000.0
-	return r + float(info.get("atk", 0)) * 10.0 + float(info.get("def", 0)) * 10.0 + float(Game.refine_level(id))
+	return r + float(info.get("tier", 0)) * 100.0 + float(info.get("pct", 0.0))
+
+
+func _is_worn(id: String) -> bool:
+	for slot in WEAR_SLOTS:
+		if str(Game.equipment.get(slot, "")) == id:
+			return true
+	return false
 
 
 func _bag_cell(e: Array) -> Control:
@@ -356,13 +375,12 @@ func _bag_cell(e: Array) -> Control:
 	vb.add_child(b)
 	if picked:
 		_picked_tile = b
-	var r := Game.refine_level(id) if kind == "item" else 0
-	if r > 0:
-		_badge(b, "+%d" % r, _grade(id), 0)
+	var tier := int(Data.item(id).get("tier", 0)) if kind == "item" else 0
+	if tier > 0:
+		_badge(b, "T%d" % tier, _grade(id), 0)
 	if worn:
 		_badge(b, "E", Ui.GOOD, 1)
-	var t := str(Data.item(id).get("type", ""))
-	if kind == "card" or not (t == "weapon" or t == "armor" or t == "head"):
+	if kind == "card" or not Data.is_gear(id):
 		_badge(b, "x%d" % count, Ui.TEXT, 2)
 	var cap := Ui.label(Data.item_name(id), 11, _grade(id) if usable else Ui.MUTED)
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -508,33 +526,38 @@ func _detail_head(vb: VBoxContainer, icon_id: String, title: String, color: Colo
 func _detail_item(vb: VBoxContainer) -> void:
 	var info: Dictionary = Data.item(sel)
 	var t := str(info.get("type", ""))
-	var ref := Game.refine_level(sel)
-	var gear := t == "weapon" or t == "armor" or t == "head"
-	var title := Data.item_name(sel) + ("  +%d" % ref if ref > 0 else "")
-	_detail_head(vb, sel, title, _grade(sel), _type_line(sel, info), ref if (t == "weapon" or t == "armor") else -1)
+	var gear := Data.is_gear(sel)
+	var refinable := t in Data.REFINE_SLOTS
+	_detail_head(vb, sel, Data.item_name(sel), _grade(sel), _type_line(sel, info), Game.refine_slot(t) if refinable else -1)
 	var job_wtype := str(Data.job(Game.job)["wtype"])
 	var usable := t != "weapon" or str(info.get("wtype", "")) == job_wtype
-	var worn := gear and str(Game.equipment.get(t, "")) == sel
+	var worn := gear and _is_worn(sel)
+	var pct := roundi(float(info.get("pct", 0.0)) * 100.0)
 	match t:
 		"weapon":
-			var wl := Game.weapon_level(sel)
+			vb.add_child(Ui.label("Attack +%d%%" % pct, 18, Ui.TEXT))
+			var m := Game.mastery_level()
 			var bar := Bar.new()
-			bar.frac = float(wl) / float(Game.MAX_WEAPON_LEVEL)
-			bar.text = "Weapon Lv %d / %d" % [wl, Game.MAX_WEAPON_LEVEL]
+			bar.frac = float(m) / float(Game.MAX_WEAPON_LEVEL)
+			bar.text = "%s mastery Lv %d / %d" % [Game.job_name(), m, Game.MAX_WEAPON_LEVEL]
 			bar.custom_minimum_size = Vector2(0.0, 18.0)
 			vb.add_child(bar)
-			var base := float(info.get("atk", 0))
-			var atk := (base + float(ref) * 3.0) * (1.0 + float(wl) * 0.05)
-			vb.add_child(Ui.label("Weapon Attack  %s" % CombatMath.fmt_full(atk), 17, Ui.TEXT))
-			vb.add_child(Ui.label("%d base, +%d refine, +%d%% weapon level" % [int(base), ref * 3, wl * 5], 12, Ui.MUTED, true))
+			vb.add_child(_wrap("Mastery adds Attack +%.1f%% and stays with your job when you change weapons." % (Game.mastery_bonus() * 100.0), 12, Ui.MUTED))
 		"armor":
-			var base_def := int(info.get("def", 0))
-			vb.add_child(Ui.label("Defense  %d" % (base_def + ref * 2), 17, Ui.TEXT))
-			vb.add_child(Ui.label("%d base, +%d refine" % [base_def, ref * 2], 12, Ui.MUTED))
+			vb.add_child(Ui.label("Damage taken -%d%%" % pct, 18, Ui.TEXT))
+		"garment":
+			vb.add_child(Ui.label("Max HP +%d%%" % pct, 18, Ui.TEXT))
+		"shoes":
+			vb.add_child(Ui.label("Move speed +%d%%" % pct, 18, Ui.TEXT))
 		"head":
 			vb.add_child(Ui.label("Looks only: no stats.", 14, Ui.MUTED))
+		"accessory":
+			pass
 		_:
 			vb.add_child(Ui.label("In bag: %d" % Game.item_count(sel), 15, Ui.TEXT))
+	if refinable:
+		var r := Game.refine_slot(t)
+		vb.add_child(_wrap("%s slot +%d: %s. Gaspar refines slots, so it carries over to whatever you wear here." % [t.capitalize(), r, "+%d%% more" % r if r > 0 else "not refined yet"], 12, Ui.MUTED))
 	if t == "weapon" or t == "armor":
 		var card := str(Game.slotted.get(sel, ""))
 		var row := Ui.hbox(8)
@@ -547,24 +570,32 @@ func _detail_item(vb: VBoxContainer) -> void:
 		row.add_child(cl)
 		if card != "":
 			vb.add_child(_wrap(str(Data.card(card).get("desc", "")), 12, CARD_COLOR.darkened(0.1)))
-	vb.add_child(_wrap(str(info.get("desc", "")), 13, Ui.MUTED))
-	if gear and usable and not worn:
+	vb.add_child(_wrap(str(info.get("desc", "")), 13, Ui.TEXT if t == "accessory" else Ui.MUTED))
+	var acc_full := t == "accessory" and not worn and str(Game.equipment.get("acc1", "")) != "" and str(Game.equipment.get("acc2", "")) != ""
+	if gear and usable and not worn and not acc_full:
 		var cmp := Game.gear_compare(sel)
 		_compare(vb, cmp[0], cmp[1], "If you wear it")
 	var buttons := Ui.hbox(8)
 	vb.add_child(buttons)
 	if gear:
-		if worn and t == "head":
-			buttons.add_child(_small_button("Take off", Game.unequip_head))
-		elif worn:
-			buttons.add_child(Ui.label("Wearing it", 14, Ui.GOOD))
-			var card2 := str(Game.slotted.get(sel, ""))
-			if card2 != "":
-				buttons.add_child(_small_button("Remove card", _remove_card.bind(sel, card2)))
+		if worn:
+			var slot := _worn_slot(sel)
+			if Game.can_unequip(slot):
+				buttons.add_child(_small_button("Take off", _take_off.bind(slot)))
 			else:
-				buttons.add_child(_small_button("Insert card", _show_bag.bind("cards", t + "_card")))
+				buttons.add_child(Ui.label("Wearing it", 14, Ui.GOOD))
+			if t == "weapon" or t == "armor":
+				var card2 := str(Game.slotted.get(sel, ""))
+				if card2 != "":
+					buttons.add_child(_small_button("Remove card", _remove_card.bind(sel, card2)))
+				else:
+					buttons.add_child(_small_button("Insert card", _show_bag.bind("cards", t + "_card")))
+		elif acc_full:
+			# Both accessory slots are full: choose which one to swap.
+			buttons.add_child(_small_button("Swap left", _equip_to.bind(sel, "acc1")))
+			buttons.add_child(_small_button("Swap right", _equip_to.bind(sel, "acc2")))
 		elif usable:
-			buttons.add_child(_small_button("Equip", _equip.bind(sel)))
+			buttons.add_child(_small_button("Equip", _equip_to.bind(sel, acc_target)))
 		else:
 			var b := _small_button("%s only" % _jobs_for(str(info.get("wtype", ""))), _equip.bind(sel))
 			b.disabled = true
@@ -572,6 +603,13 @@ func _detail_item(vb: VBoxContainer) -> void:
 	elif sel == "red_potion":
 		buttons.add_child(_small_button("Drink", _drink))
 	buttons.add_child(_small_button("Close", _close_detail))
+
+
+func _worn_slot(id: String) -> String:
+	for slot in WEAR_SLOTS:
+		if str(Game.equipment.get(slot, "")) == id:
+			return str(slot)
+	return ""
 
 
 func _detail_card(vb: VBoxContainer, card_id: String, in_item: String) -> void:
@@ -660,10 +698,21 @@ func _compare(vb: VBoxContainer, before: Dictionary, after: Dictionary, header: 
 # ---------------------------------------------------------------- actions
 
 func _equip(id: String) -> void:
-	var cmp := Game.gear_compare(id)
-	Game.equip(id)
+	_equip_to(id, "")
+
+
+## Accessories go into `slot` ("acc1"/"acc2"; "" = first free one).
+func _equip_to(id: String, slot: String) -> void:
+	var before := Game.derived()
+	Game.equip(id, slot)
+	acc_target = ""
 	Sfx.play("pickup")
-	Game.toast.emit("Equipped %s%s" % [Data.item_name(id), _short_diff(cmp[0], cmp[1])], Ui.GOOD)
+	Game.toast.emit("Equipped %s%s" % [Data.item_name(id), _short_diff(before, Game.derived())], Ui.GOOD)
+
+
+func _take_off(slot: String) -> void:
+	Game.unequip(slot)
+	Sfx.play("pop")
 
 
 func _insert(item_id: String, card_id: String) -> void:
@@ -780,21 +829,25 @@ func _grade_for_refine(r: int) -> Color:
 	return Ui.TEXT
 
 
-## Name colour: cards purple, hats pink, weapons and armor by refine level.
+## Name colour: cards purple, hats pink, keepsakes orange, tiered gear by
+## tier (T1 white, T2 green, T3 blue, T4 purple, T5 gold).
 func _grade(id: String) -> Color:
 	if Data.CARDS.has(id):
 		return CARD_COLOR
-	var t := str(Data.item(id).get("type", ""))
+	var info: Dictionary = Data.item(id)
+	var t := str(info.get("type", ""))
 	if t == "head":
 		return Color(1.0, 0.75, 0.85)
-	if t != "weapon" and t != "armor":
-		return Ui.TEXT
-	return _grade_for_refine(Game.refine_level(id))
+	if t == "accessory":
+		return KEEPSAKE_COLOR
+	if info.has("tier"):
+		return TIER_COLORS.get(int(info["tier"]), Ui.TEXT)
+	return Ui.TEXT
 
 
 func _edge(id: String) -> Color:
 	var g := _grade(id)
-	if g == Ui.TEXT:
+	if g == Ui.TEXT or g == TIER_COLORS[1]:
 		return PLAIN_EDGE
 	return g.darkened(0.15)
 
@@ -803,9 +856,15 @@ func _type_line(id: String, info: Dictionary) -> String:
 	match str(info.get("type", "")):
 		"weapon":
 			var wt := str(info.get("wtype", ""))
-			return "%s  ·  %s" % [wt.capitalize(), _jobs_for(wt)]
+			return "Tier %d %s  ·  %s" % [int(info.get("tier", 1)), wt, _jobs_for(wt)]
 		"armor":
-			return "Armor  ·  any job"
+			return "Tier %d armor  ·  any job" % int(info.get("tier", 1))
+		"garment":
+			return "Tier %d garment  ·  any job" % int(info.get("tier", 1))
+		"shoes":
+			return "Tier %d shoes  ·  any job" % int(info.get("tier", 1))
+		"accessory":
+			return "Keepsake  ·  dropped by the Ashen Banner"
 		"head":
 			return "Headgear  ·  any job"
 		"use":

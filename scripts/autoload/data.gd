@@ -141,31 +141,103 @@ var ITEMS := {
 		"desc": "Sticky. Merchants buy it."},
 	"ore": {"name": "Bright Ore", "type": "material", "sell": 10,
 		"desc": "Used by the blacksmith to refine gear."},
+	# Gear stats are percentages (the gear list): "pct" is the item's bonus,
+	# 0.07 = 7%. Weapons add Attack, armor cuts damage taken, garments add
+	# Max HP and shoes add move speed. "tier" 1-5; tiers 3-5 are crafted by
+	# Gaspar ("craft": [gold, ore]) after your first clear of floor "unlock".
 	# Weapons: "wtype" decides which job can use them.
-	"training_sword": {"name": "Training Sword", "type": "weapon", "wtype": "sword", "atk": 12, "slots": 1,
+	"training_sword": {"name": "Training Sword", "type": "weapon", "wtype": "sword", "tier": 1, "pct": 0.01, "slots": 1,
 		"desc": "Light and honest."},
-	"iron_sword": {"name": "Iron Sword", "type": "weapon", "wtype": "sword", "atk": 24, "slots": 1, "price": 260,
+	"iron_sword": {"name": "Iron Sword", "type": "weapon", "wtype": "sword", "tier": 2, "pct": 0.04, "slots": 1, "price": 260,
 		"desc": "A real blade from Pim's stall."},
-	"apprentice_staff": {"name": "Apprentice Staff", "type": "weapon", "wtype": "staff", "atk": 10, "slots": 1,
+	"tidesteel_sword": {"name": "Tidesteel Sword", "type": "weapon", "wtype": "sword", "tier": 3, "pct": 0.07, "slots": 1, "craft": [4000, 6], "unlock": 40,
+		"desc": "Forged from steel that sank in the Sunken Garden. Always cool to the touch."},
+	"gravewarden_blade": {"name": "Gravewarden Blade", "type": "weapon", "wtype": "sword", "tier": 4, "pct": 0.11, "slots": 1, "craft": [12000, 12], "unlock": 100,
+		"desc": "Carried by the catacomb wardens. It hums near the restless dead."},
+	"bannerbreaker": {"name": "Bannerbreaker", "type": "weapon", "wtype": "sword", "tier": 5, "pct": 0.15, "slots": 1, "craft": [30000, 18], "unlock": 160,
+		"desc": "Gaspar's finest. Made to cut through the Ashen Banner."},
+	"apprentice_staff": {"name": "Apprentice Staff", "type": "weapon", "wtype": "staff", "tier": 1, "pct": 0.01, "slots": 1,
 		"desc": "Still smells of the academy."},
-	"oak_staff": {"name": "Oak Staff", "type": "weapon", "wtype": "staff", "atk": 21, "slots": 1, "price": 260,
+	"oak_staff": {"name": "Oak Staff", "type": "weapon", "wtype": "staff", "tier": 2, "pct": 0.04, "slots": 1, "price": 260,
 		"desc": "Old oak with a humming crystal."},
-	"short_bow": {"name": "Short Bow", "type": "weapon", "wtype": "bow", "atk": 11, "slots": 1,
+	"tidecaller_staff": {"name": "Tidecaller Staff", "type": "weapon", "wtype": "staff", "tier": 3, "pct": 0.07, "slots": 1, "craft": [4000, 6], "unlock": 40,
+		"desc": "A pearl that remembers the tide sits in its crook."},
+	"gravelight_staff": {"name": "Gravelight Staff", "type": "weapon", "wtype": "staff", "tier": 4, "pct": 0.11, "slots": 1, "craft": [12000, 12], "unlock": 100,
+		"desc": "Its pale flame lit the way out of the catacombs."},
+	"ashen_scepter": {"name": "Ashen Scepter", "type": "weapon", "wtype": "staff", "tier": 5, "pct": 0.15, "slots": 1, "craft": [30000, 18], "unlock": 160,
+		"desc": "Ember-glass from the Ashen Barracks. Warm, and a little angry."},
+	"short_bow": {"name": "Short Bow", "type": "weapon", "wtype": "bow", "tier": 1, "pct": 0.01, "slots": 1,
 		"desc": "Good for rabbits. And Mochis."},
-	"hunter_bow": {"name": "Hunter Bow", "type": "weapon", "wtype": "bow", "atk": 22, "slots": 1, "price": 260,
+	"hunter_bow": {"name": "Hunter Bow", "type": "weapon", "wtype": "bow", "tier": 2, "pct": 0.04, "slots": 1, "price": 260,
 		"desc": "A long, quiet bow."},
-	"wooden_mace": {"name": "Wooden Mace", "type": "weapon", "wtype": "mace", "atk": 11, "slots": 1,
+	"tidereed_bow": {"name": "Tidereed Bow", "type": "weapon", "wtype": "bow", "tier": 3, "pct": 0.07, "slots": 1, "craft": [4000, 6], "unlock": 40,
+		"desc": "Bent from a reed that grew under water. Springy."},
+	"gravestring_bow": {"name": "Gravestring Bow", "type": "weapon", "wtype": "bow", "tier": 4, "pct": 0.11, "slots": 1, "craft": [12000, 12], "unlock": 100,
+		"desc": "The string never snaps. Nobody knows what it's made of."},
+	"ashen_longbow": {"name": "Ashen Longbow", "type": "weapon", "wtype": "bow", "tier": 5, "pct": 0.15, "slots": 1, "craft": [30000, 18], "unlock": 160,
+		"desc": "Arrows leave a trail of sparks."},
+	"wooden_mace": {"name": "Wooden Mace", "type": "weapon", "wtype": "mace", "tier": 1, "pct": 0.01, "slots": 1,
 		"desc": "Blessed, probably."},
-	"iron_mace": {"name": "Iron Mace", "type": "weapon", "wtype": "mace", "atk": 23, "slots": 1, "price": 260,
+	"iron_mace": {"name": "Iron Mace", "type": "weapon", "wtype": "mace", "tier": 2, "pct": 0.04, "slots": 1, "price": 260,
 		"desc": "Heavy enough to make a point."},
-	"rusty_dagger": {"name": "Rusty Dagger", "type": "weapon", "wtype": "dagger", "atk": 9, "slots": 1,
+	"pearl_mace": {"name": "Pearl Mace", "type": "weapon", "wtype": "mace", "tier": 3, "pct": 0.07, "slots": 1, "craft": [4000, 6], "unlock": 40,
+		"desc": "A giant pearl on a handle. Surprisingly holy."},
+	"gravebell_mace": {"name": "Gravebell Mace", "type": "weapon", "wtype": "mace", "tier": 4, "pct": 0.11, "slots": 1, "craft": [12000, 12], "unlock": 100,
+		"desc": "Rings like a funeral bell. The undead hate it."},
+	"ashen_warhammer": {"name": "Ashen Warhammer", "type": "weapon", "wtype": "mace", "tier": 5, "pct": 0.15, "slots": 1, "craft": [30000, 18], "unlock": 160,
+		"desc": "Blessed in the barracks forge. Hits like a sermon."},
+	"rusty_dagger": {"name": "Rusty Dagger", "type": "weapon", "wtype": "dagger", "tier": 1, "pct": 0.01, "slots": 1,
 		"desc": "Quick, if not pretty."},
-	"twin_daggers": {"name": "Twin Daggers", "type": "weapon", "wtype": "dagger", "atk": 19, "slots": 1, "price": 260,
+	"twin_daggers": {"name": "Twin Daggers", "type": "weapon", "wtype": "dagger", "tier": 2, "pct": 0.04, "slots": 1, "price": 260,
 		"desc": "A matched pair. Very fast."},
-	"cloth_tunic": {"name": "Cloth Tunic", "type": "armor", "def": 3, "slots": 1,
+	"tidefang_daggers": {"name": "Tidefang Daggers", "type": "weapon", "wtype": "dagger", "tier": 3, "pct": 0.07, "slots": 1, "craft": [4000, 6], "unlock": 40,
+		"desc": "Eel-tooth blades from the Sunken Garden."},
+	"gravewhisper_daggers": {"name": "Gravewhisper Daggers", "type": "weapon", "wtype": "dagger", "tier": 4, "pct": 0.11, "slots": 1, "craft": [12000, 12], "unlock": 100,
+		"desc": "They make no sound at all."},
+	"ashen_fangs": {"name": "Ashen Fangs", "type": "weapon", "wtype": "dagger", "tier": 5, "pct": 0.15, "slots": 1, "craft": [30000, 18], "unlock": 160,
+		"desc": "A pair of black blades with ember edges."},
+	# Armor (any job): cuts the damage you take.
+	"cloth_tunic": {"name": "Cloth Tunic", "type": "armor", "tier": 1, "pct": 0.01, "slots": 1,
 		"desc": "Comfy. Not very protective."},
-	"leather_vest": {"name": "Leather Vest", "type": "armor", "def": 8, "slots": 1, "price": 220,
+	"leather_vest": {"name": "Leather Vest", "type": "armor", "tier": 2, "pct": 0.04, "slots": 1, "price": 220,
 		"desc": "Sturdy leather with one card slot."},
+	"tidescale_mail": {"name": "Tidescale Mail", "type": "armor", "tier": 3, "pct": 0.07, "slots": 1, "craft": [4000, 6], "unlock": 40,
+		"desc": "Fish-scale plates that shed blows like water."},
+	"gravewarden_plate": {"name": "Gravewarden Plate", "type": "armor", "tier": 4, "pct": 0.11, "slots": 1, "craft": [12000, 12], "unlock": 100,
+		"desc": "Bone-white plate from the catacomb wardens."},
+	"ashen_banner_coat": {"name": "Ashen Banner Coat", "type": "armor", "tier": 5, "pct": 0.15, "slots": 1, "craft": [30000, 18], "unlock": 160,
+		"desc": "Cut like the Banner's own coats. They'll recognise it."},
+	# Garments (any job): more Max HP.
+	"travelers_cape": {"name": "Traveler's Cape", "type": "garment", "tier": 2, "pct": 0.04, "price": 300,
+		"desc": "Keeps the rain off and the scrapes shallow."},
+	"tidecloak": {"name": "Tidecloak", "type": "garment", "tier": 3, "pct": 0.07, "craft": [2000, 3], "unlock": 40,
+		"desc": "Sea-green and always a little damp."},
+	"gravecloak": {"name": "Gravecloak", "type": "garment", "tier": 4, "pct": 0.11, "craft": [6000, 6], "unlock": 100,
+		"desc": "Heavy, grey and very warm."},
+	"ashen_mantle": {"name": "Ashen Mantle", "type": "garment", "tier": 5, "pct": 0.15, "craft": [15000, 9], "unlock": 160,
+		"desc": "Smells faintly of smoke. In a good way."},
+	# Shoes (any job): faster on your feet.
+	"sturdy_boots": {"name": "Sturdy Boots", "type": "shoes", "tier": 2, "pct": 0.04, "price": 300,
+		"desc": "Broken in already."},
+	"tidewalkers": {"name": "Tidewalkers", "type": "shoes", "tier": 3, "pct": 0.07, "craft": [2000, 3], "unlock": 40,
+		"desc": "Never slip, even on wet stone."},
+	"gravestep_boots": {"name": "Gravestep Boots", "type": "shoes", "tier": 4, "pct": 0.11, "craft": [6000, 6], "unlock": 100,
+		"desc": "Quiet soles for quiet halls."},
+	"ashen_greaves": {"name": "Ashen Greaves", "type": "shoes", "tier": 5, "pct": 0.15, "craft": [15000, 9], "unlock": 160,
+		"desc": "March like the Banner does."},
+	# Accessories: keepsakes dropped by the Ashen Banner. Two slots, no doubles.
+	"garricks_signet": {"name": "Garrick's Signet", "type": "accessory", "member": "swordsman",
+		"desc": "Garrick's ring. Max HP +10%."},
+	"wrens_prism": {"name": "Wren's Prism", "type": "accessory", "member": "mage",
+		"desc": "Wren's focusing prism. Skill power +12%."},
+	"ilses_rosary": {"name": "Ilse's Rosary", "type": "accessory", "member": "priest",
+		"desc": "Ilse's prayer beads. Max SP +15%, SP regen +15%."},
+	"veys_fang": {"name": "Vey's Fang", "type": "accessory", "member": "assassin",
+		"desc": "A tooth on a cord. Critical +5%."},
+	"dorrans_charm": {"name": "Dorran's Charm", "type": "accessory", "member": "paladin",
+		"desc": "A little shield charm. Damage taken -8%."},
+	"corvins_seal": {"name": "Corvin's Seal", "type": "accessory", "member": "leader",
+		"desc": "The Marshal's own seal. Damage +10%."},
 	"flower_hat": {"name": "Flower Hat", "type": "head", "price": 60,
 		"desc": "Looks only. Very cute."},
 	"mochi_crown": {"name": "Mochi Crown", "type": "head",
@@ -393,7 +465,7 @@ const ACHIEVEMENTS := [
 	{"id": "all_jobs", "name": "All-Rounder", "desc": "Master all five jobs.", "title": "Grandmaster"},
 	{"id": "collector", "name": "Collector", "desc": "Find 5 different cards.", "title": "Collector"},
 	{"id": "full_album", "name": "Complete Album", "desc": "Find every card.", "title": "Curator"},
-	{"id": "shiny", "name": "Shiny", "desc": "Refine a piece of gear to +5.", "title": "Polished"},
+	{"id": "shiny", "name": "Shiny", "desc": "Refine a gear slot to +5 at Gaspar's.", "title": "Polished"},
 	{"id": "floor_10", "name": "Climber", "desc": "Clear Nether Tower floor 10.", "title": "Climber"},
 	{"id": "floor_50", "name": "Sky Walker", "desc": "Clear Nether Tower floor 50.", "title": "Sky Walker"},
 	{"id": "floor_100", "name": "Cloud Breaker", "desc": "Clear Nether Tower floor 100.", "title": "Cloud Breaker"},
@@ -409,7 +481,7 @@ const ACHIEVEMENTS := [
 	{"id": "level_500", "name": "Legend", "desc": "Reach the level cap, 500.", "title": "Legend"},
 	{"id": "million", "name": "Heavy Hitter", "desc": "Deal 1,000,000 damage in one hit.", "title": "Heavy Hitter"},
 	{"id": "billion", "name": "Earthshaker", "desc": "Deal 1,000,000,000 damage in one hit.", "title": "Earthshaker"},
-	{"id": "weapon_100", "name": "Weapon Bond", "desc": "Raise a weapon to weapon level 100.", "title": "Weaponmaster"},
+	{"id": "weapon_100", "name": "Weapon Bond", "desc": "Raise a job's weapon mastery to 100.", "title": "Weaponmaster"},
 ]
 
 var ELEMENT_COLORS := {
@@ -434,6 +506,24 @@ func monster(id: String) -> Dictionary:
 
 func item(id: String) -> Dictionary:
 	return ITEMS.get(id, {})
+
+
+## Item types you wear (one of each is owned, not stacked).
+const GEAR_TYPES := ["weapon", "armor", "head", "garment", "shoes", "accessory"]
+## Slots that Gaspar refines (+1% to that slot's stat per level).
+const REFINE_SLOTS := ["weapon", "armor", "garment", "shoes"]
+
+
+func is_gear(id: String) -> bool:
+	return str(item(id).get("type", "")) in GEAR_TYPES
+
+
+## The keepsake each Ashen Banner member drops.
+func keepsake_for(role: String) -> String:
+	for id in ITEMS:
+		if str(ITEMS[id].get("member", "")) == role:
+			return str(id)
+	return ""
 
 
 func card(id: String) -> Dictionary:

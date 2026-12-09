@@ -629,7 +629,7 @@ func _talk_elder(npc: Npc) -> void:
 		open_dialog("Elder Mira", "You did it! The King Mochi is napping again and our gardens are safe.\n\nTake this: 200 gold and 3 Red Potions. Tansybrook is proud of you.", [{"text": "Thank you!"}])
 		return
 	if Game.quest_done:
-		open_dialog("Elder Mira", "Our hero! Gaspar can refine your sword with Bright Ore, and Pim always has potions. The Grove is open if you want a rematch.", [{"text": "Bye"}])
+		open_dialog("Elder Mira", "Our hero! Gaspar refines gear and forges new pieces as you climb, and Pim always has potions. The Grove is open if you want a rematch.", [{"text": "Bye"}])
 		return
 	var body := "Welcome, young %s. The King Mochi has woken in the Grove east of Mochi Meadow, and his children are squashing our gardens.\n\nGrow strong in the Meadow, then defeat the King. Level 6 is wise, and Brann by the fountain is looking for work. Guild Master Lio can teach you other jobs." % Game.job_name()
 	open_dialog("Elder Mira", body, [
@@ -652,7 +652,7 @@ func _talk_merchant() -> void:
 	var options: Array = []
 	options.append({"text": "Buy Red Potion (25 g)", "action": _buy.bind("red_potion", 1, 25), "disabled": Game.gold < 25})
 	options.append({"text": "Buy 5 Red Potions (115 g)", "action": _buy.bind("red_potion", 5, 115), "disabled": Game.gold < 115})
-	for id in [str(Data.job(Game.job)["upgrade"]), "leather_vest", "flower_hat"]:
+	for id in [str(Data.job(Game.job)["upgrade"]), "leather_vest", "travelers_cape", "sturdy_boots", "flower_hat"]:
 		var item_id := str(id)
 		if not Game.owns(item_id):
 			var price := int(Data.item(item_id).get("price", 0))
@@ -666,9 +666,8 @@ func _talk_merchant() -> void:
 func _buy(item_id: String, count: int, price: int) -> void:
 	if Game.spend_gold(price):
 		Game.add_item(item_id, count)
-		var t := str(Data.item(item_id).get("type", ""))
-		if t == "weapon" or t == "armor" or t == "head":
-			Game.toast.emit("Bought %s. Wear it from the menu (Equipment)." % Data.item_name(item_id), Ui.GOOD)
+		if Data.is_gear(item_id):
+			Game.toast.emit("Bought %s. Wear it from the menu (Bag tab)." % Data.item_name(item_id), Ui.GOOD)
 		else:
 			Game.toast.emit("Bought %d %s." % [count, Data.item_name(item_id)], Ui.GOOD)
 	_talk_merchant()
@@ -685,36 +684,86 @@ func _sell_goo() -> void:
 
 func _talk_smith() -> void:
 	var options: Array = []
-	var lines := "Bring me Bright Ore and gold and I'll refine your gear. A failed refine never breaks anything, and each failure makes the next try more likely.\n\nYou have %d ore and %d gold." % [Game.item_count("ore"), Game.gold]
-	for slot in ["weapon", "armor"]:
-		var item_id := str(Game.equipment.get(str(slot), ""))
-		if item_id == "":
-			continue
-		var lvl := Game.refine_level(item_id)
+	var lines := "I refine gear slots, not single items: whatever you wear in a refined slot gets the bonus, +1%% a level. A failed refine never breaks anything, and each failure makes the next try more likely.\n\nYou have %d ore and %s gold." % [Game.item_count("ore"), CombatMath.fmt_full(float(Game.gold))]
+	options.append({"text": "Craft new gear", "action": _talk_smith_craft})
+	for slot in Data.REFINE_SLOTS:
+		var sl := str(slot)
+		var lvl := Game.refine_slot(sl)
+		var slot_name := sl.capitalize()
 		if lvl >= Game.MAX_REFINE:
-			options.append({"text": "%s is at +%d (max in demo)" % [Data.item_name(item_id), lvl], "disabled": true})
+			options.append({"text": "%s slot is at +%d (max)" % [slot_name, lvl], "disabled": true})
 			continue
-		var ore := Game.refine_cost_ore(item_id)
-		var gold := Game.refine_cost_gold(item_id)
+		var ore := Game.refine_cost_ore(sl)
+		var gold := Game.refine_cost_gold(sl)
 		var can := Game.item_count("ore") >= ore and Game.gold >= gold
 		options.append({
-			"text": "Refine %s +%d → +%d  (%d%%, %d ore, %d g)" % [Data.item_name(item_id), lvl, lvl + 1, Game.refine_chance(item_id), ore, gold],
-			"action": _refine.bind(item_id),
+			"text": "Refine %s slot +%d → +%d  (%d%%, %d ore, %d g)" % [slot_name, lvl, lvl + 1, Game.refine_chance(sl), ore, gold],
+			"action": _refine.bind(sl),
 			"disabled": not can,
 		})
 	options.append({"text": "Bye"})
 	open_dialog("Gaspar the Smith", lines, options)
 
 
-func _refine(item_id: String) -> void:
-	var result := Game.try_refine(item_id)
+## The best gear Gaspar can make for each slot right now (one line per slot).
+func _talk_smith_craft() -> void:
+	var options: Array = []
+	var best := {}
+	for id in Game.craftable():
+		var info: Dictionary = Data.item(str(id))
+		if not Game.craft_unlocked(str(id)):
+			continue
+		var t := str(info["type"])
+		if not best.has(t) or int(info["tier"]) > int(Data.item(str(best[t])).get("tier", 0)):
+			best[t] = str(id)
+	for t in ["weapon", "armor", "garment", "shoes"]:
+		if not best.has(t):
+			continue
+		var id := str(best[t])
+		var cost: Array = Data.item(id)["craft"]
+		var can := Game.gold >= int(cost[0]) and Game.item_count("ore") >= int(cost[1])
+		options.append({
+			"text": "%s (+%d%%)  %s g, %d ore" % [Data.item_name(id), roundi(float(Data.item(id)["pct"]) * 100.0), CombatMath.fmt_full(float(cost[0])), int(cost[1])],
+			"action": _craft.bind(id),
+			"disabled": not can,
+		})
+	var next_floor := 0
+	for f in [40, 100, 160]:
+		if Game.tower_best < int(f):
+			next_floor = int(f)
+			break
+	var lines := "Tell me what you need."
+	if options.is_empty():
+		lines = "Nothing new to make for you yet."
+	if next_floor > 0:
+		lines += "\n\nClear floor %d of the Nether Tower and I can forge the next tier." % next_floor
+	options.append({"text": "Back", "action": _talk_smith})
+	open_dialog("Gaspar the Smith", lines, options)
+
+
+func _craft(id: String) -> void:
+	match Game.craft(id):
+		"ok":
+			Sfx.play("fanfare")
+			Game.toast.emit("Gaspar made you %s! Wear it from the Bag tab." % Data.item_name(id), Ui.GOOD)
+			if player != null:
+				Fx.burst(player.global_position, Color(1.0, 0.85, 0.3), 60.0, 0.5)
+		"cost":
+			Game.toast.emit("Not enough gold or ore.", Ui.BAD)
+		_:
+			Game.toast.emit("Gaspar can't make that yet.", Ui.BAD)
+	_talk_smith_craft()
+
+
+func _refine(slot: String) -> void:
+	var result := Game.try_refine(slot)
 	match result:
 		"success":
-			Game.toast.emit("Success! %s is now +%d." % [Data.item_name(item_id), Game.refine_level(item_id)], Ui.GOOD)
+			Game.toast.emit("Success! Your %s slot is now +%d." % [slot.capitalize(), Game.refine_slot(slot)], Ui.GOOD)
 			if player != null:
 				Fx.burst(player.global_position, Color(1.0, 0.85, 0.3), 60.0, 0.5)
 		"fail":
-			Game.toast.emit("It didn't take. Nothing was lost, and the next try is %d%% likely." % Game.refine_chance(item_id), Color(1.0, 0.75, 0.5))
+			Game.toast.emit("It didn't take. Nothing was lost, and the next try is %d%% likely." % Game.refine_chance(slot), Color(1.0, 0.75, 0.5))
 		"cost":
 			Game.toast.emit("Not enough ore or gold.", Ui.BAD)
 	_talk_smith()
@@ -767,7 +816,7 @@ func _talk_keeper() -> void:
 	options.append({"text": "Start at floor 1  (Lv %d)" % GameMap.floor_level(1), "action": _set_tower_floor.bind(1, 1)})
 	if Game.tower_best > 0:
 		# Risk you choose: jump ahead for more XP. Skipped floors still count
-		# towards weapon levels once you clear the floor you jumped to.
+		# towards weapon mastery once you clear the floor you jumped to.
 		var seen := {}
 		for r in GameMap.ROUTES:
 			var step := int(r)
@@ -782,7 +831,7 @@ func _talk_keeper() -> void:
 		if Game.tower_best >= GameMap.TOWER_TOP_FLOOR:
 			options.append({"text": "Return to the top floor %d" % GameMap.TOWER_TOP_FLOOR, "action": _set_tower_floor.bind(GameMap.TOWER_TOP_FLOOR, 1)})
 	options.append({"text": "Bye"})
-	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are a few levels higher than the last, and every 10 floors the tower changes into a new biome with its own monsters. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Careful: if they beat you, you lose half your gold and all your potions, and start again from floor 1. Every 40 floors the monsters (and the Banner) learn a new trick.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon levels for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s)." % [GameMap.TOWER_TOP_FLOOR, Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
+	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are a few levels higher than the last, and every 10 floors the tower changes into a new biome with its own monsters. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Careful: if they beat you, you lose half your gold and all your potions, and start again from floor 1. Every 40 floors the monsters (and the Banner) learn a new trick. The Banner wears the gear you're expected to have by then, so visit Gaspar: he forges new gear after floors 40, 100 and 160.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon mastery for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s)." % [GameMap.TOWER_TOP_FLOOR, Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
 	open_dialog("Nether Keeper Vex", body, options)
 
 
@@ -926,6 +975,57 @@ func _smoke_exit_sealed() -> bool:
 	return false
 
 
+## Gaspar: crafting unlocks with tower floors, and refine belongs to the slot.
+func _smoke_smith() -> void:
+	var best := Game.tower_best
+	Game.tower_best = 0
+	var locked := Game.craft("tidesteel_sword")
+	Game.tower_best = 200
+	Game.gold += 200000
+	Game.add_item("ore", 200)
+	var job_before := Game.job
+	Game.change_job("swordsman")
+	var made: Array = []
+	for id in ["tidesteel_sword", "bannerbreaker", "ashen_banner_coat", "ashen_mantle", "ashen_greaves"]:
+		if Game.craft(str(id)) == "ok":
+			made.append(id)
+	_talk_smith()
+	await _wait(0.05)
+	_talk_smith_craft()
+	await _wait(0.05)
+	dialog.close()
+	var atk_before := float(Game.derived()["atk"])
+	Game.equip("bannerbreaker")
+	var atk_after := float(Game.derived()["atk"])
+	Game.refine["weapon"] = 0
+	for i in 12:
+		Game.try_refine("weapon")
+	var slot_lv := Game.refine_slot("weapon")
+	Game.equip("iron_sword")
+	var kept := Game.refine_slot("weapon") == slot_lv
+	print("SMOKE: smith locked ", locked, " made ", made.size(), "/5, bannerbreaker atk x", snappedf(atk_after / atk_before, 0.01), " weapon slot +", slot_lv, " kept after swap ", kept, " craftable now ", Game.craftable().size())
+	Game.tower_best = best
+	Game.change_job(job_before)
+
+
+## A save from before v0.11: weapon levels per weapon and refine per item
+## become job mastery and slot refine.
+func _smoke_old_save() -> void:
+	var f := FileAccess.open(Game.SAVE_PATH, FileAccess.READ)
+	var data: Dictionary = JSON.parse_string(f.get_as_text())
+	f.close()
+	data["version"] = 1
+	data.erase("mastery")
+	data["weapon_levels"] = {"iron_sword": 37, "oak_staff": 12}
+	data["refine"] = {"iron_sword": 4, "leather_vest": 2}
+	data["equipment"] = {"weapon": "iron_sword", "armor": "leather_vest", "head": ""}
+	f = FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(data))
+	f.close()
+	var ok := Game.load_game()
+	print("SMOKE: old save ok ", ok, " mastery sword ", Game.mastery_level("swordsman"), " staff ", Game.mastery_level("mage"), " refine weapon +", Game.refine_slot("weapon"), " armor +", Game.refine_slot("armor"), " slots ", Game.equipment.size())
+
+
 func _gear_screen() -> GearScreen:
 	for c in menu.content.get_children():
 		if c is GearScreen:
@@ -940,6 +1040,8 @@ func _smoke_bag() -> void:
 	Game.add_item("hunter_bow")
 	Game.add_card("fire_mochi_card")
 	Game.add_card("pebblet_card")
+	for gear_id in ["travelers_cape", "sturdy_boots", "garricks_signet", "wrens_prism", "veys_fang"]:
+		Game.add_item(gear_id)
 	await _wait(0.05)
 	if _gear_screen() == null:
 		print("SMOKE: bag screen missing")
@@ -947,9 +1049,26 @@ func _smoke_bag() -> void:
 	for t in ["gear", "cards", "items"]:
 		_gear_screen()._set_bag_tab(str(t))
 		await _wait(0.03)
-	for s in ["head", "weapon", "weapon_card", "armor", "armor_card", "title"]:
+	for s in ["head", "weapon", "weapon_card", "garment", "acc1", "armor", "armor_card", "shoes", "acc2", "title"]:
 		_gear_screen()._on_slot(str(s))
 		await _wait(0.03)
+	# New slots: a cape, boots, and accessories (the third one swaps a slot).
+	var hp_before := float(Game.derived()["max_hp"])
+	for gear_id in ["travelers_cape", "sturdy_boots", "garricks_signet", "wrens_prism"]:
+		_gear_screen()._set_bag_tab("gear")
+		_gear_screen()._pick("item", gear_id)
+		await _wait(0.03)
+		_gear_screen()._equip(gear_id)
+		await _wait(0.03)
+	_gear_screen()._pick("item", "veys_fang")
+	await _wait(0.03)
+	_gear_screen()._equip_to("veys_fang", "acc1")
+	await _wait(0.03)
+	var hp_gain := float(Game.derived()["max_hp"]) / hp_before
+	var accs := [str(Game.equipment["acc1"]), str(Game.equipment["acc2"])]
+	_gear_screen()._take_off("garment")
+	await _wait(0.03)
+	print("SMOKE: new slots cape+boots hp x", snappedf(hp_gain, 0.01), " accessories ", accs, " garment off ", Game.equipment["garment"] == "", " shoes ", Game.equipment["shoes"])
 	_gear_screen()._set_bag_tab("gear")
 	_gear_screen()._pick("item", "hunter_bow")
 	await _wait(0.03)
@@ -1277,15 +1396,14 @@ func _smoke_test() -> void:
 	dialog.close()
 	print("SMOKE: tower")
 
-	# Jumping 10 floors ahead at Vex: clearing it pays the skipped weapon levels.
+	# Jumping 10 floors ahead at Vex: clearing it pays the skipped mastery.
 	await change_map("town", "respawn")
 	var vex := _find_npc("keeper")
 	if vex != null:
 		interact(vex)
 		await _wait(0.1)
 		dialog.close()
-	var wid := str(Game.equipment.get("weapon", ""))
-	var wl_before := Game.weapon_level(wid)
+	var wl_before := Game.mastery_level()
 	var jump_to := Game.tower_best + 10
 	_set_tower_floor(jump_to)
 	await change_map("tower", "start")
@@ -1296,7 +1414,7 @@ func _smoke_test() -> void:
 		await _wait(0.5)
 	await _wait(3.2)
 	dialog.close()
-	print("SMOKE: jumped to floor ", jump_to, " cleared ", map.cleared, " weapon Lv +", Game.weapon_level(wid) - wl_before)
+	print("SMOKE: jumped to floor ", jump_to, " cleared ", map.cleared, " mastery +", Game.mastery_level() - wl_before)
 
 	# Route portals after a cleared floor, then stay on the risky route without leaving.
 	var routes := 0
@@ -1394,7 +1512,7 @@ func _smoke_test() -> void:
 	for i in 4:
 		_smoke_kill_all()
 		await _wait(0.5)
-	print("SMOKE: banner wins ", Game.rival_wins, " floor cleared ", map.cleared)
+	print("SMOKE: banner wins ", Game.rival_wins, " floor cleared ", map.cleared, " corvin's seal ", Game.owns("corvins_seal"))
 	await _wait(3.2)
 	dialog.close()
 
@@ -1519,8 +1637,10 @@ func _smoke_test() -> void:
 	close_menu()
 	print("SMOKE: settings ok, feedback link ", Settings.feedback_link().length(), " chars")
 	print("SMOKE: tutorial step ", Game.tutorial_step, ", achievements ", Game.achievements.size(), "/", Data.ACHIEVEMENTS.size(), ", title ", Game.title, ", cards found ", Game.cards_found.size())
+	await _smoke_smith()
 	Game.save_game()
 	if not Game.load_game():
 		print("SMOKE: load failed")
+	_smoke_old_save()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

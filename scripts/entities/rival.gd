@@ -28,6 +28,11 @@ const CD_SPEED := 1.25
 ## They notice your area warnings (Meteor, Arrow Rain, Thunderstorm...) after
 ## this long and step out, unless they're busy attacking, casting or healing.
 const REACT := 0.25
+## They wear the planned gear for their floor (GearPlan); the team's base HP
+## is trimmed so the extra toughness doesn't make fights drag.
+const GEAR_HP_TRIM := 0.8
+## Chance a Banner win drops a keepsake you don't own yet.
+const KEEPSAKE_CHANCE := 0.3
 ## Share of the floor's boss HP, attack style and looks for each member.
 const ROLES := {
 	"swordsman": {"name": "Garrick", "title": "Swordsman", "hp": 0.22, "def": 1.0, "speed": 125.0, "color": Color(0.48, 0.46, 0.5)},
@@ -64,6 +69,9 @@ var _peek_time := 0.0
 static var _last_scatter_ms := -100000
 var potion_cd := 0.0
 var _block_text_cd := 0.0
+## Share of damage their armor (and Dorran's Charm) stops.
+var gear_cut := 0.0
+var crit_bonus := 0.0
 ## Counted for the boss-fight simulation (BannerSim).
 static var heals_done := 0
 static var blocks := 0
@@ -143,6 +151,29 @@ func setup_rival(role_id: String, pos: Vector2, lvl: int, floor_no: int, total_s
 	stun_resist = 0.75 if role == "leader" else 0.5
 	ability_cd = randf_range(2.0, 4.0)
 	attack_cd = randf_range(0.8, 1.6)
+	_wear_gear(floor_no)
+
+
+## They're adventurers too: the gear you're expected to have on this floor
+## (not the gear you actually wear), plus each member's own keepsake.
+func _wear_gear(f: int) -> void:
+	var slot := GearPlan.slot_bonus(f)
+	max_hp *= (1.0 + slot) * GEAR_HP_TRIM
+	atk *= (1.0 + slot) * (1.0 + GearPlan.mastery(f))
+	gear_cut = slot
+	speed *= 1.0 + slot
+	match role:
+		"swordsman":
+			max_hp *= 1.10  # Garrick's Signet
+		"mage":
+			atk *= 1.12  # Wren's Prism
+		"assassin":
+			crit_bonus = 0.05  # Vey's Fang
+		"paladin":
+			gear_cut = 1.0 - (1.0 - gear_cut) * 0.92  # Dorran's Charm
+		"leader":
+			atk *= 1.10  # Corvin's Seal
+	hp = max_hp
 
 
 func _ready() -> void:
@@ -233,6 +264,7 @@ func _member(r: String) -> Rival:
 
 ## Dorran's shield: hits from the front (pushing him backwards) do a quarter.
 func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
+	raw *= 1.0 - gear_cut
 	if role == "paladin" and not is_dead and stun <= 0.0:
 		var dir := knock.normalized()
 		if dir == Vector2.ZERO:
@@ -629,7 +661,7 @@ func _ai_assassin() -> void:
 					if e == null or e.is_dead or e.invuln > 0.0:
 						continue
 					if e.global_position.distance_to(global_position) < radius + e.radius + 4.0:
-						e.receive_hit(_hit(0.7), "neutral", 0.0, dive_dir * 260.0)
+						e.receive_hit(_hit(0.7), "neutral", crit_bonus, dive_dir * 260.0)
 						if remodeled:
 							e.apply_poison(_hit(0.06), 5)
 						dive_hit = true
@@ -767,6 +799,7 @@ func _team_defeated() -> void:
 		LootDrop.spawn(global_position, "item", "ore", 1)
 	for i in 2:
 		LootDrop.spawn(global_position, "item", "red_potion", 1)
+	_drop_keepsake()
 	var line := "The Ashen Banner falls back... for now."
 	if rfloor >= GameMap.TOWER_TOP_FLOOR:
 		line = "Marshal Corvin yields. The Ashen Banner salutes you!"
@@ -774,6 +807,30 @@ func _team_defeated() -> void:
 	Fx.shake(10.0)
 	Fx.hitstop(0.12)
 	Game.check_achievements()
+
+
+## A keepsake from one of the members you beat (one you don't own yet).
+## Corvin's Seal always drops the first time you beat floor 200.
+func _drop_keepsake() -> void:
+	if rfloor >= GameMap.TOWER_TOP_FLOOR and not Game.owns("corvins_seal"):
+		LootDrop.spawn(global_position + Vector2(0.0, -20.0), "item", "corvins_seal", 1)
+		Game.toast.emit("Marshal Corvin hands you his seal!", Color(1.0, 0.85, 0.4))
+	if randf() >= KEEPSAKE_CHANCE:
+		return
+	var choices: Array = []
+	for r in Game.rivals:
+		if not is_instance_valid(r):
+			continue
+		var k := Data.keepsake_for((r as Rival).role)
+		if k != "" and k != "corvins_seal" and not Game.owns(k) and not choices.has(k):
+			choices.append(k)
+	if choices.is_empty():
+		for i in 3:
+			LootDrop.spawn(global_position, "item", "ore", 1)
+		return
+	var pick := str(choices[randi() % choices.size()])
+	LootDrop.spawn(global_position + Vector2(0.0, 20.0), "item", pick, 1)
+	Game.toast.emit("A keepsake fell: %s!" % Data.item_name(pick), Color(1.0, 0.85, 0.4))
 
 
 # ---------------------------------------------------------------- drawing

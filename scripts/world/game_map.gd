@@ -229,15 +229,14 @@ func _on_tower_monster_died(_m) -> void:
 		return
 	cleared = true
 	Sfx.play("fanfare")
-	# Jumping ahead never costs weapon levels: clearing floor 30 straight
-	# after floor 20 gives the 10 levels the skipped floors would have.
+	# Jumping ahead never costs mastery: clearing floor 30 straight after
+	# floor 20 gives the 10 levels the skipped floors would have.
 	var gained := maxi(1, tower_floor - Game.tower_best)
 	if Game.tower_route == 10 and gained > 1:
 		Game.unlock("daredevil")
 	Game.tower_best = maxi(Game.tower_best, tower_floor)
-	Game.add_weapon_level(gained)
-	var wid := str(Game.equipment.get("weapon", ""))
-	Game.toast.emit("Floor %d cleared! %s is now weapon Lv %d." % [tower_floor, Data.item_name(wid), Game.weapon_level(wid)], Color(0.75, 0.6, 1.0))
+	Game.add_mastery(gained)
+	Game.toast.emit("Floor %d cleared! %s weapon mastery Lv %d." % [tower_floor, Game.job_name(), Game.mastery_level()], Color(0.75, 0.6, 1.0))
 	LootDrop.spawn(bounds.get_center(), "gold", "", int(50.0 * pow(float(tower_level), 0.8)))
 	if tower_floor >= TOWER_TOP_FLOOR:
 		Game.toast.emit("You reached the top of the demo's Nether Tower!", Ui.ACCENT)

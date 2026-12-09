@@ -1009,8 +1009,22 @@ func _draw() -> void:
 		_draw_weapon(side, y)
 
 	var step := sin(walk_phase) * 3.0 if velocity.length() > 20.0 else 0.0
-	DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0 + step * 0.3), 4.0, 3.0, BOOTS, DrawUtil.OUTLINE, 1.5)
-	DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0 - step * 0.3), 4.0, 3.0, BOOTS, DrawUtil.OUTLINE, 1.5)
+	# A garment hangs behind the body; shoes colour the boots.
+	var garment := str(Game.equipment.get("garment", ""))
+	if garment != "":
+		var cape_col: Color = ItemIcon.tier_palette(int(Data.item(garment).get("tier", 2)))["cloth"]
+		var sway := sin(walk_phase) * 1.2 if velocity.length() > 20.0 else 0.0
+		var cape := PackedVector2Array([Vector2(-8.0, -7.0 + y), Vector2(8.0, -7.0 + y), Vector2(13.0 + sway, 12.0), Vector2(-13.0 + sway, 12.0)])
+		draw_colored_polygon(cape, cape_col.darkened(0.1))
+		cape.append(cape[0])
+		draw_polyline(cape, DrawUtil.OUTLINE, 1.5, true)
+	var boots := BOOTS
+	var shoes := str(Game.equipment.get("shoes", ""))
+	if shoes != "":
+		var shoe_col: Color = ItemIcon.tier_palette(int(Data.item(shoes).get("tier", 2)))["cloth"]
+		boots = shoe_col.darkened(0.15)
+	DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0 + step * 0.3), 4.0, 3.0, boots, DrawUtil.OUTLINE, 1.5)
+	DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0 - step * 0.3), 4.0, 3.0, boots, DrawUtil.OUTLINE, 1.5)
 	_draw_body(outfit, y)
 	var head := Vector2(0.0, -12.0 + y)
 	DrawUtil.circle_outlined(self, head, 9.5, DrawUtil.tint(SKIN, flash))

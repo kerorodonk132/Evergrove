@@ -57,7 +57,7 @@ def read(paths):
                     rows.append(json.loads(line[i + 10:]))
                 except json.JSONDecodeError:
                     pass  # the workflow's own command line, not a result
-    rows = [r for r in rows if r.get("gear") == "pct"]
+    rows = [r for r in rows if r.get("gear") in ("pct", "items")]
     # A timeout is the bot stuck behind rocks (maze biomes) at full health,
     # not a result a player would get: those fights are left out.
     return [r for r in rows if r["result"] in ("won", "lost")], [r for r in rows if r["result"] not in ("won", "lost")]

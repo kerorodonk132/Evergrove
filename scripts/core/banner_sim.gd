@@ -7,8 +7,8 @@ extends Node
 ## For each job: floors 30, 60, 100 and 140 (one per tactics tier, 5 members),
 ## alone and with 2 companions, 5 fights each = 40 fights.
 ## The character is a typical one for the floor: level = monster level,
-## 60% of points in the main stat, 25% VIT, 15% a second stat, weapon level =
-## floor, +3 gear, both skills rank 3, 30 potions.
+## 60% of points in the main stat, 25% VIT, 15% a second stat, the planned
+## gear for the floor (GearPlan: tier, slots +3, mastery), both skills rank 3, 30 potions.
 ## Two player styles take turns:
 ##   casual - hits whatever is nearest, dodges about half the attacks
 ##   good   - focuses Ilse/Wren/Vey, interrupts heals, walks behind Dorran's
@@ -43,8 +43,6 @@ var near_exit := 0.0
 var stuck := 0.0
 var push_time := 0.0
 var push_from := Vector2.ZERO
-## "today" = the gear in the game now; "pct" = the planned percentage gear.
-var gear_mode := "today"
 
 
 ## "focus" experiment: the same fights twice, once going for Ilse first and
@@ -66,7 +64,6 @@ func run_focus(jobs: Array) -> void:
 ## percentage gear, 12 fights a floor (alone and with 2 companions, good and
 ## casual players). The results feed a climb model (sim/climb.py).
 func run_climb(jobs: Array) -> void:
-	gear_mode = "pct"
 	for j in jobs:
 		for f in range(10, 201, 10):
 			for mode in ["solo", "party"]:
@@ -76,29 +73,6 @@ func run_climb(jobs: Array) -> void:
 					await _fight(str(j), int(f), mode)
 	print("BANNERSIM DONE")
 	get_tree().quit(0)
-
-
-## The planned gear a player has at the Banner on floor f: the tier crafted
-## after first clearing floor 40, 100 or 160, every slot refined to +3, job
-## mastery = floor (max 100), Garrick's Signet from floor 50 and Dorran's
-## Charm from floor 90. Fractions: 0.10 = 10%.
-static func pct_gear(f: int) -> Dictionary:
-	var tier := 0.04
-	if f > 160:
-		tier = 0.15
-	elif f > 100:
-		tier = 0.11
-	elif f > 40:
-		tier = 0.07
-	var slot := tier + 0.03
-	var mastery := 0.001 * float(mini(100, f))
-	var hp := slot
-	var cut := slot
-	if f >= 50:
-		hp = (1.0 + hp) * 1.10 - 1.0
-	if f >= 90:
-		cut = 1.0 - (1.0 - cut) * 0.92
-	return {"atk": (1.0 + slot) * (1.0 + mastery) - 1.0, "dmg_cut": cut, "hp": hp, "speed": slot}
 
 
 func run(jobs: Array) -> void:
@@ -132,14 +106,16 @@ func _setup(job: String, f: int, mode: String) -> void:
 	Game.stats[str(SECOND_STAT[job])] = int(CombatMath.expected_stat(lvl, 0.15))
 	Game.stat_points = 0
 	Game.job_levels[job] = Game.MAX_JOB_LEVEL
-	var wid := str(ji["upgrade"])
-	Game.owned[wid] = true
-	Game.equipment["weapon"] = wid
-	Game.weapon_levels[wid] = mini(Game.MAX_WEAPON_LEVEL, f)
-	Game.refine[wid] = 3
-	Game.owned["leather_vest"] = true
-	Game.equipment["armor"] = "leather_vest"
-	Game.refine["leather_vest"] = 3
+	# The planned gear for this floor (GearPlan): tier, slots at +3, mastery.
+	var kit := GearPlan.items_for(job, f)
+	for slot in kit:
+		var item_id := str(kit[slot])
+		if item_id != "":
+			Game.owned[item_id] = true
+		Game.equipment[slot] = item_id
+	for slot in Data.REFINE_SLOTS:
+		Game.refine[slot] = GearPlan.PLAN_REFINE
+	Game.mastery[job] = mini(Game.MAX_WEAPON_LEVEL, f)
 	var sk: Array = SKILLS[job]
 	Game.skill_ranks = {}
 	for sid in sk[0]:
@@ -157,7 +133,6 @@ func _setup(job: String, f: int, mode: String) -> void:
 		Game.party = pool
 	Game.tower_floor = f
 	Game.tower_route = 1
-	Game.sim_gear = pct_gear(f) if gear_mode == "pct" else {}
 	var d := Game.derived()
 	Game.hp = d["max_hp"]
 	Game.sp = d["max_sp"]
@@ -299,7 +274,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var line := {
 		"ilse_down": snappedf(ilse_down, 0.1), "dodges": Rival.dodges, "wren_blind": snappedf(Rival.blind_time, 0.1),
 		"alone": snappedf(alone_time, 0.1), "tactics": tactic_time, "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
-		"job": job, "floor": f, "mode": mode, "style": style, "result": result, "gear": gear_mode,
+		"job": job, "floor": f, "mode": mode, "style": style, "result": result, "gear": "items",
 		"time": snappedf(t, 0.1), "potions": POTIONS - Game.item_count("red_potion"),
 		"min_hp": snappedf(min_hp, 0.01), "big_hit": snappedf(big_hit, 0.01),
 		"freezes": freezes, "rolls": rolls, "comp_downs": comp_downs,

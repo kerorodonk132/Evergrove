@@ -17,6 +17,11 @@ const MAX_WEAPON_LEVEL := 100
 const POINTS_PER_LEVEL := 4
 const FRAGMENTS_PER_CARD := 20
 const MAX_REFINE := 5
+## Percentage gear (see the gear list): base Attack without a weapon bonus,
+## +1% per slot refine level, +0.1% Attack per weapon mastery level.
+const BASE_ATK := 12.0
+const REFINE_STEP := 0.01
+const MASTERY_STEP := 0.001
 const MAX_SKILL_RANK := 3
 const STAT_KEYS := ["str", "agi", "vit", "int", "dex", "luk"]
 const STAT_NAMES := {
@@ -49,7 +54,9 @@ var loadouts := {}
 var remodels := {}
 var remodel_used := {}
 var job_weapons := {}
-var weapon_levels := {}
+## Job id -> weapon mastery level (0-100). Clearing tower floors raises the
+## current job's mastery: Attack +0.1% per level.
+var mastery := {}
 var tower_floor := 1
 var tower_best := 0
 ## 1 = climb floor by floor, 5 = risky route, 10 = very risky route.
@@ -100,10 +107,6 @@ var rival_wins := 0
 var heals_interrupted := 0
 ## Rare tower monsters defeated.
 var rare_kills := 0
-## Simulator only: the planned percentage gear (see the gear list). Empty in
-## normal play. Keys: atk, dmg_cut, hp, speed (fractions, e.g. 0.10 = 10%).
-## While set, weapons and armor add no flat Attack/Defense: base Attack is 12.
-var sim_gear := {}
 var use_touch := false
 var touch_move := Vector2.ZERO
 var in_game := false
@@ -149,7 +152,7 @@ func new_game() -> void:
 	remodels = {}
 	remodel_used = {}
 	job_weapons = {}
-	weapon_levels = {}
+	mastery = {}
 	tower_floor = 1
 	tower_best = 0
 	tower_route = 1
@@ -164,7 +167,7 @@ func new_game() -> void:
 		job_weapons[jid] = starter
 		loadouts[jid] = ["", ""]
 		_learn_starting_skill(jid)
-	equipment = {"weapon": "training_sword", "armor": "cloth_tunic", "head": ""}
+	equipment = {"weapon": "training_sword", "armor": "cloth_tunic", "head": "", "garment": "", "shoes": "", "acc1": "", "acc2": ""}
 	refine = {}
 	refine_pity = {}
 	slotted = {}
@@ -219,12 +222,12 @@ func has_save() -> bool:
 
 func save_game() -> void:
 	var data := {
-		"version": 1,
+		"version": 2,
 		"level": level, "xp": xp, "stat_points": stat_points, "stats": stats,
 		"gold": gold, "job": job, "job_levels": job_levels, "job_xp": job_xp,
 		"skill_ranks": skill_ranks, "loadouts": loadouts,
 		"remodels": remodels, "remodel_used": remodel_used,
-		"job_weapons": job_weapons, "weapon_levels": weapon_levels,
+		"job_weapons": job_weapons, "mastery": mastery,
 		"tower_floor": tower_floor, "tower_best": tower_best, "tower_route": tower_route, "items": items, "owned": owned, "equipment": equipment,
 		"refine": refine, "refine_pity": refine_pity, "slotted": slotted,
 		"cards": cards, "fragments": fragments, "party": party, "party_order": party_order,
@@ -271,7 +274,15 @@ func load_game() -> bool:
 		job_weapons[jid] = saved_weapons[jid]
 	_load_skills(data)
 	_load_remodels(data)
-	weapon_levels = _int_dict(data.get("weapon_levels", {}))
+	mastery = _int_dict(data.get("mastery", {}))
+	if not data.has("mastery"):
+		# Before v0.11 weapon levels belonged to each weapon: a job keeps its best.
+		var old_levels := _int_dict(data.get("weapon_levels", {}))
+		for w in old_levels:
+			var wt := str(Data.item(str(w)).get("wtype", ""))
+			for jid in Data.JOB_ORDER:
+				if str(Data.job(str(jid))["wtype"]) == wt:
+					mastery[str(jid)] = maxi(int(mastery.get(str(jid), 0)), mini(MAX_WEAPON_LEVEL, int(old_levels[w])))
 	tower_floor = maxi(1, int(data.get("tower_floor", 1)))
 	tower_best = int(data.get("tower_best", 0))
 	tower_route = int(data.get("tower_route", 1))
@@ -284,9 +295,21 @@ func load_game() -> bool:
 	var saved_owned := _bool_dict(data.get("owned", {}))
 	for oid in saved_owned:
 		owned[oid] = saved_owned[oid]
-	equipment = _str_dict(data.get("equipment", equipment))
+	var saved_equipment := _str_dict(data.get("equipment", {}))
+	for slot in saved_equipment:
+		if equipment.has(slot):
+			equipment[slot] = saved_equipment[slot]
 	refine = _int_dict(data.get("refine", {}))
 	refine_pity = _int_dict(data.get("refine_pity", {}))
+	if int(data.get("version", 1)) < 2:
+		# Before v0.11 refine belonged to each item; now it belongs to the slot.
+		var old_refine := refine.duplicate()
+		refine = {}
+		refine_pity = {}
+		for item_id in old_refine:
+			var t := str(Data.item(str(item_id)).get("type", ""))
+			if t in Data.REFINE_SLOTS:
+				refine[t] = maxi(int(refine.get(t, 0)), mini(MAX_REFINE, int(old_refine[item_id])))
 	slotted = _str_dict(data.get("slotted", {}))
 	cards = _int_dict(data.get("cards", {}))
 	fragments = _int_dict(data.get("fragments", {}))
@@ -363,10 +386,6 @@ func _str_dict(v) -> Dictionary:
 func derived() -> Dictionary:
 	var weapon_id: String = str(equipment.get("weapon", ""))
 	var armor_id: String = str(equipment.get("armor", ""))
-	var w: Dictionary = Data.item(weapon_id)
-	var a: Dictionary = Data.item(armor_id)
-	var w_ref := float(refine.get(weapon_id, 0))
-	var a_ref := float(refine.get(armor_id, 0))
 	var s_str := float(stats.get("str", 1))
 	var s_agi := float(stats.get("agi", 1))
 	var s_vit := float(stats.get("vit", 1))
@@ -378,7 +397,6 @@ func derived() -> Dictionary:
 	var main_stat := float(stats.get(str(ji["atk_stat"]), 1))
 
 	var g := CombatMath.growth(level)
-	var w_lv := float(weapon_levels.get(weapon_id, 0))
 
 	# Above level 10 everything big is multiplied by the growth curve (g).
 	# The main stat and VIT also compound (see CombatMath.stat_power).
@@ -391,19 +409,16 @@ func derived() -> Dictionary:
 	var d := {}
 	d["max_hp"] = (80.0 + s_vit * 12.0 + lv * 10.0) * float(ji["hp_mult"]) * g * CombatMath.vit_power(s_vit)
 	d["max_sp"] = (30.0 + s_int * 6.0 + lv * 3.0) * float(ji["sp_mult"])
-	var weapon_part := (float(w.get("atk", 0)) + w_ref * 3.0) * (1.0 + w_lv * 0.05)
-	if not sim_gear.is_empty():
-		weapon_part = 12.0
-	d["atk"] = (weapon_part + main_stat * 3.0 + s_str * 0.5 + lv) * g
+	# Weapons don't add flat Attack: everyone has a base 12 (the Training
+	# Sword's old value) and the weapon adds a percentage further down.
+	d["atk"] = (BASE_ATK + main_stat * 3.0 + s_str * 0.5 + lv) * g
 	# The "past 300" bonuses only come from stats that aren't your main stat:
 	# the main stat already compounds (this keeps Thief and Archer in line).
 	var main_key := str(ji["atk_stat"])
 	var agi_over := 0.0 if main_key == "agi" else maxf(0.0, s_agi - over)
 	var dex_over := 0.0 if main_key == "dex" else maxf(0.0, s_dex - over)
 	d["atk"] = float(d["atk"]) * CombatMath.stat_power(main_stat) * (1.0 + 0.0025 * agi_over)
-	d["def"] = float(a.get("def", 0)) + a_ref * 2.0 + s_vit
-	if not sim_gear.is_empty():
-		d["def"] = s_vit
+	d["def"] = s_vit
 	d["crit"] = 0.03 + 0.7 * luk_c / (luk_c + 100.0) + float(ji["crit_bonus"])
 	d["crit_dmg"] = 1.4 + 0.002 * luk_c + 0.004 * maxf(0.0, s_luk - over)
 	d["heal_power"] = (40.0 + s_int * 8.0 + lv * 5.0) * g * CombatMath.stat_power(s_int)
@@ -459,13 +474,49 @@ func derived() -> Dictionary:
 			"king_mochi_card":
 				d["dmg_mult"] = 1.12
 				d["whirl_radius"] = 84.0 * 1.3
-	if not sim_gear.is_empty():
-		d["atk"] = float(d["atk"]) * (1.0 + float(sim_gear.get("atk", 0.0)))
-		d["dmg_taken_mult"] = float(d["dmg_taken_mult"]) * (1.0 - float(sim_gear.get("dmg_cut", 0.0)))
-		d["max_hp"] = float(d["max_hp"]) * (1.0 + float(sim_gear.get("hp", 0.0)))
-		d["move_speed"] = float(d["move_speed"]) * (1.0 + float(sim_gear.get("speed", 0.0)))
+	_apply_gear(d)
 	_apply_passives(d)
 	return d
+
+
+## Percentage gear: each slot's item bonus plus its refine (+1% a level),
+## weapon mastery, and the two accessories.
+func _apply_gear(d: Dictionary) -> void:
+	d["atk"] = float(d["atk"]) * (1.0 + slot_bonus("weapon")) * (1.0 + mastery_bonus())
+	d["dmg_taken_mult"] = float(d["dmg_taken_mult"]) * (1.0 - slot_bonus("armor"))
+	d["max_hp"] = float(d["max_hp"]) * (1.0 + slot_bonus("garment"))
+	d["move_speed"] = float(d["move_speed"]) * (1.0 + slot_bonus("shoes"))
+	for slot in ["acc1", "acc2"]:
+		match str(equipment.get(slot, "")):
+			"garricks_signet":
+				d["max_hp"] = float(d["max_hp"]) * 1.10
+			"wrens_prism":
+				d["skill_power"] = float(d["skill_power"]) * 1.12
+			"ilses_rosary":
+				d["max_sp"] = float(d["max_sp"]) * 1.15
+				d["sp_regen"] = float(d["sp_regen"]) * 1.15
+			"veys_fang":
+				d["crit"] = float(d["crit"]) + 0.05
+			"dorrans_charm":
+				d["dmg_taken_mult"] = float(d["dmg_taken_mult"]) * 0.92
+			"corvins_seal":
+				d["dmg_mult"] = float(d["dmg_mult"]) * 1.10
+
+
+## A slot's bonus as a fraction: the worn item's % plus 1% per refine level.
+func slot_bonus(slot: String) -> float:
+	var id := str(equipment.get(slot, ""))
+	if id == "":
+		return 0.0
+	var b := float(Data.item(id).get("pct", 0.0))
+	if slot in Data.REFINE_SLOTS:
+		b += REFINE_STEP * float(refine_slot(slot))
+	return b
+
+
+## Attack bonus from the current job's weapon mastery (0.1% a level).
+func mastery_bonus(job_id: String = "") -> float:
+	return MASTERY_STEP * float(mastery_level(job_id))
 
 
 ## Passive skills of the current job. Each rank adds the amount in its description.
@@ -512,16 +563,16 @@ func xp_to_next() -> int:
 	return int(roundf(30.0 * pow(float(level), 1.35) * CombatMath.growth(level)))
 
 
-func weapon_level(item_id: String) -> int:
-	return int(weapon_levels.get(item_id, 0))
+func mastery_level(job_id: String = "") -> int:
+	if job_id == "":
+		job_id = job
+	return int(mastery.get(job_id, 0))
 
 
-## Clearing a Nether Tower floor levels up the weapon you're holding.
-func add_weapon_level(amount: int = 1) -> void:
-	var wid := str(equipment.get("weapon", ""))
-	if wid == "":
-		return
-	weapon_levels[wid] = mini(MAX_WEAPON_LEVEL, weapon_level(wid) + amount)
+## Clearing a Nether Tower floor raises the current job's weapon mastery.
+## It belongs to the job, so a new weapon never resets it.
+func add_mastery(amount: int = 1) -> void:
+	mastery[job] = mini(MAX_WEAPON_LEVEL, mastery_level() + amount)
 	changed.emit()
 
 
@@ -924,7 +975,7 @@ func item_count(id: String) -> int:
 func add_item(id: String, count: int = 1) -> void:
 	var info: Dictionary = Data.item(id)
 	var t := str(info.get("type", ""))
-	if t == "weapon" or t == "armor" or t == "head":
+	if t in Data.GEAR_TYPES:
 		owned[id] = true
 	else:
 		items[id] = item_count(id) + count
@@ -953,7 +1004,24 @@ func owned_of_type(t: String) -> Array:
 	return out
 
 
-func equip(id: String) -> void:
+## The slot an item goes into. Accessories take the first free one (or the
+## given one); otherwise the first slot.
+func slot_for(id: String, preferred: String = "") -> String:
+	var t := str(Data.item(id).get("type", ""))
+	if t != "accessory":
+		return t
+	if preferred == "acc1" or preferred == "acc2":
+		return preferred
+	for slot in ["acc1", "acc2"]:
+		if str(equipment.get(slot, "")) == id:
+			return slot
+	for slot in ["acc1", "acc2"]:
+		if str(equipment.get(slot, "")) == "":
+			return slot
+	return "acc1"
+
+
+func equip(id: String, preferred_slot: String = "") -> void:
 	var t := str(Data.item(id).get("type", ""))
 	if t == "":
 		return
@@ -961,21 +1029,40 @@ func equip(id: String) -> void:
 		if str(Data.item(id).get("wtype", "")) != str(Data.job(job)["wtype"]):
 			return
 		job_weapons[job] = id
-	equipment[t] = id
+	var slot := slot_for(id, preferred_slot)
+	if t == "accessory":
+		# No doubles: the same keepsake can't sit in both slots.
+		for other in ["acc1", "acc2"]:
+			if other != slot and str(equipment.get(other, "")) == id:
+				equipment[other] = ""
+	equipment[slot] = id
+	var d := derived()
+	hp = minf(hp, float(d["max_hp"]))
+	changed.emit()
+
+
+## Slots you can leave empty (a weapon and armor are always worn).
+func can_unequip(slot: String) -> bool:
+	return slot in ["head", "garment", "shoes", "acc1", "acc2"]
+
+
+func unequip(slot: String) -> void:
+	if not can_unequip(slot):
+		return
+	equipment[slot] = ""
 	var d := derived()
 	hp = minf(hp, float(d["max_hp"]))
 	changed.emit()
 
 
 func unequip_head() -> void:
-	equipment["head"] = ""
-	changed.emit()
+	unequip("head")
 
 
 ## Stats now, and with item `id` worn instead (nothing is changed). [before, after]
 func gear_compare(id: String) -> Array:
 	var before := derived()
-	var t := str(Data.item(id).get("type", ""))
+	var t := slot_for(id)
 	if t == "":
 		return [before, before]
 	var had := equipment.has(t)
@@ -1067,8 +1154,8 @@ func check_achievements() -> void:
 		unlock("collector")
 	if cards_found.size() >= Data.CARDS.size():
 		unlock("full_album")
-	for item_id in refine:
-		if int(refine[item_id]) >= MAX_REFINE:
+	for slot in refine:
+		if int(refine[slot]) >= MAX_REFINE:
 			unlock("shiny")
 	for f in [[10, "floor_10"], [50, "floor_50"], [100, "floor_100"], [GameMap.TOWER_TOP_FLOOR, "floor_170"]]:
 		if tower_best >= int(f[0]):
@@ -1076,8 +1163,8 @@ func check_achievements() -> void:
 	for l in [[100, "level_100"], [300, "level_300"], [500, "level_500"]]:
 		if level >= int(l[0]):
 			unlock(str(l[1]))
-	for w in weapon_levels:
-		if int(weapon_levels[w]) >= MAX_WEAPON_LEVEL:
+	for j in mastery:
+		if int(mastery[j]) >= MAX_WEAPON_LEVEL:
 			unlock("weapon_100")
 	_checking = false
 
@@ -1149,44 +1236,94 @@ func unslot_card(item_id: String) -> void:
 
 # ---------------------------------------------------------------- refining
 
+## Refine belongs to the slot (weapon, armor, garment, shoes), not the item,
+## so a new item never loses it. Each level adds 1% to that slot's stat.
+func refine_slot(slot: String) -> int:
+	return int(refine.get(slot, 0))
+
+
+## The refine shown on an item: its slot's, if the item is the one worn there.
 func refine_level(item_id: String) -> int:
-	return int(refine.get(item_id, 0))
+	var t := str(Data.item(item_id).get("type", ""))
+	if t in Data.REFINE_SLOTS and str(equipment.get(t, "")) == item_id:
+		return refine_slot(t)
+	return 0
 
 
-func refine_chance(item_id: String) -> int:
-	var lvl := refine_level(item_id)
+func refine_chance(slot: String) -> int:
+	var lvl := refine_slot(slot)
 	if lvl >= MAX_REFINE:
 		return 0
-	var pity := int(refine_pity.get(item_id, 0))
+	var pity := int(refine_pity.get(slot, 0))
 	return mini(100, int(REFINE_BASE_CHANCE[lvl]) + pity * 10)
 
 
-func refine_cost_ore(item_id: String) -> int:
-	return refine_level(item_id) + 1
+func refine_cost_ore(slot: String) -> int:
+	return refine_slot(slot) + 1
 
 
-func refine_cost_gold(item_id: String) -> int:
-	return 30 * (refine_level(item_id) + 1)
+func refine_cost_gold(slot: String) -> int:
+	return 30 * (refine_slot(slot) + 1)
 
 
 ## Returns "max", "cost", "success" or "fail".
-func try_refine(item_id: String) -> String:
-	if refine_level(item_id) >= MAX_REFINE:
+func try_refine(slot: String) -> String:
+	if refine_slot(slot) >= MAX_REFINE:
 		return "max"
-	var ore_cost := refine_cost_ore(item_id)
-	var gold_cost := refine_cost_gold(item_id)
+	var ore_cost := refine_cost_ore(slot)
+	var gold_cost := refine_cost_gold(slot)
 	if item_count("ore") < ore_cost or gold < gold_cost:
 		return "cost"
 	remove_item("ore", ore_cost)
 	spend_gold(gold_cost)
-	if randi_range(1, 100) <= refine_chance(item_id):
-		refine[item_id] = refine_level(item_id) + 1
-		refine_pity[item_id] = 0
+	if randi_range(1, 100) <= refine_chance(slot):
+		refine[slot] = refine_slot(slot) + 1
+		refine_pity[slot] = 0
 		changed.emit()
 		return "success"
-	refine_pity[item_id] = int(refine_pity.get(item_id, 0)) + 1
+	refine_pity[slot] = int(refine_pity.get(slot, 0)) + 1
 	changed.emit()
 	return "fail"
+
+
+# ---------------------------------------------------------------- crafting
+
+## Gaspar crafts tier 3-5 gear after your first clear of floor 40/100/160.
+func craft_unlocked(id: String) -> bool:
+	return tower_best >= int(Data.item(id).get("unlock", 0))
+
+
+## What Gaspar can make for you now: your job's weapons and all other tiered
+## gear, unlocked and not owned yet.
+func craftable() -> Array:
+	var out: Array = []
+	var wt := str(Data.job(job)["wtype"])
+	for id in Data.ITEMS:
+		var info: Dictionary = Data.ITEMS[id]
+		if not info.has("craft") or owns(str(id)):
+			continue
+		if str(info.get("type", "")) == "weapon" and str(info.get("wtype", "")) != wt:
+			continue
+		out.append(str(id))
+	return out
+
+
+## Returns "ok", "locked", "owned" or "cost".
+func craft(id: String) -> String:
+	var info: Dictionary = Data.item(id)
+	if not info.has("craft"):
+		return "locked"
+	if owns(id):
+		return "owned"
+	if not craft_unlocked(id):
+		return "locked"
+	var cost: Array = info["craft"]
+	if gold < int(cost[0]) or item_count("ore") < int(cost[1]):
+		return "cost"
+	spend_gold(int(cost[0]))
+	remove_item("ore", int(cost[1]))
+	add_item(id)
+	return "ok"
 
 
 # ---------------------------------------------------------------- input

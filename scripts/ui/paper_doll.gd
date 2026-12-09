@@ -8,7 +8,8 @@ const O := DrawUtil.OUTLINE
 const SKIN := Color(1.0, 0.86, 0.72)
 const HAIR := Color(0.45, 0.28, 0.18)
 const BOOTS := Color(0.32, 0.22, 0.16)
-const SCALE := 4.2
+## How big the hero is drawn (the Bag screen uses 3.6).
+var doll_scale := 4.2
 
 ## A head item to show instead of the worn one ("" = what's worn, "-" = bare).
 var preview_head := ""
@@ -29,15 +30,16 @@ func _draw() -> void:
 	var ji: Dictionary = Data.job(Game.job)
 	var foot := Vector2(size.x * 0.5, size.y - 46.0)
 	# Pedestal with a soft glow.
+	var pk := doll_scale / 4.2
 	for i in 4:
 		var k := float(4 - i)
-		DrawUtil.ellipse(self, foot + Vector2(0.0, 6.0), 70.0 + k * 9.0, 18.0 + k * 3.0, Color(1.0, 0.85, 0.45, 0.04))
-	DrawUtil.ellipse(self, foot + Vector2(0.0, 6.0), 72.0, 18.0, Color(0.2, 0.2, 0.28))
-	draw_arc(foot + Vector2(0.0, 6.0), 72.0, 0.0, TAU, 48, Color(1.0, 0.85, 0.45, 0.35), 2.0, true)
-	DrawUtil.ellipse(self, foot + Vector2(0.0, 4.0), 46.0, 11.0, Color(0.0, 0.0, 0.0, 0.3))
+		DrawUtil.ellipse(self, foot + Vector2(0.0, 6.0), (70.0 + k * 9.0) * pk, (18.0 + k * 3.0) * pk, Color(1.0, 0.85, 0.45, 0.04))
+	DrawUtil.ellipse(self, foot + Vector2(0.0, 6.0), 72.0 * pk, 18.0 * pk, Color(0.2, 0.2, 0.28))
+	draw_arc(foot + Vector2(0.0, 6.0), 72.0 * pk, 0.0, TAU, 48, Color(1.0, 0.85, 0.45, 0.35), 2.0, true)
+	DrawUtil.ellipse(self, foot + Vector2(0.0, 4.0), 46.0 * pk, 11.0 * pk, Color(0.0, 0.0, 0.0, 0.3))
 	var bob := sin(_t * 2.2) * 0.8
 	# Nudged left a little so a held bow stays inside the doll's area.
-	draw_set_transform(foot + Vector2(-3.0 * SCALE, -11.0 * SCALE), 0.0, Vector2(SCALE, SCALE))
+	draw_set_transform(foot + Vector2(-3.0 * doll_scale, -11.0 * doll_scale), 0.0, Vector2(doll_scale, doll_scale))
 	_draw_chibi(ji, bob)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -46,8 +48,21 @@ func _draw_chibi(ji: Dictionary, bob: float) -> void:
 	var job := Game.job
 	var outfit: Color = ji.get("color", Color(0.3, 0.5, 0.95))
 	var y := bob
-	DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0), 4.0, 3.0, BOOTS, O, 0.6)
-	DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0), 4.0, 3.0, BOOTS, O, 0.6)
+	# A garment hangs behind the body; shoes colour the boots.
+	var garment := str(Game.equipment.get("garment", ""))
+	if garment != "":
+		var cape_col: Color = ItemIcon.tier_palette(int(Data.item(garment).get("tier", 2)))["cloth"]
+		var cape := PackedVector2Array([Vector2(-8.0, -7.0 + y), Vector2(8.0, -7.0 + y), Vector2(13.0, 12.0), Vector2(-13.0, 12.0)])
+		draw_colored_polygon(cape, cape_col.darkened(0.1))
+		cape.append(cape[0])
+		draw_polyline(cape, O, 0.6, true)
+	var boots := BOOTS
+	var shoes := str(Game.equipment.get("shoes", ""))
+	if shoes != "":
+		var shoe_col: Color = ItemIcon.tier_palette(int(Data.item(shoes).get("tier", 2)))["cloth"]
+		boots = shoe_col.darkened(0.15)
+	DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0), 4.0, 3.0, boots, O, 0.6)
+	DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0), 4.0, 3.0, boots, O, 0.6)
 	if job == "mage" or job == "acolyte":
 		var robe := PackedVector2Array([Vector2(-8.0, -6.0 + y), Vector2(8.0, -6.0 + y), Vector2(12.0, 11.0), Vector2(-12.0, 11.0)])
 		draw_colored_polygon(robe, outfit)
@@ -135,8 +150,8 @@ func _draw_weapon(wtype: String, y: float) -> void:
 	var hand := Vector2(10.0, 3.0 + y)
 	var d := Vector2(0.5, 1.0).normalized()
 	var wid := str(Game.equipment.get("weapon", ""))
-	var ref := Game.refine_level(wid)
-	var metal := Color(0.85, 0.9, 0.98)
+	var ref := Game.refine_slot("weapon")
+	var metal: Color = ItemIcon.tier_palette(int(Data.item(wid).get("tier", 2)))["metal"]
 	match wtype:
 		"staff":
 			var top := hand + Vector2(0.0, -26.0)
