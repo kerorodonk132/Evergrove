@@ -246,6 +246,14 @@ static func _hollow() -> GameMap:
 
 # ---------------------------------------------------------------- nether tower
 
+## How far the tower's invisible walls sit inside the map edge: just in front
+## of the border trees (their trunks are ~30 px from the sides, ~50 px from
+## the top and ~10 px from the bottom, and they're drawn tall).
+const TOWER_INSET_SIDE := 90.0
+const TOWER_INSET_TOP := 72.0
+const TOWER_INSET_BOTTOM := 100.0
+
+
 static func _tower() -> GameMap:
 	var m := GameMap.new()
 	var f := maxi(1, Game.tower_floor)
@@ -270,6 +278,9 @@ static func _tower() -> GameMap:
 		Vector2(250.0, 700.0), Vector2(1050.0, 700.0), Vector2(450.0, 650.0), Vector2(850.0, 650.0),
 	]
 	_border_trees(m, rng, [Rect2(560.0, 880.0, 180.0, 200.0)], str(b["border"]))
+	# Invisible walls in front of the border scenery: nobody can slip in among
+	# it and hide (the exit gap at the bottom stays open).
+	m.add_inner_walls(TOWER_INSET_SIDE, TOWER_INSET_TOP, TOWER_INSET_SIDE, TOWER_INSET_BOTTOM, [Rect2(575.0, 880.0, 150.0, 120.0)])
 	_tower_layout(m, rng, str(b["layout"]), str(b["prop"]), b["plaza"], f % 10 == 0)
 	m.ground.scatter_decor(rng, 260, b["flowers"])
 	# The biome's colour tint and weather.

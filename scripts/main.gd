@@ -1371,6 +1371,15 @@ func _smoke_test() -> void:
 		print("SMOKE: tower floor 1 not cleared, left ", map.alive)
 	await change_map("tower_next", "start")
 	print("SMOKE: tower floor ", map.tower_floor)
+	# Invisible walls in front of the border trees; everything important inside.
+	var outside := 0
+	for spot in map.tower_spots + [map.boss_spawn, map.get_spawn("start")]:
+		if not map.walk_area.has_point(spot as Vector2):
+			outside += 1
+	for off in GameMap.RIVAL_SPOTS.values():
+		if not map.walk_area.has_point(map.boss_spawn + (off as Vector2)):
+			outside += 1
+	print("SMOKE: tower walls ", map.has_node("InnerWalls"), " walk area ", map.walk_area, " spots outside ", outside)
 	_set_tower_floor(10)
 	await change_map("tower", "start")
 	player.invuln = 9999.0

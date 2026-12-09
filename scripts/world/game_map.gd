@@ -8,6 +8,8 @@ const RESPAWN_TIME := 20.0
 var map_id := ""
 var display_name := ""
 var bounds := Rect2(0.0, 0.0, 1000.0, 1000.0)
+## Where characters can actually walk (inside any inner walls).
+var walk_area := Rect2(0.0, 0.0, 1000.0, 1000.0)
 var spawns := {}
 var ground: Ground
 var ground_fx: Node2D
@@ -51,6 +53,7 @@ func setup(id: String, p_name: String, rect: Rect2, grass: Color) -> void:
 	map_id = id
 	display_name = p_name
 	bounds = rect
+	walk_area = rect
 	ground = Ground.new()
 	ground.bounds = rect
 	ground.base_color = grass
@@ -90,6 +93,44 @@ func _add_walls() -> void:
 		cs.position = rect.get_center()
 		body.add_child(cs)
 	add_child(body)
+
+
+## Invisible walls just inside the border scenery (trees, pillars...) so no
+## one can walk in among it and hide behind it. insets = left, top, right,
+## bottom; gaps = openings to keep (the exit), as Rect2s.
+func add_inner_walls(left: float, top: float, right: float, bottom: float, gaps: Array = []) -> void:
+	var body := StaticBody2D.new()
+	body.name = "InnerWalls"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var r := bounds
+	var bands := [
+		Rect2(r.position.x, r.position.y, r.size.x, top),
+		Rect2(r.position.x, r.position.y, left, r.size.y),
+		Rect2(r.end.x - right, r.position.y, right, r.size.y),
+	]
+	# The bottom band, split around any gap.
+	var xs: Array = [r.position.x]
+	for g in gaps:
+		var gap: Rect2 = g
+		xs.append(gap.position.x)
+		xs.append(gap.end.x)
+	xs.append(r.end.x)
+	for i in range(0, xs.size(), 2):
+		var x0: float = xs[i]
+		var x1: float = xs[i + 1]
+		if x1 > x0:
+			bands.append(Rect2(x0, r.end.y - bottom, x1 - x0, bottom))
+	for b in bands:
+		var rect: Rect2 = b
+		var cs := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = rect.size
+		cs.shape = shape
+		cs.position = rect.get_center()
+		body.add_child(cs)
+	add_child(body)
+	walk_area = Rect2(r.position.x + left, r.position.y + top, r.size.x - left - right, r.size.y - top - bottom)
 
 
 func get_spawn(id: String) -> Vector2:
