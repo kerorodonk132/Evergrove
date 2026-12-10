@@ -140,6 +140,19 @@ func run_full_climbs(jobs: Array, shard: int, shards: int) -> void:
 	get_tree().quit(0)
 
 
+## "floor": `count` fights on one Banner floor, taking turns between good
+## and casual players, alone and with 2 companions.
+func run_floor(jobs: Array, at: int, count: int) -> void:
+	for j in jobs:
+		for i in count:
+			var mode := "solo" if i % 2 == 0 else "party"
+			style = "good" if (i / 2) % 2 == 0 else "casual"
+			rng.seed = hash([str(j), at, i, "floor"])
+			await _fight(str(j), at, mode)
+	print("BANNERSIM DONE")
+	get_tree().quit(0)
+
+
 func run(jobs: Array) -> void:
 	for j in jobs:
 		for f in FLOORS:

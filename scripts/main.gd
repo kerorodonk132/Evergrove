@@ -909,6 +909,16 @@ func _banner_sim() -> void:
 		sim.run_focus(jobs)
 	elif "climb" in OS.get_cmdline_user_args():
 		sim.run_climb(jobs)
+	elif "floor" in OS.get_cmdline_user_args():
+		var at := 200
+		var count := 10
+		for a in OS.get_cmdline_user_args():
+			var arg := str(a)
+			if arg.begins_with("at="):
+				at = int(arg.substr(3))
+			elif arg.begins_with("count="):
+				count = int(arg.substr(6))
+		sim.run_floor(jobs, at, count)
 	elif "climb100" in OS.get_cmdline_user_args():
 		var shard := 0
 		var shards := 1

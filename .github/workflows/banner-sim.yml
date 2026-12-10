@@ -9,8 +9,14 @@ on:
   workflow_dispatch:
     inputs:
       experiment:
-        description: "standard, focus (Ilse first vs nearest first), climb (floors 10-200, 12 fights each) or climb100 (100 full climbs per job, split over 4 jobs each)"
+        description: "standard, focus (Ilse first vs nearest first), climb (floors 10-200, 12 fights each) climb100 (100 full climbs per job, split over 4 jobs each) or floor (one floor: set args, e.g. at=200 count=10)"
         default: standard
+      jobs:
+        description: "Which jobs (JSON list)"
+        default: '["swordsman", "mage", "archer", "acolyte", "thief"]'
+      args:
+        description: "Extra settings, e.g. at=200 count=10 for the floor experiment"
+        default: ""
 
 env:
   GODOT_VERSION: 4.7.2
@@ -22,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [swordsman, mage, archer, acolyte, thief]
+        job: ${{ fromJSON(inputs.jobs) }}
         shard: ${{ fromJSON(inputs.experiment == 'climb100' && '[0, 1, 2, 3]' || '[0]') }}
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +48,7 @@ jobs:
         run: |
           SHARDS=1
           if [ "${{ inputs.experiment }}" = "climb100" ]; then SHARDS=4; fi
-          timeout 12600 ./godot --headless --path . --fixed-fps 60 -- --banner-sim ${{ matrix.job }} ${{ inputs.experiment }} shard=${{ matrix.shard }}/$SHARDS 2>&1 | tee sim.log || true
+          timeout 12600 ./godot --headless --path . --fixed-fps 60 -- --banner-sim ${{ matrix.job }} ${{ inputs.experiment }} shard=${{ matrix.shard }}/$SHARDS ${{ inputs.args }} 2>&1 | tee sim.log || true
           echo "Climbs: $(grep -c '^CLIMB {' sim.log)"
           echo "Fights: $(grep -c '^BANNERSIM {' sim.log)"
           grep -E "SCRIPT ERROR|Parse Error|ERROR:" sim.log | sort | uniq -c | head -20 || true
