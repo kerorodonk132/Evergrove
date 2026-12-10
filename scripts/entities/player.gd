@@ -14,6 +14,8 @@ const SKILL_SOUNDS := {
 }
 const ATTACK_SOUNDS := {"bolt": "magic", "arrow": "bow"}
 const ROLL_TIME := 0.26
+## Seconds between potions.
+const POTION_CD := 5.0
 const SWING_TIME := 0.2
 const SKIN := Color(1.0, 0.86, 0.72)
 const HAIR := Color(0.45, 0.28, 0.18)
@@ -908,7 +910,7 @@ func drink_potion() -> void:
 		Fx.text(global_position + Vector2(0.0, -46.0), "HP is full", Color(0.8, 0.8, 0.8), 14)
 		return
 	Game.remove_item("red_potion", 1)
-	potion_cd = 1.0
+	potion_cd = POTION_CD
 	Sfx.play("potion")
 	if Game.boss_fight_active():
 		Game.potion_in_boss_fight = true

@@ -31,6 +31,21 @@ static func slot_bonus(f: int) -> float:
 	return float(TIER_PCT[tier_for_floor(f)]) + Game.REFINE_STEP * float(PLAN_REFINE)
 
 
+## How much harder to kill the planned gear makes you at floor f: armor and
+## cape, plus Garrick's Signet (from 50) and Dorran's Charm (from 90). The
+## Ashen Banner's damage grows by this much, so they hit as hard, relative to
+## your health, as before the gear update.
+static func toughness(f: int) -> float:
+	var slot := slot_bonus(f)
+	var hp := 1.0 + slot
+	var taken := 1.0 - slot
+	if f >= 50:
+		hp *= 1.10
+	if f >= 90:
+		taken *= 0.92
+	return hp / taken
+
+
 static func mastery(f: int) -> float:
 	return Game.MASTERY_STEP * float(mini(Game.MAX_WEAPON_LEVEL, f))
 

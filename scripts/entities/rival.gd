@@ -28,9 +28,10 @@ const CD_SPEED := 1.25
 ## They notice your area warnings (Meteor, Arrow Rain, Thunderstorm...) after
 ## this long and step out, unless they're busy attacking, casting or healing.
 const REACT := 0.25
-## They wear the planned gear for their floor (GearPlan); the team's base HP
-## is trimmed so the extra toughness doesn't make fights drag.
-const GEAR_HP_TRIM := 0.8
+## Ilse's heals fade: each one in a fight is this much of the last, down to
+## HEAL_FLOOR of her first (so long fights don't stall on her healing).
+const HEAL_FADE := 0.9
+const HEAL_FLOOR := 0.4
 ## Chance a Banner win drops a keepsake you don't own yet.
 const KEEPSAKE_CHANCE := 0.3
 ## Share of the floor's boss HP, attack style and looks for each member.
@@ -72,6 +73,8 @@ var _block_text_cd := 0.0
 ## Share of damage their armor (and Dorran's Charm) stops.
 var gear_cut := 0.0
 var crit_bonus := 0.0
+## Ilse's current heal strength (1.0 = full; fades with each heal).
+var heal_power := 1.0
 ## Counted for the boss-fight simulation (BannerSim).
 static var heals_done := 0
 static var blocks := 0
@@ -155,11 +158,13 @@ func setup_rival(role_id: String, pos: Vector2, lvl: int, floor_no: int, total_s
 
 
 ## They're adventurers too: the gear you're expected to have on this floor
-## (not the gear you actually wear), plus each member's own keepsake.
+## (not the gear you actually wear), plus each member's own keepsake. Their
+## damage grows as much as your planned gear toughens you, so they hit as
+## hard, relative to your health, as they did before the gear update.
 func _wear_gear(f: int) -> void:
 	var slot := GearPlan.slot_bonus(f)
-	max_hp *= (1.0 + slot) * GEAR_HP_TRIM
-	atk *= (1.0 + slot) * (1.0 + GearPlan.mastery(f))
+	max_hp *= 1.0 + slot
+	atk *= GearPlan.toughness(f)
 	gear_cut = slot
 	speed *= 1.0 + slot
 	match role:
@@ -628,15 +633,18 @@ func _finish_heal() -> void:
 		for m in _alive_members(get_tree()):
 			var r := m as Rival
 			if r.global_position.distance_to(global_position) < 220.0 or r == heal_target:
-				r.healed += minf(r.max_hp * 0.09, r.max_hp - r.hp)
-				r.heal(r.max_hp * 0.09)
+				var amt := r.max_hp * 0.09 * heal_power
+				r.healed += minf(amt, r.max_hp - r.hp)
+				r.heal(amt)
 				Fx.burst(r.global_position, Color(1.0, 0.95, 0.6), 30.0, 0.4)
 	elif heal_target != null:
-		heal_target.healed += minf(heal_target.max_hp * 0.15, heal_target.max_hp - heal_target.hp)
-		heal_target.heal(heal_target.max_hp * 0.15)
+		var amt2 := heal_target.max_hp * 0.15 * heal_power
+		heal_target.healed += minf(amt2, heal_target.max_hp - heal_target.hp)
+		heal_target.heal(amt2)
 		Fx.burst(heal_target.global_position, Color(1.0, 0.95, 0.6), 34.0, 0.4)
 	Sfx.play("heal", 0.05, -4.0)
 	heals_done += 1
+	heal_power = maxf(HEAL_FLOOR, heal_power * HEAL_FADE)
 	heal_target = null
 	_enter("recover")
 	wait_time = 0.4

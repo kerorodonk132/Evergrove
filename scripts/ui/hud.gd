@@ -150,6 +150,11 @@ func _draw_skills(player) -> void:
 		_panel(r)
 		var skill_id := str(sl[2])
 		var locked := false
+		if str(sl[0]) == "Q" and player.potion_cd > 0.0:
+			# Potion cooldown: the slot fills back up as it comes ready.
+			var pfrac := clampf(player.potion_cd / Player.POTION_CD, 0.0, 1.0)
+			draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * pfrac)), Color(0.0, 0.0, 0.0, 0.55))
+			_text(r.position + Vector2(0.0, 10.0), "%.0fs" % ceilf(player.potion_cd), 12, Ui.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, w)
 		if skill_id != "":
 			locked = not Game.skill_unlocked(skill_id)
 			var cd: float = float(player.skill_cd.get(skill_id, 0.0))

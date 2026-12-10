@@ -131,5 +131,9 @@ func _draw() -> void:
 			label = Game.skill_label(sid, true)
 		if action == "potion":
 			label = "POT %d" % Game.item_count("red_potion")
+			if player.potion_cd > 0.0:
+				var pfrac := clampf(player.potion_cd / Player.POTION_CD, 0.0, 1.0)
+				draw_arc(center, r - 5.0, -PI * 0.5, -PI * 0.5 + TAU * pfrac, 32, Color(0.0, 0.0, 0.0, 0.6), 8.0, true)
+				label = "%.0fs" % ceilf(player.potion_cd)
 		var tc := Color(1.0, 1.0, 1.0, 0.9 if not dimmed else 0.35)
 		draw_string(font, center + Vector2(-r, 6.0), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(15.0 * clampf(Settings.touch_scale, 0.85, 1.3)), tc)
