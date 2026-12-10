@@ -224,6 +224,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	push_time = 0.0
 	push_from = Vector2.ZERO
 	Rival.heals_done = 0
+	Rival.misses = 0
 	Rival.blocks = 0
 	Rival.dodges = 0
 	Rival.blind_time = 0.0
@@ -344,7 +345,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 		"min_hp": snappedf(min_hp, 0.01), "big_hit": snappedf(big_hit, 0.01),
 		"freezes": freezes, "rolls": rolls, "comp_downs": comp_downs,
 		"order": order, "left": alive_roles, "heals": Rival.heals_done,
-		"interrupts": Game.heals_interrupted - interrupts0, "blocks": Rival.blocks,
+		"interrupts": Game.heals_interrupted - interrupts0, "blocks": Rival.blocks, "misses": Rival.misses,
 		"stall": snappedf(longest_stall, 0.1), "level_end": Game.level,
 		"real_ms": Time.get_ticks_msec() - start_ms, "near_exit": snappedf(near_exit, 0.1),
 	}
