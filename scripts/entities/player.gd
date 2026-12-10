@@ -16,6 +16,8 @@ const ATTACK_SOUNDS := {"bolt": "magic", "arrow": "bow"}
 const ROLL_TIME := 0.26
 ## Seconds between potions.
 const POTION_CD := 5.0
+## Chance that a hit misses a Thief completely (evasion).
+const THIEF_EVADE := 0.15
 const SWING_TIME := 0.2
 const SKIN := Color(1.0, 0.86, 0.72)
 const HAIR := Color(0.45, 0.28, 0.18)
@@ -286,6 +288,12 @@ func _raw(mult: float, is_skill: bool) -> float:
 
 ## Guard, Blessing and defensive passives reduce damage before defense.
 func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
+	# Thief: nimble enough that some hits miss outright.
+	if job == "thief" and not is_dead and invuln <= 0.0 and randf() < THIEF_EVADE:
+		Fx.text(global_position + Vector2(0.0, -46.0), "Miss", Color(0.85, 0.95, 1.0), 15)
+		if Game.boss_fight_active():
+			Rival.misses += 1
+		return 0.0
 	var m := float(s.get("dmg_taken_mult", 1.0))
 	if guard_time > 0.0:
 		m *= 1.0 - guard_cut

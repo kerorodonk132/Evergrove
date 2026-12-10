@@ -77,6 +77,8 @@ var crit_bonus := 0.0
 var heal_power := 1.0
 ## Counted for the boss-fight simulation (BannerSim).
 static var heals_done := 0
+## Hits a Thief evaded during Banner fights (for the simulator).
+static var misses := 0
 static var blocks := 0
 static var dodges := 0
 static var blind_time := 0.0
