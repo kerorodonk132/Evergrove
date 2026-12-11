@@ -132,4 +132,4 @@ func _draw() -> void:
 		if action == "potion":
 			label = "POT %d" % Game.item_count("red_potion")
 		var tc := Color(1.0, 1.0, 1.0, 0.9 if not dimmed else 0.35)
-		draw_string(font, center + Vector2(-r, 6.0), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(15.0 * clampf(Settings.touch_scale, 0.85, 1.3)), tc)
+		draw_string(font, center + Vector2(-r, 6.0), Lang.t(label), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(15.0 * clampf(Settings.touch_scale, 0.85, 1.3)), tc)

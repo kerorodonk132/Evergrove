@@ -113,7 +113,7 @@ var story := {}
 const FEATURES := {
 	"equip": {"name": "Bag", "toast": "New in your menu: the Bag. Equip gear, socket cards and see what you carry."},
 	"cards": {"name": "Album", "toast": "New in your menu: the Album. Turn monster fragments into cards, and pick a title."},
-	"party": {"name": "Party", "toast": "New in your menu: Party. Choose who travels with you and how they fight."},
+	"party": {"name": "Party", "toast": "New in your menu: Party. See who travels with you, and send them back to town to swap."},
 }
 var seen_intro := false
 ## Guided start: index of the current tutorial step (99 = finished).

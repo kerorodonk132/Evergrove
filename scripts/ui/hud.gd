@@ -47,6 +47,7 @@ func _font() -> Font:
 
 func _text(pos: Vector2, txt: String, fsize: int, color: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
 	var f := _font()
+	txt = Lang.t(txt)
 	draw_string_outline(f, pos, txt, align, width, fsize, 4, Color(0.0, 0.0, 0.0, 0.7 * color.a))
 	draw_string(f, pos, txt, align, width, fsize, color)
 

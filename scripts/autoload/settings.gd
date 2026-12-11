@@ -17,10 +17,14 @@ var touch_opacity := 1.0
 var vibration := true
 var hints := true
 var show_fps := false
+## "en", "id"... Empty until the player picks one: then the phone's or PC's
+## language decides (see Lang).
+var language := ""
 
 
 func _ready() -> void:
 	load_settings()
+	Lang.apply(language if language != "" else Lang.default_code())
 
 
 func load_settings() -> void:
@@ -36,6 +40,7 @@ func load_settings() -> void:
 	vibration = bool(cfg.get_value("touch", "vibration", vibration))
 	hints = bool(cfg.get_value("game", "hints", hints))
 	show_fps = bool(cfg.get_value("game", "show_fps", show_fps))
+	language = str(cfg.get_value("game", "language", language))
 
 
 func save_settings() -> void:
@@ -49,7 +54,15 @@ func save_settings() -> void:
 	cfg.set_value("touch", "vibration", vibration)
 	cfg.set_value("game", "hints", hints)
 	cfg.set_value("game", "show_fps", show_fps)
+	cfg.set_value("game", "language", language)
 	cfg.save(PATH)
+
+
+## Switches to the next language and remembers it.
+func next_language() -> void:
+	language = Lang.next_code()
+	Lang.apply(language)
+	save_settings()
 
 
 ## A short buzz on phones when you get hit (if turned on).

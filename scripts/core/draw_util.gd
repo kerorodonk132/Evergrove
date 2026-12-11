@@ -55,5 +55,6 @@ static func tint(color: Color, flash: float) -> Color:
 static func label(ci: CanvasItem, pos: Vector2, txt: String, size: int = 13,
 		color: Color = Color.WHITE) -> void:
 	var font := ThemeDB.fallback_font
+	txt = Lang.t(txt)
 	ci.draw_string_outline(font, pos + Vector2(-100, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, 200.0, size, 4, Color(0, 0, 0, 0.75))
 	ci.draw_string(font, pos + Vector2(-100, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, 200.0, size, color)

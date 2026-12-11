@@ -10,6 +10,7 @@ var anim := 0.0
 var _box: VBoxContainer
 var _update_url := ""
 var _update_btn: Button = null
+var _lang_btn: Button
 var _version_text := "Demo  ·  v0.12"
 
 
@@ -35,11 +36,23 @@ func _ready() -> void:
 	vb.add_child(continue_btn)
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
 		vb.add_child(Ui.button("Quit", _on_quit, 280.0, 22))
+	_lang_btn = Ui.button("", _on_language, 280.0, 16)
+	vb.add_child(_lang_btn)
+	_update_lang_btn()
 	var note := Ui.label("Free demo  ·  Free forever  ·  Nothing for sale that helps you win", 14, Ui.MUTED)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(note)
 	refresh()
 	b1.grab_focus.call_deferred()
+
+
+func _on_language() -> void:
+	Settings.next_language()
+	_update_lang_btn()
+
+
+func _update_lang_btn() -> void:
+	_lang_btn.text = "Language: %s" % str(Lang.NAMES[Lang.code])
 
 
 func _on_new() -> void:

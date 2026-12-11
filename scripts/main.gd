@@ -719,7 +719,9 @@ func _on_dialog_closed() -> void:
 
 func _update_quest() -> void:
 	if map != null and is_instance_valid(map) and map.is_tower:
-		if map.cleared:
+		if map.cleared and map.tower_floor >= GameMap.top_floor():
+			hud.quest_text = "Floor %d cleared! You're at the top: take the exit back to town." % map.tower_floor
+		elif map.cleared:
 			hud.quest_text = "Floor %d cleared! Pick a portal: next floor or jump ahead." % map.tower_floor
 		else:
 			hud.quest_text = "Tower floor %d · Lv %d · %d left" % [map.tower_floor, map.tower_level, map.alive]
@@ -1212,6 +1214,37 @@ func _smoke_smith() -> void:
 	print("SMOKE: smith locked ", locked, " made ", made.size(), "/5, bannerbreaker atk x", snappedf(atk_after / atk_before, 0.01), " weapon slot +", slot_lv, " kept after swap ", kept, " craftable now ", Game.craftable().size())
 	Game.tower_best = best
 	Game.change_job(job_before)
+
+
+## Bahasa Indonesia: finished sentences (numbers and names included) come
+## out translated, labels translate themselves, and English comes back.
+func _smoke_language() -> void:
+	var before := Lang.code
+	Lang.apply("id")
+	var checks := [
+		["Bag", "Tas"],
+		["Floor 12 cleared! Swordsman weapon mastery Lv 30.", "Lantai 12 selesai! Weapon mastery Swordsman Lv 30."],
+		["You have 3 ore and 1,200 gold.", "Kamu punya 3 ore dan 1,200 gold."],
+		["You have 40 gold.", "Kamu punya 40 gold."],
+		["Refine Weapon slot +2 → +3  (80%, 3 ore, 500 g)", "Refine slot Senjata +2 → +3  (80%, 3 ore, 500 g)"],
+		["Fifty floors.\n\nWhen I knocked you down in Tansybrook, I didn't think you'd reach floor five.", "Lima puluh lantai.\n\nWaktu aku menjatuhkanmu di Tansybrook, kukira kamu tak akan sampai lantai lima."],
+		["Garrick", "Garrick"],
+		["1,234", "1,234"],
+	]
+	var ok := 0
+	for c in checks:
+		var got := Lang.t(str(c[0]))
+		if got == str(c[1]):
+			ok += 1
+		else:
+			print("SMOKE: language mismatch ", c[0], " -> ", got)
+	var label_ok := menu.tr("Settings") == "Pengaturan"
+	var title_text := Story.mira_line()
+	var mira := Lang.t(title_text) != title_text
+	Lang.apply("en")
+	var back := Lang.t("Bag") == "Bag" and menu.tr("Settings") == "Settings"
+	Lang.apply(before)
+	print("SMOKE: language id ", ok, "/", checks.size(), " labels ", label_ok, " story ", mira, " english again ", back)
 
 
 ## Closes story dialogs until one with [param stop_title] opens (or time runs
@@ -1960,5 +1993,6 @@ func _smoke_test() -> void:
 	_smoke_backup()
 	_smoke_old_save()
 	await _smoke_story()
+	_smoke_language()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

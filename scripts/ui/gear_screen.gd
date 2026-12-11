@@ -949,5 +949,6 @@ class Bar extends Control:
 		draw_rect(r, Color(1.0, 1.0, 1.0, 0.25), false, 1.0)
 		var font := ThemeDB.fallback_font
 		var base := Vector2(0.0, size.y - 4.0)
-		draw_string_outline(font, base, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, 3, Color(0.0, 0.0, 0.0, 0.8))
-		draw_string(font, base, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color.WHITE)
+		var shown := Lang.t(text)
+		draw_string_outline(font, base, shown, HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, 3, Color(0.0, 0.0, 0.0, 0.8))
+		draw_string(font, base, shown, HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color.WHITE)

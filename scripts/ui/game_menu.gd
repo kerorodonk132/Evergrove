@@ -16,7 +16,7 @@ var _rebuild_queued := false
 const FEATURE_HELP := {
 	"equip": "Your Bag holds your gear and potions. Tap a slot to see what you can wear there, and tap an item to equip it. Cards go into the weapon and armor card slots.",
 	"cards": "Every monster you defeat leaves a fragment of its card. Collect 20 to craft the card here, then socket it in the Bag. Achievements are listed here too, and each one gives a title.",
-	"party": "Up to two companions can travel with you. Pick each one's tactics here, or send them back to town to swap them for someone else.",
+	"party": "Up to two companions can travel with you. They pick their own tactics, and their HP and attack follow your stats. Send one back to town here to swap them for someone else.",
 }
 
 
@@ -424,6 +424,9 @@ func _build_settings() -> void:
 	g.add_child(Ui.button("Tutorial hints: %s" % ("On" if Settings.hints else "Off"), _toggle_hints, 210.0, 15))
 	g.add_child(Ui.button("Replay tutorial", _replay_tutorial, 170.0, 15))
 	g.add_child(Ui.button("FPS: %s" % ("On" if Settings.show_fps else "Off"), _toggle_fps, 120.0, 15))
+	var lg := _row()
+	lg.add_child(_fixed("", 170.0, 15))
+	lg.add_child(Ui.button("Language: %s" % str(Lang.NAMES[Lang.code]), _next_language, 300.0, 15))
 	content.add_child(Ui.label("Feedback", 17, Ui.ACCENT))
 	var f := _row()
 	var fl := Ui.label("Found a bug or have an idea? This opens a form in your browser with your build number filled in.", 14, Ui.MUTED, true)
@@ -512,6 +515,11 @@ func _replay_tutorial() -> void:
 	Settings.hints = true
 	Settings.save_settings()
 	Game.toast.emit("Tutorial restarted. Close the menu to begin.", Ui.ACCENT)
+	rebuild()
+
+
+func _next_language() -> void:
+	Settings.next_language()
 	rebuild()
 
 

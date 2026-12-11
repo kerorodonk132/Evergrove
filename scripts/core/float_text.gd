@@ -12,6 +12,7 @@ var vel := Vector2(0.0, -70.0)
 
 func _ready() -> void:
 	z_index = 50
+	text = Lang.t(text)
 	vel.x = randf_range(-18.0, 18.0)
 
 
