@@ -296,6 +296,8 @@ func _start(load_save: bool) -> void:
 	if load_save:
 		if not Game.load_game():
 			Game.new_game()
+		elif Game.loaded_backup != "":
+			_toast_later.call_deferred("Your last save was damaged, so your backup was loaded instead. You may have lost a few minutes.", Color(1.0, 0.8, 0.4))
 	else:
 		Game.new_game()
 	title.visible = false
@@ -896,8 +898,7 @@ func _banner_sim() -> void:
 			jobs.append(str(a))
 	if jobs.is_empty():
 		jobs = Data.JOB_ORDER.duplicate()
-	if FileAccess.file_exists(Game.SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	Game.delete_save()
 	Game.new_game()
 	title.visible = false
 	on_title = false
@@ -938,8 +939,7 @@ func _banner_sim() -> void:
 func _bench() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
-	if FileAccess.file_exists(Game.SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	Game.delete_save()
 	Game.new_game()
 	title.visible = false
 	on_title = false
@@ -954,18 +954,60 @@ func _bench() -> void:
 			player.position = at
 		await _wait(2.0)
 		await _bench_sample("%s @ %d,%d" % [spot[0], int(at.x), int(at.y)])
+	# The heaviest scenes: a busy tower floor (weather, 12 monsters, biome
+	# props) and an Ashen Banner fight at the top, with companions.
+	Game.level = 480
+	Game.party = ["brann", "sena"]
+	for f in [125, 175, 200]:
+		Game.tower_floor = f
+		Game.tower_route = 1
+		await change_map("tower", "start")
+		dialog.close()
+		player.invuln = 99999.0
+		await _wait(2.0)
+		await _bench_sample("tower floor %d (%s)" % [f, map.biome.get("name", "?")])
+		if f == 125:
+			await _bench_breakdown()
 	print("BENCH done")
 	get_tree().quit(0)
 
 
-func _bench_sample(label: String) -> void:
+## Measures the same scene again with one part switched off at a time; the
+## drop in process time is roughly what that part costs per frame.
+func _bench_breakdown() -> void:
+	var parts := {"weather": [], "monsters": [], "props": [], "hud": [hud], "companions": []}
+	for n in map.top_fx.get_children():
+		if n is Weather:
+			parts["weather"].append(n)
+	for n in get_tree().get_nodes_in_group("enemies"):
+		parts["monsters"].append(n)
+	for n in get_tree().get_nodes_in_group("companion"):
+		parts["companions"].append(n)
+	for n in map.entities.get_children():
+		if n is Prop:
+			parts["props"].append(n)
+	for part in parts:
+		var nodes: Array = parts[part]
+		for n in nodes:
+			(n as Node).process_mode = Node.PROCESS_MODE_DISABLED
+			(n as CanvasItem).visible = false
+		await _wait(0.5)
+		await _bench_sample("  without %s (%d)" % [part, nodes.size()], 3.0)
+		for n in nodes:
+			if is_instance_valid(n):
+				(n as Node).process_mode = Node.PROCESS_MODE_INHERIT
+				(n as CanvasItem).visible = true
+		await _wait(0.5)
+
+
+func _bench_sample(label: String, seconds: float = 5.0) -> void:
 	var frames := 0
 	var proc := 0.0
 	var phys := 0.0
 	var draws := 0.0
 	var prims := 0.0
 	var start := Time.get_ticks_usec()
-	while Time.get_ticks_usec() - start < 5000000:
+	while Time.get_ticks_usec() - start < int(seconds * 1000000.0):
 		await get_tree().process_frame
 		player.invuln = 99999.0
 		frames += 1
@@ -1026,6 +1068,25 @@ func _smoke_smith() -> void:
 	print("SMOKE: smith locked ", locked, " made ", made.size(), "/5, bannerbreaker atk x", snappedf(atk_after / atk_before, 0.01), " weapon slot +", slot_lv, " kept after swap ", kept, " craftable now ", Game.craftable().size())
 	Game.tower_best = best
 	Game.change_job(job_before)
+
+
+## A damaged save: loading falls back to the last backup.
+func _smoke_backup() -> void:
+	Game.gold = 4321
+	Game.save_game()
+	Game.gold = 9999
+	Game.save_game()
+	var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	f.store_string("{\"level\": 5, broken")
+	f.close()
+	var ok := Game.load_game()
+	print("SMOKE: damaged save ok ", ok, " from backup ", Game.loaded_backup.get_file(), " gold ", Game.gold, " (expected 4321)")
+	Game.save_game()
+
+
+func _toast_later(text: String, color: Color) -> void:
+	await get_tree().create_timer(1.5).timeout
+	Game.toast.emit(text, color)
 
 
 ## A save from before v0.11: weapon levels per weapon and refine per item
@@ -1141,8 +1202,7 @@ func _smoke_kill_all() -> void:
 
 func _smoke_test() -> void:
 	print("SMOKE: start")
-	if FileAccess.file_exists(Game.SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	Game.delete_save()
 	Game.new_game()
 	title.visible = false
 	on_title = false
@@ -1673,6 +1733,7 @@ func _smoke_test() -> void:
 	Game.save_game()
 	if not Game.load_game():
 		print("SMOKE: load failed")
+	_smoke_backup()
 	_smoke_old_save()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

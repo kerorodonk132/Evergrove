@@ -7,6 +7,8 @@ signal leveled_up(new_level: int)
 signal job_changed(job_id: String)
 
 const SAVE_PATH := "user://thistlewake_save.json"
+## The older backup is refreshed at most this often (seconds).
+const BACKUP_AGE := 600.0
 ## Where the game saved before it was renamed from "Evergrove" (desktop only).
 const OLD_SAVE_FOLDER := "Evergrove Demo"
 const OLD_SAVE_FILE := "evergrove_save.json"
@@ -57,6 +59,8 @@ var job_weapons := {}
 ## Job id -> weapon mastery level (0-100). Clearing tower floors raises the
 ## current job's mastery: Attack +0.1% per level.
 var mastery := {}
+## Set when the last load had to use a backup (the main save was damaged).
+var loaded_backup := ""
 var tower_floor := 1
 var tower_best := 0
 ## 1 = climb floor by floor, 5 = risky route, 10 = very risky route.
@@ -217,7 +221,23 @@ func _on_level_for_achievements(_l: int) -> void:
 
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	for path in _save_paths():
+		if FileAccess.file_exists(path):
+			return true
+	return false
+
+
+## The save and its two backups, newest first: the previous save, and an
+## older one refreshed at most every BACKUP_AGE seconds.
+func _save_paths() -> Array:
+	return [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".bak2"]
+
+
+## Removes the save and its backups (a fresh start in tests and benchmarks).
+func delete_save() -> void:
+	for path in _save_paths():
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func save_game() -> void:
@@ -236,24 +256,52 @@ func save_game() -> void:
 		"current_map": current_map, "kills": kills, "play_time": play_time,
 		"demo_end_shown": demo_end_shown, "seen_intro": seen_intro, "tutorial_step": tutorial_step,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	# Write to a temporary file first, so a crash mid-write can never leave a
+	# half-written save; then keep the previous saves as backups.
+	var tmp := SAVE_PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return
 	f.store_string(JSON.stringify(data))
 	f.close()
+	var bak := SAVE_PATH + ".bak"
+	var bak2 := SAVE_PATH + ".bak2"
+	if FileAccess.file_exists(bak):
+		var age: float = Time.get_unix_time_from_system() - float(FileAccess.get_modified_time(bak2)) if FileAccess.file_exists(bak2) else INF
+		if age >= BACKUP_AGE:
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(bak), ProjectSettings.globalize_path(bak2))
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE_PATH), ProjectSettings.globalize_path(bak))
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(SAVE_PATH)) != OK:
+		# Some platforms won't rename over a file: write it directly instead.
+		var direct := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+		if direct != null:
+			direct.store_string(JSON.stringify(data))
+			direct.close()
+
+
+## Reads the newest save that isn't damaged (falling back to the backups).
+func _read_save() -> Dictionary:
+	loaded_backup = ""
+	for path in _save_paths():
+		if not FileAccess.file_exists(path):
+			continue
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f == null:
+			continue
+		var parsed = JSON.parse_string(f.get_as_text())
+		f.close()
+		if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).has("level"):
+			if path != SAVE_PATH:
+				loaded_backup = str(path)
+			return parsed
+	return {}
 
 
 func load_game() -> bool:
-	if not has_save():
+	var data := _read_save()
+	if data.is_empty():
 		return false
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if f == null:
-		return false
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return false
-	var data: Dictionary = parsed
 	new_game()
 	level = int(data.get("level", 1))
 	xp = int(data.get("xp", 0))

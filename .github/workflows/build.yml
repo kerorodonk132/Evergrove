@@ -81,7 +81,9 @@ jobs:
         run: |
           sudo apt-get update -qq > /dev/null
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
-          timeout 150 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 --resolution 1280x720 -- --bench 2>&1 | tee bench.log || true
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 -- --bench 2>&1 | tee bench.log || true
+          # Note: this machine has no graphics card, so frame rates here are far
+          # below a phone's. Compare scenes with each other and between builds.
           grep "BENCH" bench.log || echo "No benchmark output."
 
   # Android APK, built in its own job so a problem here never blocks the PC builds.
@@ -131,7 +133,7 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.11.3 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.11.4 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
           mkdir -p build/android
           ./godot --headless --export-release "Android" build/android/Thistlewake.apk
@@ -176,7 +178,7 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.11.3 (build $BUILD)" --notes-file notes.txt --latest
+            --repo "$REPO" --title "Thistlewake v0.11.4 (build $BUILD)" --notes-file notes.txt --latest
           # Keep only the 5 newest builds.
           gh release list --repo "$REPO" --limit 100 --json tagName -q '.[].tagName' | tail -n +6 | \
             xargs -r -n1 gh release delete --repo "$REPO" --cleanup-tag -y
