@@ -806,6 +806,8 @@ func _team_defeated() -> void:
 	if rfloor >= GameMap.TOWER_TOP_FLOOR:
 		line = "Marshal Corvin yields. The Ashen Banner salutes you!"
 	Game.toast.emit(line, Color(1.0, 0.75, 0.5))
+	if Game.main != null:
+		Game.main.on_banner_beaten(rfloor)
 	Fx.shake(10.0)
 	Fx.hitstop(0.12)
 	Game.check_achievements()

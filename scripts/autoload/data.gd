@@ -468,8 +468,8 @@ const ACHIEVEMENTS := [
 	{"id": "shiny", "name": "Shiny", "desc": "Refine a gear slot to +5 at Gaspar's.", "title": "Polished"},
 	{"id": "floor_10", "name": "Climber", "desc": "Clear Nether Tower floor 10.", "title": "Climber"},
 	{"id": "floor_50", "name": "Sky Walker", "desc": "Clear Nether Tower floor 50.", "title": "Sky Walker"},
-	{"id": "floor_100", "name": "Cloud Breaker", "desc": "Clear Nether Tower floor 100.", "title": "Cloud Breaker"},
-	{"id": "floor_170", "name": "Top of the Tower", "desc": "Clear floor 200, the top of the Nether Tower.", "title": "Tower Master"},
+	{"id": "floor_100", "name": "Cloud Breaker", "desc": "Clear Nether Tower floor 100.", "title": "Cloud Breaker", "full": true},
+	{"id": "floor_170", "name": "Top of the Tower", "desc": "Clear floor 200, the top of the Nether Tower.", "title": "Tower Master", "full": true},
 	{"id": "daredevil", "name": "Daredevil", "desc": "Clear a floor you reached on the very risky route.", "title": "Daredevil"},
 	{"id": "brave_belly", "name": "Brave Belly", "desc": "Beat the Ashen Banner without drinking a potion in the fight.", "title": "Iron Stomach"},
 	{"id": "lucky_find", "name": "Lucky Find", "desc": "Defeat a rare monster in the Nether Tower.", "title": "Lucky"},
@@ -477,11 +477,11 @@ const ACHIEVEMENTS := [
 	{"id": "banner_breaker", "name": "Banner Breaker", "desc": "Beat the Ashen Banner in the Nether Tower.", "title": "Banner Breaker"},
 	{"id": "silencer", "name": "Silencer", "desc": "Interrupt Ilse's healing 10 times.", "title": "Silencer"},
 	{"id": "level_100", "name": "Veteran", "desc": "Reach level 100.", "title": "Veteran"},
-	{"id": "level_300", "name": "Champion", "desc": "Reach level 300.", "title": "Champion"},
-	{"id": "level_500", "name": "Legend", "desc": "Reach the level cap, 500.", "title": "Legend"},
+	{"id": "level_300", "name": "Champion", "desc": "Reach level 300.", "title": "Champion", "full": true},
+	{"id": "level_500", "name": "Legend", "desc": "Reach the level cap, 500.", "title": "Legend", "full": true},
 	{"id": "million", "name": "Heavy Hitter", "desc": "Deal 1,000,000 damage in one hit.", "title": "Heavy Hitter"},
 	{"id": "billion", "name": "Earthshaker", "desc": "Deal 1,000,000,000 damage in one hit.", "title": "Earthshaker"},
-	{"id": "weapon_100", "name": "Weapon Bond", "desc": "Raise a job's weapon mastery to 100.", "title": "Weaponmaster"},
+	{"id": "weapon_100", "name": "Weapon Bond", "desc": "Raise a job's weapon mastery to 100.", "title": "Weaponmaster", "full": true},
 ]
 
 var ELEMENT_COLORS := {

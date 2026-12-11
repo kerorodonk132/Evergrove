@@ -97,6 +97,24 @@ var current_map := "town"
 var kills := 0
 var play_time := 0.0
 var demo_end_shown := false
+## A demo build: the tower stops at GameMap.DEMO_TOP_FLOOR. Not saved.
+var demo := true
+## Set once the floor-50 finale has been shown (the end of the demo).
+var finale_seen := false
+## Set once the opening scene (the Ashen Banner in Tansybrook) has played.
+var prologue_seen := false
+## Menu tabs that unlock as you play: id -> true once you've looked at it
+## (false while it's still marked new). See FEATURES.
+var features := {}
+## Story moments already shown (Banner lines per floor, NPC chats...).
+var story := {}
+
+## Menu tabs that open up gradually, so a new player isn't shown everything at once.
+const FEATURES := {
+	"equip": {"name": "Bag", "toast": "New in your menu: the Bag. Equip gear, socket cards and see what you carry."},
+	"cards": {"name": "Album", "toast": "New in your menu: the Album. Turn monster fragments into cards, and pick a title."},
+	"party": {"name": "Party", "toast": "New in your menu: Party. Choose who travels with you and how they fight."},
+}
 var seen_intro := false
 ## Guided start: index of the current tutorial step (99 = finished).
 var tutorial_step := 0
@@ -191,6 +209,10 @@ func new_game() -> void:
 	kills = 0
 	play_time = 0.0
 	demo_end_shown = false
+	finale_seen = false
+	prologue_seen = false
+	features = {}
+	story = {}
 	seen_intro = false
 	tutorial_step = 0
 	var d := derived()
@@ -255,6 +277,7 @@ func save_game() -> void:
 		"boss_kills": boss_kills, "rival_wins": rival_wins, "heals_interrupted": heals_interrupted, "rare_kills": rare_kills, "quest_done": quest_done, "hp": hp, "sp": sp,
 		"current_map": current_map, "kills": kills, "play_time": play_time,
 		"demo_end_shown": demo_end_shown, "seen_intro": seen_intro, "tutorial_step": tutorial_step,
+		"finale_seen": finale_seen, "prologue_seen": prologue_seen, "features": features, "story": story,
 	}
 	# Write to a temporary file first, so a crash mid-write can never leave a
 	# half-written save; then keep the previous saves as backups.
@@ -289,8 +312,11 @@ func _read_save() -> Dictionary:
 		var f := FileAccess.open(path, FileAccess.READ)
 		if f == null:
 			continue
-		var parsed = JSON.parse_string(f.get_as_text())
+		# JSON.new().parse() reports a damaged file quietly, without an error.
+		var json := JSON.new()
+		var bad := json.parse(f.get_as_text()) != OK
 		f.close()
+		var parsed = null if bad else json.data
 		if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).has("level"):
 			if path != SAVE_PATH:
 				loaded_backup = str(path)
@@ -396,6 +422,19 @@ func load_game() -> bool:
 	kills = int(data.get("kills", 0))
 	play_time = float(data.get("play_time", 0.0))
 	demo_end_shown = bool(data.get("demo_end_shown", false))
+	finale_seen = bool(data.get("finale_seen", false))
+	# Older saves skip the opening scene and already have every menu tab.
+	prologue_seen = bool(data.get("prologue_seen", true))
+	var feats = data.get("features", null)
+	if typeof(feats) == TYPE_DICTIONARY:
+		features = (feats as Dictionary).duplicate()
+	else:
+		for fid in FEATURES:
+			features[fid] = true
+	var st = data.get("story", {})
+	story = (st as Dictionary).duplicate() if typeof(st) == TYPE_DICTIONARY else {}
+	# A save from beyond the demo's last floor goes back to it.
+	tower_floor = clampi(tower_floor, 1, GameMap.top_floor())
 	seen_intro = bool(data.get("seen_intro", true))
 	tutorial_step = int(data.get("tutorial_step", 99))  # older saves skip the tutorial
 	var d := derived()
@@ -1178,6 +1217,7 @@ func check_achievements() -> void:
 	_checking = true
 	if tutorial_step >= 99:
 		unlock("first_steps")
+	_check_features()
 	if boss_kills > 0:
 		unlock("king_slayer")
 	if party.size() >= MAX_PARTY:
@@ -1226,6 +1266,51 @@ func note_hit(amount: float) -> void:
 
 
 ## The titles you can pick from.
+## Opens menu tabs once they start to matter (see FEATURES).
+func _check_features() -> void:
+	if tutorial_step >= 99 or level >= 2:
+		unlock_feature("equip")
+	if not party.is_empty():
+		unlock_feature("party")
+	if not cards.is_empty():
+		unlock_feature("cards")
+	for m in fragments:
+		if int(fragments[m]) >= 10:
+			unlock_feature("cards")
+
+
+func unlock_feature(id: String) -> void:
+	if features.has(id) or not FEATURES.has(id):
+		return
+	features[id] = false
+	Sfx.play("pickup")
+	toast.emit(str(FEATURES[id]["toast"]), Color(0.55, 0.9, 1.0))
+	changed.emit()
+
+
+func feature_open(id: String) -> bool:
+	return not FEATURES.has(id) or features.has(id)
+
+
+## True while an unlocked tab hasn't been looked at yet (it glows in the menu).
+func feature_new(id: String) -> bool:
+	return features.has(id) and not bool(features[id])
+
+
+func feature_seen(id: String) -> void:
+	if features.has(id):
+		features[id] = true
+
+
+## Achievements you can earn in this build (the demo hides full-game ones).
+func achievement_list() -> Array:
+	var out: Array = []
+	for a in Data.ACHIEVEMENTS:
+		if not (demo and bool(a.get("full", false))):
+			out.append(a)
+	return out
+
+
 func unlocked_titles() -> Array:
 	var out: Array = []
 	for a in Data.ACHIEVEMENTS:

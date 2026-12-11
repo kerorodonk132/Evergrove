@@ -35,6 +35,8 @@ const TOWER_KINDS := [
 	"cactling", "clackle", "wisp", "nightwing", "skelly_pup", "ember_imp",
 ]
 const TOWER_TOP_FLOOR := 200
+## The demo ends at this floor. Floors above it are kept for the full game.
+const DEMO_TOP_FLOOR := 50
 ## Chance for each tower monster to be the biome's rare one (max one per floor).
 const RARE_CHANCE := 0.05
 const TOWER_XP_BONUS := 3.0
@@ -45,6 +47,12 @@ const ROUTE_NAMES := {1: "next floor", 5: "risky route", 10: "very risky route"}
 
 ## Monster level on a tower floor. Floor 1 = Lv 16, floor 82 = Lv 502.
 ## Monster level on a tower floor: 13 on floor 1, 520 on floor 200.
+## The highest floor you can climb to: the demo's last floor, or the top of
+## the tower in the full game (tests and simulations turn the demo off).
+static func top_floor() -> int:
+	return DEMO_TOP_FLOOR if Game.demo else TOWER_TOP_FLOOR
+
+
 static func floor_level(f: int) -> int:
 	return 10 + roundi(2.55 * float(f))
 
@@ -242,6 +250,11 @@ const RIVAL_SPOTS := {
 }
 
 
+## True on Ashen Banner floors (every 10th floor of the tower).
+func has_rivals() -> bool:
+	return is_tower and tower_floor % 10 == 0
+
+
 func _spawn_rivals() -> void:
 	Game.rivals.clear()
 	var team := Rival.team_for_floor(tower_floor)
@@ -279,9 +292,12 @@ func _on_tower_monster_died(_m) -> void:
 	Game.add_mastery(gained)
 	Game.toast.emit("Floor %d cleared! %s weapon mastery Lv %d." % [tower_floor, Game.job_name(), Game.mastery_level()], Color(0.75, 0.6, 1.0))
 	LootDrop.spawn(bounds.get_center(), "gold", "", int(50.0 * pow(float(tower_level), 0.8)))
-	if tower_floor >= TOWER_TOP_FLOOR:
-		Game.toast.emit("You reached the top of the demo's Nether Tower!", Ui.ACCENT)
-		Game.tower_floor = TOWER_TOP_FLOOR
+	if tower_floor >= top_floor():
+		Game.tower_floor = top_floor()
+		if Game.demo:
+			Game.main.demo_finale.call_deferred()
+		else:
+			Game.toast.emit("You reached the top of the Nether Tower!", Ui.ACCENT)
 	else:
 		_add_route_portals()
 	Game.save_game()
@@ -291,7 +307,7 @@ func _on_tower_monster_died(_m) -> void:
 ## but never past the next boss floor (the Ashen Banner can't be skipped).
 static func jump_target(from_floor: int, step: int) -> int:
 	var next_boss := (from_floor / 10 + 1) * 10
-	return mini(mini(from_floor + step, next_boss), TOWER_TOP_FLOOR)
+	return mini(mini(from_floor + step, next_boss), top_floor())
 
 
 ## One portal per route. Your current route's portal sits in the middle, and

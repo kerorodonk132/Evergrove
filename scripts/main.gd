@@ -25,6 +25,12 @@ var last_log_tail := ""
 var last_trail_tail := ""
 var last_trail_full := ""
 var autosave_time := 0.0
+## Started with command-line arguments (smoke test, benchmark, simulation):
+## story scenes stay out of the way unless a test asks for them.
+var testing := false
+var story_in_tests := false
+## A story scene is playing: the player can't move or open the menu.
+var cutscene := false
 const AUTOSAVE_EVERY := 90.0
 const RUN_FLAG := "user://running.flag"
 ## Guided start for new characters: [keyboard text, touch text, touch button to highlight].
@@ -78,6 +84,7 @@ func _ready() -> void:
 	title.new_game_pressed.connect(_start.bind(false))
 	title.continue_pressed.connect(_start.bind(true))
 	var test_run := OS.get_cmdline_user_args().size() > 0
+	testing = test_run
 	CrashTrail.begin(CrashTrail.device_header(Updater.read_local_build()))
 	if not test_run:
 		_check_last_session()
@@ -124,7 +131,7 @@ func _process(delta: float) -> void:
 			dialog.close()
 		elif menu.is_open:
 			close_menu()
-		elif not changing:
+		elif not changing and not cutscene:
 			open_menu()
 	_update_quest()
 
@@ -339,7 +346,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	elif map_id == "tower_goto":
 		# Route portal: spawn_id is "floor:route".
 		var parts := spawn_id.split(":")
-		Game.tower_floor = clampi(int(parts[0]), 1, GameMap.TOWER_TOP_FLOOR)
+		Game.tower_floor = clampi(int(parts[0]), 1, GameMap.top_floor())
 		if parts.size() > 1:
 			Game.tower_route = int(parts[1])
 		map_id = "tower"
@@ -371,7 +378,8 @@ func change_map(map_id: String, spawn_id: String) -> void:
 		Game.seen_intro = true
 		if Game.tutorial_step >= TUTORIAL.size() or not Settings.hints:
 			hud.show_controls_hint()
-		Game.toast.emit("Welcome to Tansybrook! Talk to Elder Mira (the ! above her head).", Ui.ACCENT)
+		if Game.prologue_seen or not _story_on():
+			Game.toast.emit("Welcome to Tansybrook! Talk to Elder Mira (the ! above her head).", Ui.ACCENT)
 	if map_id == "tower":
 		var bname := str(map.biome.get("name", ""))
 		var el := str(map.biome.get("element", "neutral"))
@@ -391,7 +399,15 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	changing = false
 	CrashTrail.note("map ready: %s, party %s" % [map.map_id if map != null else "?", str(Game.party)])
 	if first_visit:
-		_job_dialog(true)
+		if not Game.prologue_seen and _story_on():
+			_prologue()
+		else:
+			_job_dialog(true)
+	elif map_id == "tower" and map.has_rivals() and _story_on():
+		var key := "before_%d" % map.tower_floor
+		if Story.BANNER_BEFORE.has(map.tower_floor) and not Game.story.has(key):
+			Game.story[key] = true
+			_story(Story.BANNER_BEFORE[map.tower_floor])
 
 
 func _fade_to(alpha: float) -> void:
@@ -530,6 +546,127 @@ func on_player_died() -> void:
 	change_map("town", "respawn")
 
 
+# ---------------------------------------------------------------- story
+
+func _story_on() -> bool:
+	return not testing or story_in_tests
+
+
+## Shows story pages one after another ([speaker, text, button]).
+func _story(pages: Array) -> void:
+	for p in pages:
+		var page: Array = p
+		var button := str(page[2]) if page.size() > 2 else "Next"
+		open_dialog(str(page[0]), str(page[1]), [{"text": button}])
+		await dialog.closed
+		if on_title:
+			return
+
+
+## The opening scene: the Ashen Banner passes through Tansybrook on its way
+## to the Nether Tower, and knocks you flat. Shows what you're climbing toward.
+func _prologue() -> void:
+	Game.prologue_seen = true
+	cutscene = true
+	touch.visible = false
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	var roles := ["leader", "swordsman", "mage", "priest"]
+	var marks := [Vector2(560.0, 700.0), Vector2(615.0, 650.0), Vector2(520.0, 765.0), Vector2(470.0, 680.0)]
+	var gate := Vector2(70.0, 560.0)
+	var total := Rival.share_total(roles)
+	var actors: Array = []
+	for i in roles.size():
+		var r := Rival.new()
+		r.setup_rival(str(roles[i]), gate + Vector2(-50.0 * float(i), 24.0 * float(i % 2)), 99, GameMap.TOWER_TOP_FLOOR, total)
+		map.entities.add_child(r)
+		# Actors, not enemies: no AI, can't be hit, not a boss fight.
+		r.process_mode = Node.PROCESS_MODE_DISABLED
+		r.remove_from_group("enemies")
+		r.remove_from_group("rival")
+		Game.rivals.erase(r)
+		actors.append(r)
+	await _move_actors(actors, marks, 2.6)
+	await _story(Story.PROLOGUE_ARRIVE)
+	# Wren's "spark": you end up flat on your back.
+	if on_title or not is_instance_valid(player):
+		return
+	Sfx.play("magic")
+	Fx.burst(player.global_position + Vector2(0.0, -10.0), Color(1.0, 0.5, 0.2), 70.0, 0.6)
+	Fx.shake(14.0)
+	await _wait(0.25)
+	Sfx.play("down")
+	player.rotation = PI * 0.5
+	Game.hp = 1.0
+	Game.changed.emit()
+	await _wait(1.0)
+	await _story(Story.PROLOGUE_KNOCKED)
+	if on_title or not is_instance_valid(player):
+		return
+	var exits: Array = []
+	for a in actors:
+		(a as Rival).face = Vector2.LEFT
+		(a as Rival).queue_redraw()
+		exits.append(gate + Vector2(-60.0, 0.0))
+	await _move_actors(actors, exits, 2.4)
+	for a in actors:
+		if is_instance_valid(a):
+			(a as Node).queue_free()
+	player.rotation = 0.0
+	await _story(Story.PROLOGUE_MIRA)
+	if on_title or not is_instance_valid(player):
+		return
+	Game.hp = float(Game.derived()["max_hp"])
+	Game.changed.emit()
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	cutscene = false
+	touch.visible = Game.use_touch
+	Game.save_game()
+	_job_dialog(true)
+
+
+func _move_actors(actors: Array, to: Array, seconds: float) -> void:
+	var tw := create_tween().set_parallel(true)
+	for i in actors.size():
+		if is_instance_valid(actors[i]):
+			tw.tween_property(actors[i], "position", to[i], seconds).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+
+
+## Called by the Ashen Banner when you beat them: their reaction, the first time.
+func on_banner_beaten(f: int) -> void:
+	var key := "after_%d" % f
+	if not _story_on() or Game.story.has(key) or not Story.BANNER_AFTER.has(f):
+		return
+	if Game.demo and f >= GameMap.top_floor():
+		return  # the finale covers the last floor
+	Game.story[key] = true
+	await get_tree().create_timer(2.0, false).timeout
+	if on_title or map == null or not map.is_tower:
+		return
+	_story(Story.BANNER_AFTER[f])
+
+
+## The end of the demo: the Banner beaten on its last floor.
+func demo_finale() -> void:
+	if Game.finale_seen or not _story_on():
+		Game.toast.emit("You reached the top of the demo's Nether Tower!", Ui.ACCENT)
+		return
+	Game.finale_seen = true
+	Game.save_game()
+	await get_tree().create_timer(2.5, false).timeout
+	if on_title:
+		return
+	await _story(Story.FINALE)
+	if on_title:
+		return
+	var mins := int(Game.play_time / 60.0)
+	var body := "Thank you for playing Thistlewake!\n\nYou reached floor %d in %d minutes at level %d, defeating %d monsters.\n\nThe full game climbs to floor %d, with Marshal Corvin at the top, new gear at floors 100 and 160, and smarter Banner tactics. It stays free, and nothing that helps you win will ever be sold.\n\nYou can keep playing: replay any floor up to %d, collect cards, refine your gear and master every job." % [GameMap.top_floor(), mins, Game.level, Game.kills, GameMap.TOWER_TOP_FLOOR, GameMap.top_floor()]
+	open_dialog("Demo complete!", body, [
+		{"text": "Keep playing"},
+		{"text": "Back to title", "action": _back_to_title},
+	])
+
+
 func on_boss_defeated() -> void:
 	Sfx.play("fanfare")
 	Game.toast.emit("King Mochi defeated!", Ui.ACCENT)
@@ -540,9 +677,9 @@ func on_boss_defeated() -> void:
 	Game.demo_end_shown = true
 	Game.save_game()
 	var mins := int(Game.play_time / 60.0)
-	var body := "You beat the demo in %d minutes at level %d, defeating %d monsters.\n\nThank you for playing Thistlewake! The full game adds more jobs, islands, an Endless Tower and castle battles. It stays free, and nothing that helps you win will ever be sold.\n\nYou can keep exploring: the Nether Tower is now open west of town (talk to Vex). Level cap in the demo: %d." % [mins, Game.level, Game.kills, Game.MAX_LEVEL]
-	open_dialog("Demo complete!", body, [
-		{"text": "Keep exploring"},
+	var body := "You beat the King Mochi in %d minutes at level %d.\n\nThe Nether Tower is now open west of town: talk to Vex. The Ashen Banner is waiting for you on floor 10, and the demo goes all the way up to floor %d.\n\nDon't forget your reward from Elder Mira!" % [mins, Game.level, GameMap.top_floor()]
+	open_dialog("Chapter 1 complete!", body, [
+		{"text": "To the tower!"},
 		{"text": "Back to title", "action": _back_to_title},
 	])
 
@@ -577,7 +714,7 @@ func open_dialog(title_text: String, body: String, options: Array) -> void:
 func _on_dialog_closed() -> void:
 	if not menu.is_open:
 		get_tree().paused = false
-		touch.visible = Game.use_touch and not on_title
+		touch.visible = Game.use_touch and not on_title and not cutscene
 
 
 func _update_quest() -> void:
@@ -588,10 +725,14 @@ func _update_quest() -> void:
 			hud.quest_text = "Tower floor %d · Lv %d · %d left" % [map.tower_floor, map.tower_level, map.alive]
 		return
 	if Game.boss_kills > 0:
-		if Game.quest_done:
-			hud.quest_text = "Demo complete. Explore, craft cards, refine!"
-		else:
+		if not Game.quest_done:
 			hud.quest_text = "Return to Elder Mira for your reward."
+		elif Game.finale_seen:
+			hud.quest_text = "Demo complete! Collect cards, refine, master every job."
+		elif Game.tower_best <= 0:
+			hud.quest_text = "Enter the Nether Tower: talk to Vex (west of town)"
+		else:
+			hud.quest_text = "Climb the tower: the Ashen Banner waits on floor %d" % mini((Game.tower_best / 10 + 1) * 10, GameMap.top_floor())
 	elif Game.level < 6:
 		hud.quest_text = "Grow stronger in Mochi Meadow (Lv %d/6)" % Game.level
 	else:
@@ -631,9 +772,9 @@ func _talk_elder(npc: Npc) -> void:
 		open_dialog("Elder Mira", "You did it! The King Mochi is napping again and our gardens are safe.\n\nTake this: 200 gold and 3 Red Potions. Tansybrook is proud of you.", [{"text": "Thank you!"}])
 		return
 	if Game.quest_done:
-		open_dialog("Elder Mira", "Our hero! Gaspar refines gear and forges new pieces as you climb, and Pim always has potions. The Grove is open if you want a rematch.", [{"text": "Bye"}])
+		open_dialog("Elder Mira", Story.mira_line(), [{"text": "Bye"}])
 		return
-	var body := "Welcome, young %s. The King Mochi has woken in the Grove east of Mochi Meadow, and his children are squashing our gardens.\n\nGrow strong in the Meadow, then defeat the King. Level 6 is wise, and Brann by the fountain is looking for work. Guild Master Lio can teach you other jobs." % Game.job_name()
+	var body := "Welcome, young %s. The King Mochi has woken in the Grove east of Mochi Meadow, and his children are squashing our gardens.\n\nGrow strong in the Meadow, then defeat the King. Level 6 is wise, and Brann by the fountain is looking for work. Guild Master Lio can teach you other jobs.\n\nBeat the King, and Vex will let you into the Nether Tower, after the Ashen Banner." % Game.job_name()
 	open_dialog("Elder Mira", body, [
 		{"text": "How do cards work?", "action": _explain_cards},
 		{"text": "How do I fight well?", "action": _explain_combat},
@@ -662,13 +803,14 @@ func _talk_merchant() -> void:
 	if goo > 0:
 		options.append({"text": "Sell %d Mochi Goo (+%d g)" % [goo, goo * 4], "action": _sell_goo})
 	options.append({"text": "Bye"})
-	open_dialog("Pim the Merchant", "Potions, swords and the cutest hat in town! You have %d gold." % Game.gold, options)
+	open_dialog("Pim the Merchant", Story.pim_line() + "\n\nYou have %d gold." % Game.gold, options)
 
 
 func _buy(item_id: String, count: int, price: int) -> void:
 	if Game.spend_gold(price):
 		Game.add_item(item_id, count)
 		if Data.is_gear(item_id):
+			Game.unlock_feature("equip")
 			Game.toast.emit("Bought %s. Wear it from the menu (Bag tab)." % Data.item_name(item_id), Ui.GOOD)
 		else:
 			Game.toast.emit("Bought %d %s." % [count, Data.item_name(item_id)], Ui.GOOD)
@@ -812,7 +954,7 @@ func _pick_job(jid: String) -> void:
 
 func _talk_keeper() -> void:
 	if Game.boss_kills <= 0:
-		open_dialog("Nether Keeper Vex", "Beyond this gate stands the Nether Tower, where monsters grow stronger with every floor.\n\nIt opens only for those who have beaten the King Mochi. Come back when you have.", [{"text": "I'll be back"}])
+		open_dialog("Nether Keeper Vex", Story.vex_locked(), [{"text": "I'll be back"}])
 		return
 	var options: Array = []
 	options.append({"text": "Start at floor 1  (Lv %d)" % GameMap.floor_level(1), "action": _set_tower_floor.bind(1, 1)})
@@ -830,10 +972,10 @@ func _talk_keeper() -> void:
 			if step > 1 and to - Game.tower_best > 1:
 				text = "Take the %s to floor %d  (Lv %d)" % [str(GameMap.ROUTE_NAMES[step]), to, GameMap.floor_level(to)]
 			options.append({"text": text, "action": _set_tower_floor.bind(to, step)})
-		if Game.tower_best >= GameMap.TOWER_TOP_FLOOR:
-			options.append({"text": "Return to the top floor %d" % GameMap.TOWER_TOP_FLOOR, "action": _set_tower_floor.bind(GameMap.TOWER_TOP_FLOOR, 1)})
+		if Game.tower_best >= GameMap.top_floor():
+			options.append({"text": "Return to the top floor %d" % GameMap.top_floor(), "action": _set_tower_floor.bind(GameMap.top_floor(), 1)})
 	options.append({"text": "Bye"})
-	var body := "The Nether Tower climbs to floor %d in this demo. Each floor's monsters are a few levels higher than the last, and every 10 floors the tower changes into a new biome with its own monsters. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Careful: if they beat you, you lose half your gold and all your potions, and start again from floor 1. Every 40 floors the monsters (and the Banner) learn a new trick. The Banner wears the gear you're expected to have by then, so visit Gaspar: he forges new gear after floors 40, 100 and 160.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon mastery for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s)." % [GameMap.TOWER_TOP_FLOOR, Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
+	var body := "In this demo you can climb to floor %d. Each floor's monsters are a few levels higher than the last, and every 10 floors the tower changes into a new biome with its own monsters. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Careful: if they beat you, you lose half your gold and all your potions, and start again from floor 1. At floor 40 the monsters (and the Banner) learn a new trick. The Banner wears the gear you're expected to have by then, so visit Gaspar: he forges new gear after floor 40.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon mastery for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s)." % [GameMap.top_floor(), Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
 	open_dialog("Nether Keeper Vex", body, options)
 
 
@@ -892,6 +1034,7 @@ func _find_npc(id: String) -> Npc:
 # Run with:  godot --headless --path . --fixed-fps 60 -- --banner-sim [job ...]
 # A bot fights the Ashen Banner 40 times per job and prints the results.
 func _banner_sim() -> void:
+	Game.demo = false
 	var jobs: Array = []
 	for a in OS.get_cmdline_user_args():
 		if Data.JOBS.has(str(a)):
@@ -937,6 +1080,7 @@ func _banner_sim() -> void:
 # Run with:  godot --path . -- --bench
 # Stands in each busy map for a few seconds and prints frame times.
 func _bench() -> void:
+	Game.demo = false
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	Game.delete_save()
@@ -1068,6 +1212,84 @@ func _smoke_smith() -> void:
 	print("SMOKE: smith locked ", locked, " made ", made.size(), "/5, bannerbreaker atk x", snappedf(atk_after / atk_before, 0.01), " weapon slot +", slot_lv, " kept after swap ", kept, " craftable now ", Game.craftable().size())
 	Game.tower_best = best
 	Game.change_job(job_before)
+
+
+## Closes story dialogs until one with [param stop_title] opens (or time runs
+## out). Returns the titles seen, in order.
+func _smoke_pages(stop_title: String, seconds: float) -> Array:
+	var seen: Array = []
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < int(seconds * 1000.0):
+		await get_tree().process_frame
+		if dialog.is_open:
+			var t := dialog.title_lbl.text
+			seen.append(t)
+			if t == stop_title:
+				break
+			dialog.close()
+	return seen
+
+
+## The demo's story: the opening scene, menu tabs unlocking, the Banner's
+## lines, the floor cap and the floor-50 finale.
+func _smoke_story() -> void:
+	story_in_tests = true
+	Game.demo = true
+	Game.delete_save()
+	Game.new_game()
+	await change_map("town", "start")
+	var pages := await _smoke_pages("Guild Master Lio", 40.0)
+	var actors := 0
+	for n in map.entities.get_children():
+		if n is Rival:
+			actors += 1
+	print("SMOKE: prologue pages ", pages, " banner left ", actors == 0, " player back ", player.rotation == 0.0 and player.process_mode == Node.PROCESS_MODE_INHERIT, " seen ", Game.prologue_seen, " hp full ", Game.hp >= float(Game.derived()["max_hp"]))
+	dialog.close()
+	# Menu tabs open up as you play.
+	var locked := not Game.feature_open("equip") and not Game.feature_open("cards") and not Game.feature_open("party")
+	Game.level = 2
+	Game.changed.emit()
+	menu.open()
+	var shown: Array = []
+	for b in menu.tabs_row.get_children():
+		if (b as Control).visible:
+			shown.append(str(b.get_meta("tab", "")))
+	menu._set_tab("equip")
+	var seen_after := not Game.feature_new("equip")
+	close_menu()
+	print("SMOKE: tabs locked at start ", locked, ", after level 2 ", shown, ", bag seen ", seen_after)
+	# Demo cap.
+	print("SMOKE: demo top floor ", GameMap.top_floor(), " jump from 45 -> ", GameMap.jump_target(45, 10))
+	# The Banner talks before the fight on floor 10, and after.
+	Game.boss_kills = 1
+	Game.quest_done = true
+	Game.level = 60
+	Game.tower_best = 9
+	_set_tower_floor(10)
+	await change_map("tower", "start")
+	var before := await _smoke_pages("Ilse", 5.0)
+	dialog.close()
+	player.invuln = 9999.0
+	for i in 4:
+		_smoke_kill_all()
+		await _wait(0.5)
+	var after := await _smoke_pages("Ilse", 5.0)
+	dialog.close()
+	print("SMOKE: banner story before ", before, " after ", after, " floor cleared ", map.cleared)
+	# Floor 50: the finale.
+	Game.tower_best = 49
+	_set_tower_floor(50)
+	await change_map("tower", "start")
+	await _smoke_pages("Dorran", 5.0)
+	dialog.close()
+	player.invuln = 9999.0
+	for i in 4:
+		_smoke_kill_all()
+		await _wait(0.5)
+	var finale := await _smoke_pages("Demo complete!", 8.0)
+	dialog.close()
+	print("SMOKE: finale ", finale, " seen ", Game.finale_seen, " quest ", hud.quest_text)
+	story_in_tests = false
 
 
 ## A damaged save: loading falls back to the last backup.
@@ -1202,6 +1424,8 @@ func _smoke_kill_all() -> void:
 
 func _smoke_test() -> void:
 	print("SMOKE: start")
+	# Most checks climb the whole tower; _smoke_story() checks the demo.
+	Game.demo = false
 	Game.delete_save()
 	Game.new_game()
 	title.visible = false
@@ -1735,5 +1959,6 @@ func _smoke_test() -> void:
 		print("SMOKE: load failed")
 	_smoke_backup()
 	_smoke_old_save()
+	await _smoke_story()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

@@ -12,6 +12,13 @@ var tabs_row: HBoxContainer
 var is_open := false
 var _rebuild_queued := false
 
+## Shown once, at the top of a tab the first time you open it.
+const FEATURE_HELP := {
+	"equip": "Your Bag holds your gear and potions. Tap a slot to see what you can wear there, and tap an item to equip it. Cards go into the weapon and armor card slots.",
+	"cards": "Every monster you defeat leaves a fragment of its card. Collect 20 to craft the card here, then socket it in the Bag. Achievements are listed here too, and each one gives a title.",
+	"party": "Up to two companions can travel with you. Pick each one's tactics here, or send them back to town to swap them for someone else.",
+}
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -32,7 +39,9 @@ func _ready() -> void:
 	tabs_row = Ui.hbox(8)
 	vb.add_child(tabs_row)
 	for t in [["status", "Status"], ["skills", "Skills"], ["party", "Party"], ["equip", "Bag"], ["cards", "Album"], ["settings", "Settings"], ["help", "Help"]]:
-		tabs_row.add_child(Ui.button(str(t[1]), _set_tab.bind(str(t[0])), 96.0, 15))
+		var tb := Ui.button(str(t[1]), _set_tab.bind(str(t[0])), 96.0, 15)
+		tb.set_meta("tab", str(t[0]))
+		tabs_row.add_child(tb)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(840.0, 430.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -52,6 +61,8 @@ func _ready() -> void:
 func open() -> void:
 	is_open = true
 	visible = true
+	if not Game.feature_open(tab):
+		tab = "status"
 	rebuild()
 	var first := tabs_row.get_child(0) as Button
 	if first != null:
@@ -87,9 +98,25 @@ func _on_changed() -> void:
 		rebuild.call_deferred()
 
 
+## Locked tabs are hidden; newly unlocked ones glow until you open them.
+func _refresh_tabs() -> void:
+	for b in tabs_row.get_children():
+		var id := str(b.get_meta("tab", ""))
+		(b as Control).visible = Game.feature_open(id)
+		(b as Control).modulate = Color(1.0, 0.85, 0.4) if Game.feature_new(id) and id != tab else Color.WHITE
+
+
 func rebuild() -> void:
 	_rebuild_queued = false
 	Ui.clear(content)
+	var fresh := Game.feature_new(tab)
+	Game.feature_seen(tab)
+	_refresh_tabs()
+	if fresh:
+		var note := PanelContainer.new()
+		note.add_theme_stylebox_override("panel", Ui.panel_style())
+		note.add_child(Ui.label("New: " + str(FEATURE_HELP.get(tab, "")), 15, Color(1.0, 0.85, 0.4), true))
+		content.add_child(note)
 	match tab:
 		"status":
 			_build_status()
@@ -302,10 +329,11 @@ func _dismiss(cid: String) -> void:
 func _build_cards() -> void:
 	# ---- titles and achievements first
 	var done := 0
-	for a in Data.ACHIEVEMENTS:
+	var list := Game.achievement_list()
+	for a in list:
 		if Game.has_achievement(str(a["id"])):
 			done += 1
-	content.add_child(Ui.label("Achievements  %d / %d" % [done, Data.ACHIEVEMENTS.size()], 19, Ui.ACCENT))
+	content.add_child(Ui.label("Achievements  %d / %d" % [done, list.size()], 19, Ui.ACCENT))
 	var tr := _row()
 	tr.add_child(_fixed("Title: %s" % (Game.title if Game.title != "" else "none"), 300.0, 16, Color(1.0, 0.85, 0.4)))
 	var titles := Game.unlocked_titles()
@@ -313,7 +341,7 @@ func _build_cards() -> void:
 	tb.disabled = titles.is_empty()
 	tr.add_child(tb)
 	tr.add_child(Ui.button("Hide title", _clear_title, 140.0, 15))
-	for a in Data.ACHIEVEMENTS:
+	for a in list:
 		var got := Game.has_achievement(str(a["id"]))
 		var h := _row()
 		h.add_child(_fixed(("Done   " if got else "         ") + str(a["name"]), 230.0, 15, Ui.TEXT if got else Ui.MUTED))
