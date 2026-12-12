@@ -1,6 +1,7 @@
 class_name Bestiary
 extends RefCounted
-## The tower's own monsters: 10 per biome plus 1 rare (220 in all).
+## The tower's own monsters: 10 per biome plus 1 rare. A floor only uses one
+## monster per way of fighting (see distinct_roster).
 ## Each is a species (how it moves and fights, borrowed from a regular monster,
 ## and how it's drawn, see MonsterLook) with its own name, colour and element.
 ## Fragments and cards go to the species' regular monster, so they still help
@@ -159,6 +160,37 @@ static func ids_for_biome(biome: int) -> Array:
 	var out: Array = []
 	for e in NEW[biome]:
 		out.append(id_for(biome, str(e[0])))
+	return out
+
+
+## Regular monsters that fight the same way as another one.
+const FAMILY_ALIAS := {"fire_mochi": "mochi", "mochi_bit": "mochi"}
+
+
+## How a monster fights: tower monsters borrow a regular monster's moves
+## (its fragment), so a slime and a recoloured Mochi are the same family.
+static func family(id: String) -> String:
+	var m: Dictionary = Data.monster(id)
+	var base := str(m.get("fragment", id)) if not m.is_empty() else id
+	return str(FAMILY_ALIAS.get(base, base))
+
+
+## A floor's roster with one monster per family, so no two look-alikes that
+## fight the same way share a biome. The biome's own monsters come first; the
+## themed regulars only fill families the biome doesn't have yet.
+static func distinct_roster(biome: int, regulars: Array) -> Array:
+	var out: Array = []
+	var seen := {}
+	for id in ids_for_biome(biome):
+		var fam := family(str(id))
+		if not seen.has(fam):
+			seen[fam] = true
+			out.append([str(id), "", null, ""])
+	for entry in regulars:
+		var fam := family(str(entry[0]))
+		if not seen.has(fam):
+			seen[fam] = true
+			out.append(entry)
 	return out
 
 

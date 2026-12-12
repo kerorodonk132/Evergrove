@@ -1,4 +1,4 @@
-# Thistlewake — Demo v0.11
+# Thistlewake — Demo v0.13
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
@@ -51,7 +51,9 @@ be played in the browser", viewport 1280 × 720).
 
 ## What's in the demo
 
-- Five jobs, picked at the start and switchable any time at the Job Guild in town:
+- Three jobs in the demo (Swordsman, Mage, Archer), picked at the start and switchable any time at the
+  Job Guild in town. Acolyte and Thief are in the code for the full game (`Data.DEMO_JOBS` hides them
+  in the demo; a save that already played one keeps it):
 
 | Job | Difficulty | Main stat | Active skills | Passive skills |
 | --- | --- | --- | --- | --- |
@@ -79,8 +81,8 @@ be played in the browser", viewport 1280 × 720).
 - **Nether Tower** (west of town, opens after the boss; talk to Vex). 200 floors, monsters from level 13
   to 520, 3× XP. Every cleared floor gives your weapon +1 weapon level.
   **20 biomes**, a new one every 10 floors, each with its own look (ground, scenery, colour tint,
-  weather), room layout and 15 monsters: five themed versions of the regular ones and ten of its own
-  (220 tower monsters in all, drawn from 21 species, see `scripts/world/bestiary.gd`), plus a **rare
+  weather), room layout and its own monsters, built from 21 species. A floor only uses one monster
+  per way of fighting, so no two look-alikes share a biome (`Bestiary.distinct_roster`), plus a **rare
   monster** per biome. Each monster has a 5% chance to be the rare one (at most one per floor): it
   glows gold, wears a crown, has 4x HP and gives 8x XP and gold, 3 ore, 2 potions and a 25% card
   chance. Biomes: Violet Halls, Mossy Cellars,

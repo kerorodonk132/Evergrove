@@ -210,13 +210,12 @@ func _spawn_tower_floor() -> void:
 		Game.potion_in_boss_fight = false
 		_spawn_rivals()
 		count = 0
-	# Each biome has 15 monsters: five themed versions of the regular ones and
-	# ten of its own (see Bestiary). Each spawn has a 5% chance to be the
-	# biome's rare monster instead (at most one per floor).
-	var roster: Array = (biome.get("monsters", []) as Array).duplicate()
+	# Each biome draws from its own monsters plus themed regular ones, but only
+	# one per way of fighting, so no two look-alikes share a floor (see
+	# Bestiary.distinct_roster). Each spawn has a 5% chance to be the biome's
+	# rare monster instead (at most one per floor).
 	var bi := Biomes.index_for_floor(tower_floor)
-	for id in Bestiary.ids_for_biome(bi):
-		roster.append([id, "", null, ""])
+	var roster: Array = Bestiary.distinct_roster(bi, biome.get("monsters", []) as Array)
 	var rare_spawned := false
 	for i in count:
 		var entry: Array = roster[rng.randi_range(0, roster.size() - 1)] if not roster.is_empty() else [str(TOWER_KINDS[rng.randi_range(0, TOWER_KINDS.size() - 1)]), "", null, ""]

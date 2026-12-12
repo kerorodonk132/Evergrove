@@ -3,6 +3,11 @@ extends Node
 
 signal changed
 signal toast(text: String, color: Color)
+## News that can wait (achievements, job level-ups, new menu features): the
+## HUD holds it while you fight and shows it once the fight is over.
+signal notice(text: String, color: Color)
+## Levels gained; the HUD adds them up while you fight and shows one message.
+signal levels_gained(count: int)
 signal leveled_up(new_level: int)
 signal job_changed(job_id: String)
 
@@ -31,11 +36,16 @@ const STAT_NAMES := {
 }
 const STAT_HELP := {
 	"str": "Attack for Swordsman",
-	"agi": "Attack and move speed; attack for Thief. Past 300: damage (other jobs)",
-	"vit": "Max HP (compounds) and defense",
+	"agi": "Attack and move speed; attack for Thief. Very high AGI adds damage",
+	"vit": "Max HP and defense",
 	"int": "SP, skill power and healing; attack for Mage and Acolyte",
-	"dex": "Shorter cooldowns; attack for Archer. Past 300: skill damage (other jobs)",
-	"luk": "Crit chance (up to 300) and crit damage (no limit)",
+	"dex": "Shorter cooldowns; attack for Archer. Very high DEX adds skill damage",
+	"luk": "Crit chance and crit damage",
+}
+## The demo's jobs only (Acolyte and Thief are hidden there).
+const DEMO_STAT_HELP := {
+	"agi": "Attack and move speed. Very high AGI adds damage",
+	"int": "SP, skill power and healing; attack for Mage",
 }
 const REFINE_BASE_CHANCE := [100, 90, 75, 60, 50]
 
@@ -185,7 +195,8 @@ func new_game() -> void:
 		job_levels[jid] = 1
 		job_xp[jid] = 0
 		var starter := str(Data.job(jid)["starter"])
-		owned[starter] = true
+		if not demo or Data.DEMO_JOBS.has(jid):
+			owned[starter] = true
 		job_weapons[jid] = starter
 		loadouts[jid] = ["", ""]
 		_learn_starting_skill(jid)
@@ -663,6 +674,26 @@ func add_mastery(amount: int = 1) -> void:
 	changed.emit()
 
 
+## Jobs the Job Guild offers. The demo has Swordsman, Mage and Archer; a save
+## that already played Acolyte or Thief keeps that job.
+func playable_jobs() -> Array:
+	if not demo:
+		return Data.JOB_ORDER.duplicate()
+	var out: Array = []
+	for j in Data.JOB_ORDER:
+		var jid := str(j)
+		if Data.DEMO_JOBS.has(jid) or jid == job or job_level(jid) > 1 or int(job_xp.get(jid, 0)) > 0:
+			out.append(jid)
+	return out
+
+
+## What a stat does, in plain words (no formulas).
+func stat_help(key: String) -> String:
+	if demo and DEMO_STAT_HELP.has(key):
+		return str(DEMO_STAT_HELP[key])
+	return str(STAT_HELP.get(key, ""))
+
+
 func job_level(job_id: String = "") -> int:
 	if job_id == "":
 		job_id = job
@@ -944,7 +975,7 @@ func _gain_job_xp(amount: int) -> void:
 		if job_level() == MAX_JOB_LEVEL:
 			msg = "%s mastered (Job Lv %d)! Its skills can now be equipped by your other jobs too." % [job_name(), MAX_JOB_LEVEL]
 		Sfx.play("levelup", 0.0, -3.0, 1.26)
-		toast.emit(msg, Color(0.6, 0.9, 1.0))
+		notice.emit(msg, Color(0.6, 0.9, 1.0))
 	if job_level() >= MAX_JOB_LEVEL:
 		job_xp[job] = 0
 
@@ -968,10 +999,7 @@ func gain_xp(amount: int) -> void:
 		sp = d["max_sp"]
 		leveled_up.emit(level)
 		Sfx.play("levelup")
-		if gained == 1:
-			toast.emit("Level up! You are level %d. +%d stat points (open the menu)." % [level, POINTS_PER_LEVEL], Color(1.0, 0.88, 0.35))
-		else:
-			toast.emit("+%d levels! You are level %d. +%d stat points (open the menu)." % [gained, level, gained * POINTS_PER_LEVEL], Color(1.0, 0.88, 0.35))
+		levels_gained.emit(gained)
 	if level >= MAX_LEVEL:
 		xp = 0
 	changed.emit()
@@ -1204,7 +1232,7 @@ func unlock(id: String) -> void:
 	achievements[id] = true
 	var a := achievement_info(id)
 	Sfx.play("fanfare", 0.0, -2.0)
-	toast.emit("Achievement: %s!  New title: %s (Menu > Album)" % [str(a["name"]), str(a["title"])], Color(1.0, 0.85, 0.35))
+	notice.emit("Achievement: %s!  New title: %s (Menu > Album)" % [str(a["name"]), str(a["title"])], Color(1.0, 0.85, 0.35))
 	if title == "":
 		title = str(a["title"])
 
@@ -1231,12 +1259,13 @@ func check_achievements() -> void:
 	if rare_kills >= 10:
 		unlock("rare_hunter")
 	var mastered := 0
-	for j in Data.JOB_ORDER:
+	var jobs := playable_jobs()
+	for j in jobs:
 		if job_mastered(str(j)):
 			mastered += 1
 	if mastered >= 1:
 		unlock("job_master")
-	if mastered >= Data.JOB_ORDER.size():
+	if mastered >= jobs.size():
 		unlock("all_jobs")
 	if cards_found.size() >= 5:
 		unlock("collector")
@@ -1284,7 +1313,7 @@ func unlock_feature(id: String) -> void:
 		return
 	features[id] = false
 	Sfx.play("pickup")
-	toast.emit(str(FEATURES[id]["toast"]), Color(0.55, 0.9, 1.0))
+	notice.emit(str(FEATURES[id]["toast"]), Color(0.55, 0.9, 1.0))
 	changed.emit()
 
 

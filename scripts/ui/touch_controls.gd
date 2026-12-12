@@ -29,7 +29,8 @@ func _layout() -> Array:
 		["skill_2", "SKILL", br + Vector2(-6.0, -142.0) * k, 38.0 * k],
 		["potion", "POT", br + Vector2(-226.0, 44.0) * k, 32.0 * k],
 		["interact", "TALK", br + Vector2(-212.0, -60.0) * k, 34.0 * k],
-		["menu", "MENU", Vector2(60.0, 200.0), 30.0 * k],
+		# Top right, under the quest panel: clear of the status and party panels.
+		["menu", "MENU", Vector2(size.x - 16.0 - 32.0 * k, 84.0 + 32.0 * k), 32.0 * k],
 	]
 
 

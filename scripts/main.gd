@@ -78,6 +78,8 @@ func _ready() -> void:
 	ui_layer.add_child(fade)
 
 	Game.toast.connect(hud.add_toast)
+	Game.notice.connect(hud.add_notice)
+	Game.levels_gained.connect(hud.add_levels)
 	dialog.closed.connect(_on_dialog_closed)
 	menu.resume_pressed.connect(close_menu)
 	menu.title_pressed.connect(_back_to_title)
@@ -932,7 +934,7 @@ func _reset_stats() -> void:
 
 func _job_dialog(first_time: bool) -> void:
 	var options: Array = []
-	for j in Data.JOB_ORDER:
+	for j in Game.playable_jobs():
 		var jid := str(j)
 		var ji: Dictionary = Data.job(jid)
 		var tag := "  (current)" if jid == Game.job else ""
@@ -940,7 +942,10 @@ func _job_dialog(first_time: bool) -> void:
 		options.append({"text": text, "action": _pick_job.bind(jid), "disabled": jid == Game.job and not first_time})
 	if not first_time:
 		options.append({"text": "Not now"})
-	var body := "Every job keeps its own job level and earns a skill point each job level: learn and rank up 3 actives and 3 passives in the menu's Skills tab. A job at Job Lv 10 is mastered and lends its skills to your other jobs. Your base level, stats and armor come with you. Switching is free, any time.\n\nEasy: Swordsman (tough melee), Archer (longest range).  Normal: Mage (ranged magic, freezing), Acolyte (heals you and Brann).  Hard: Thief (fast crits, poison and stealth; hits hardest)."
+	var tiers := "Easy: Swordsman (tough melee), Archer (longest range).  Normal: Mage (ranged magic, freezing), Acolyte (heals you and Brann).  Hard: Thief (fast crits, poison and stealth; hits hardest)."
+	if Game.demo:
+		tiers = "Easy: Swordsman (tough melee), Archer (longest range).  Normal: Mage (ranged magic, freezing)."
+	var body := "Every job keeps its own job level and earns a skill point each job level: learn and rank up 3 actives and 3 passives in the menu's Skills tab. A job at Job Lv 10 is mastered and lends its skills to your other jobs. Your base level, stats and armor come with you. Switching is free, any time.\n\n" + tiers
 	if first_time:
 		body = "Welcome to the Job Guild! Pick your first job. You can switch any time by talking to me.\n\n" + body
 	open_dialog("Guild Master Lio", body, options)

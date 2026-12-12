@@ -163,7 +163,7 @@ func _build_status() -> void:
 	var pts_color := Ui.ACCENT if Game.stat_points > 0 else Ui.MUTED
 	content.add_child(Ui.label("Stat points to spend: %d" % Game.stat_points, 18, pts_color))
 	var main_key := str(ji["atk_stat"])
-	content.add_child(Ui.label("Your main stat is %s: it adds Attack, and every point past 20 also multiplies it by 1.003 (it compounds). Green = what the next +10 does." % str(Game.STAT_NAMES[main_key]), 14, Ui.MUTED, true))
+	content.add_child(Ui.label("Your main stat is %s: it powers your Attack, and each point is worth more than the last. Green = what the next +10 does." % str(Game.STAT_NAMES[main_key]), 14, Ui.MUTED, true))
 	for k in Game.STAT_KEYS:
 		var key := str(k)
 		var h := _row()
@@ -171,7 +171,7 @@ func _build_status() -> void:
 		h.add_child(_fixed("%s  %d" % [str(Game.STAT_NAMES[key]), int(Game.stats.get(key, 1))], 110.0, 18, name_color))
 		var info_box := Ui.vbox(0)
 		info_box.custom_minimum_size = Vector2(360.0, 0.0)
-		var help := Ui.label(str(Game.STAT_HELP[key]), 14, Ui.MUTED, true)
+		var help := Ui.label(Game.stat_help(key), 14, Ui.MUTED, true)
 		help.custom_minimum_size = Vector2(360.0, 0.0)
 		info_box.add_child(help)
 		var preview := Ui.label("+10: " + Game.stat_preview(key, 10), 14, Color(0.6, 1.0, 0.6), true)
@@ -391,7 +391,7 @@ func _build_help() -> void:
 		["Keyboard", "Move WASD or arrows · Attack J or left click · Roll Space · Skill 1 U or right click · Skill 2 I · Potion Q · Talk E · Menu Tab"],
 		["Gamepad", "Move left stick · Attack X · Roll A · Skill 1 Y · Skill 2 RB · Potion LB · Talk B · Menu Start"],
 		["Touch", "Drag on the left half to move. Buttons on the right for attack, roll, skills, potion and talk."],
-		["Jobs", "Swordsman, Mage, Archer, Acolyte and Thief. Each job levels up on its own and earns a skill point every job level (Skills tab). Base level and stats are shared."],
+		["Jobs", "Swordsman, Mage and Archer. Each job levels up on its own and earns a skill point every job level (Skills tab). Base level and stats are shared." if Game.demo else "Swordsman, Mage, Archer, Acolyte and Thief. Each job levels up on its own and earns a skill point every job level (Skills tab). Base level and stats are shared."],
 		["Dodging", "Red circles and lines show where an attack will land. Roll through them: rolling makes you briefly immune."],
 		["Elements", "Fire beats Earth, Earth beats Wind, Wind beats Water, Water beats Fire. A Fire Mochi Card makes your sword Fire."],
 		["Refining", "Gaspar the Smith refines gear with Bright Ore. A failed refine never breaks gear and makes the next try more likely."],

@@ -278,6 +278,8 @@ var CARDS := {
 }
 
 var JOB_ORDER := ["swordsman", "mage", "archer", "acolyte", "thief"]
+## The demo offers these three; Acolyte and Thief wait for the full game.
+const DEMO_JOBS := ["swordsman", "mage", "archer"]
 
 var JOBS := {
 	"swordsman": {"name": "Swordsman", "role": "Tough melee fighter", "difficulty": "Easy",
@@ -462,7 +464,7 @@ const ACHIEVEMENTS := [
 	{"id": "king_slayer", "name": "King Slayer", "desc": "Defeat King Mochi in the Grove.", "title": "Mochi Slayer"},
 	{"id": "party_of_three", "name": "Party of Three", "desc": "Travel with two companions.", "title": "Leader"},
 	{"id": "job_master", "name": "Job Master", "desc": "Master a job (Job Lv 10).", "title": "Specialist"},
-	{"id": "all_jobs", "name": "All-Rounder", "desc": "Master all five jobs.", "title": "Grandmaster"},
+	{"id": "all_jobs", "name": "All-Rounder", "desc": "Master every job.", "title": "Grandmaster"},
 	{"id": "collector", "name": "Collector", "desc": "Find 5 different cards.", "title": "Collector"},
 	{"id": "full_album", "name": "Complete Album", "desc": "Find every card.", "title": "Curator"},
 	{"id": "shiny", "name": "Shiny", "desc": "Refine a gear slot to +5 at Gaspar's.", "title": "Polished"},
