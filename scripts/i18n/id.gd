@@ -89,7 +89,7 @@ const TEXT := {
 	"A heavy arrow for 300% damage that knocks monsters far back.": "Panah berat dengan 300% damage yang mendorong monster jauh ke belakang.",
 	"+5% critical chance per rank.": "+5% peluang critical per rank.",
 	"+6% move speed and 10% cheaper dodge rolls per rank.": "+6% kecepatan gerak dan dodge roll 10% lebih hemat per rank.",
-	"Heal yourself and allies nearby. Stronger with INT, up to 40% of max HP.": "Menyembuhkan dirimu dan sekutu di dekatmu. Makin kuat dengan INT, hingga 40% max HP.",
+	"Heal allies nearby, and yourself a little. Stronger with INT, up to 40% of max HP.": "Menyembuhkan sekutu di dekatmu, dan sedikit dirimu sendiri. Makin kuat dengan INT, hingga 40% max HP.",
 	"A bolt of light for 300% Holy damage.": "Sinar cahaya dengan 300% damage Holy.",
 	"For 12 s you deal 15% more damage and take 15% less.": "Selama 12 dtk damage-mu naik 15% dan damage diterima turun 15%.",
 	"+15% damage to undead and demons per rank.": "+15% damage ke undead dan demon per rank.",

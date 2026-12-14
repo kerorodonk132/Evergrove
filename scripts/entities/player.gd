@@ -8,7 +8,8 @@ extends Entity
 const HEAL_CAP := 0.4
 ## How much of Heal reaches the Acolyte themself (allies get it all): a
 ## healer, not an unkillable tank. Simulations try values with self_heal=...
-static var self_heal_share := 1.0
+const SELF_HEAL_SHARE := 0.25
+static var self_heal_share := SELF_HEAL_SHARE
 const SKILL_SOUNDS := {
 	"bash": "swing", "whirl": "swing", "envenom": "swing", "cloak": "dodge",
 	"fire_bolt": "magic", "frost_nova": "magic", "holy_light": "magic", "heal": "heal",

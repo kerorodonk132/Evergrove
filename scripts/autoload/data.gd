@@ -301,7 +301,7 @@ var JOBS := {
 	"acolyte": {"name": "Acolyte", "role": "Healer and support", "difficulty": "Normal",
 		"desc": "Heals you and Brann, smites with holy light. Main stat: INT (mace, heals and Holy Light).",
 		"attack": "melee", "reach": 54.0, "arc": 120.0, "atk_cd": 0.5, "atk_stat": "int",
-		"hp_mult": 1.0, "sp_mult": 1.3, "crit_bonus": 0.0, "skills": ["heal", "holy_light", "blessing"], "passives": ["divine_protection", "demon_bane", "mace_mastery"],
+		"hp_mult": 0.85, "sp_mult": 1.3, "crit_bonus": 0.0, "skills": ["heal", "holy_light", "blessing"], "passives": ["divine_protection", "demon_bane", "mace_mastery"],
 		"wtype": "mace", "starter": "wooden_mace", "upgrade": "iron_mace",
 		"color": Color(0.95, 0.93, 0.84)},
 	"thief": {"name": "Thief", "role": "Fast critical striker", "difficulty": "Hard",
@@ -350,7 +350,7 @@ var SKILLS := {
 	"fleet_foot": {"name": "Fleet Foot", "job": "archer", "type": "passive", "desc": "+6% move speed and 10% cheaper dodge rolls per rank."},
 	# ---- Acolyte
 	"heal": {"name": "Heal", "short": "HEAL", "job": "acolyte", "type": "active", "sp": 10, "cd": 4.0, "per_rank": 0.25,
-		"desc": "Heal yourself and allies nearby. Stronger with INT, up to 40% of max HP.", "ranks": "+25% healing and +5% to the limit per rank."},
+		"desc": "Heal allies nearby, and yourself a little. Stronger with INT, up to 40% of max HP.", "ranks": "+25% healing and +5% to the limit per rank."},
 	"holy_light": {"name": "Holy Light", "short": "HOLY", "job": "acolyte", "type": "active", "sp": 12, "cd": 3.5, "per_rank": 0.35,
 		"desc": "A bolt of light for 300% Holy damage.", "ranks": "+35% damage per rank."},
 	"blessing": {"name": "Blessing", "short": "BLESS", "job": "acolyte", "type": "active", "sp": 16, "cd": 24.0, "per_rank": 0.0,

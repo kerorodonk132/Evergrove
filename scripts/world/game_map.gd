@@ -46,8 +46,10 @@ const POWER_STEP := 0.0215
 static var power_step := POWER_STEP
 ## The Ashen Banner grows at the same rate, but its growth is shifted up the
 ## tower: it's never weaker than before floor 50, then compounds from where
-## the scale puts it. This sets where a first run hits its wall.
-const BANNER_POWER_SCALE := 1.0
+## the scale puts it. This sets where a first run hits its wall: at 0.65 a
+## well-played character (no rebirths) wins on floor 90 and dies on floor
+## 100 most of the time (the "wall" simulation, Dec 2026).
+const BANNER_POWER_SCALE := 0.65
 static var banner_power_scale := BANNER_POWER_SCALE
 ## Chance for each tower monster to be the biome's rare one (max one per floor).
 const RARE_CHANCE := 0.05
