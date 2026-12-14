@@ -1062,6 +1062,8 @@ func _banner_sim() -> void:
 			Player.poison_max_hp = float(str(a).substr(11))
 		elif str(a).begins_with("acolyte_hp="):
 			Data.JOBS["acolyte"]["hp_mult"] = float(str(a).substr(11))
+		elif str(a).begins_with("thief_hp="):
+			Data.JOBS["thief"]["hp_mult"] = float(str(a).substr(9))
 		elif str(a).begins_with("cap="):
 			sim.time_cap = float(str(a).substr(4))
 	if "wall" in OS.get_cmdline_user_args():
