@@ -307,7 +307,7 @@ var JOBS := {
 	"thief": {"name": "Thief", "role": "Fast critical striker", "difficulty": "Hard",
 		"desc": "Very fast, critical hits, poison and stealth. Nimble: 15% of hits miss you. Main stat: AGI.",
 		"attack": "melee", "reach": 50.0, "arc": 110.0, "atk_cd": 0.42, "atk_stat": "agi",
-		"hp_mult": 0.95, "sp_mult": 1.0, "crit_bonus": 0.05, "skills": ["envenom", "cloak", "backstab"], "passives": ["double_attack", "improve_dodge", "dagger_mastery"],
+		"hp_mult": 1.05, "sp_mult": 1.0, "crit_bonus": 0.05, "skills": ["envenom", "cloak", "backstab"], "passives": ["double_attack", "improve_dodge", "dagger_mastery"],
 		"wtype": "dagger", "starter": "rusty_dagger", "upgrade": "twin_daggers",
 		"color": Color(0.33, 0.33, 0.4)},
 }

@@ -9,8 +9,10 @@ const HEAL_CAP := 0.4
 ## How much of Heal reaches the Acolyte themself (allies get it all): a
 ## healer, not an unkillable tank. Simulations try values with self_heal=...
 ## Envenom's poison per second is at least this share of the target's max HP
-## (times the skill's rank bonus), so it keeps up with tough enemies.
-const POISON_MAX_HP := 0.006
+## (times the skill's rank bonus), so it keeps up with tough enemies. 1.2%
+## (with Thief HP x1.05) puts the Thief's wall near floor 100 like the other
+## jobs; the "wall" simulation, Dec 2026.
+const POISON_MAX_HP := 0.012
 static var poison_max_hp := POISON_MAX_HP
 const SELF_HEAL_SHARE := 0.25
 static var self_heal_share := SELF_HEAL_SHARE
