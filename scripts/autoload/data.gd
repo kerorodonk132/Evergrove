@@ -307,7 +307,7 @@ var JOBS := {
 	"thief": {"name": "Thief", "role": "Fast critical striker", "difficulty": "Hard",
 		"desc": "Very fast, critical hits, poison and stealth. Nimble: 15% of hits miss you. Main stat: AGI.",
 		"attack": "melee", "reach": 50.0, "arc": 110.0, "atk_cd": 0.42, "atk_stat": "agi",
-		"hp_mult": 0.95, "sp_mult": 1.0, "crit_bonus": 0.05, "skills": ["envenom", "cloak", "backstab"], "passives": ["double_attack", "improve_dodge", "dagger_mastery"],
+		"hp_mult": 1.05, "sp_mult": 1.0, "crit_bonus": 0.05, "skills": ["envenom", "cloak", "backstab"], "passives": ["double_attack", "improve_dodge", "dagger_mastery"],
 		"wtype": "dagger", "starter": "rusty_dagger", "upgrade": "twin_daggers",
 		"color": Color(0.33, 0.33, 0.4)},
 }
@@ -360,11 +360,11 @@ var SKILLS := {
 	"mace_mastery": {"name": "Mace Mastery", "job": "acolyte", "type": "passive", "desc": "+10% damage per rank."},
 	# ---- Thief
 	"envenom": {"name": "Envenom", "short": "VENOM", "job": "thief", "type": "active", "sp": 6, "cd": 3.0, "per_rank": 0.2,
-		"desc": "A poisoned stab: 150% damage, then poison for 5 seconds.", "ranks": "+20% damage and poison per rank."},
+		"desc": "A poisoned stab: 150% damage, then poison for 5 seconds. The poison is stronger against tough enemies.", "ranks": "+20% damage and poison per rank."},
 	"cloak": {"name": "Cloak", "short": "CLOAK", "job": "thief", "type": "active", "sp": 12, "cd": 10.0, "per_rank": 0.0,
 		"desc": "Vanish for 4 seconds. Monsters lose you, and your next hit is a big critical.", "ranks": "+1 s and a stronger ambush per rank."},
 	"backstab": {"name": "Backstab", "short": "STAB", "job": "thief", "type": "active", "sp": 8, "cd": 4.0, "per_rank": 0.2,
-		"desc": "Blink behind the nearest monster and stab for 250%. Breaks an enemy healer's spell.", "ranks": "+20% damage per rank."},
+		"desc": "Blink behind the enemy you're fighting (or the nearest one) and stab for 250%. Breaks an enemy healer's spell.", "ranks": "+20% damage per rank."},
 	"double_attack": {"name": "Double Attack", "job": "thief", "type": "passive", "desc": "Basic attacks have a 7% chance per rank to hit twice."},
 	"improve_dodge": {"name": "Improve Dodge", "job": "thief", "type": "passive", "desc": "Dodge rolls keep you immune a little longer and cost 8% less per rank."},
 	"dagger_mastery": {"name": "Dagger Mastery", "job": "thief", "type": "passive", "desc": "+5% damage per rank."},
