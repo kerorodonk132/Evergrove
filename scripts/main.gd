@@ -1051,7 +1051,34 @@ func _banner_sim() -> void:
 	var sim := BannerSim.new()
 	sim.main = self
 	add_child(sim)
-	if "focus" in OS.get_cmdline_user_args():
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("power="):
+			GameMap.power_step = float(str(a).substr(6))
+		elif str(a).begins_with("banner_power="):
+			GameMap.banner_power_scale = float(str(a).substr(13))
+		elif str(a).begins_with("self_heal="):
+			Player.self_heal_share = float(str(a).substr(10))
+		elif str(a).begins_with("acolyte_hp="):
+			Data.JOBS["acolyte"]["hp_mult"] = float(str(a).substr(11))
+		elif str(a).begins_with("cap="):
+			sim.time_cap = float(str(a).substr(4))
+	if "wall" in OS.get_cmdline_user_args():
+		var from := 55
+		var to := 150
+		var count := 4
+		var step := 5
+		for a in OS.get_cmdline_user_args():
+			var arg := str(a)
+			if arg.begins_with("step="):
+				step = int(arg.substr(5))
+			elif arg.begins_with("from="):
+				from = int(arg.substr(5))
+			elif arg.begins_with("to="):
+				to = int(arg.substr(3))
+			elif arg.begins_with("count="):
+				count = int(arg.substr(6))
+		sim.run_wall(jobs, from, to, count, step)
+	elif "focus" in OS.get_cmdline_user_args():
 		sim.run_focus(jobs)
 	elif "climb" in OS.get_cmdline_user_args():
 		sim.run_climb(jobs)

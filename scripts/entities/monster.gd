@@ -86,6 +86,16 @@ func setup(kind_id: String, pos: Vector2, lvl: int = 0) -> void:
 var variant := {}
 ## A rare tower monster (5% of spawns): golden glow, crown, big rewards.
 var rare := false
+## Extra toughness from the tower floor (GameMap.tower_power); passed on to
+## the halves of a monster that splits.
+var power := 1.0
+
+
+func apply_power(p: float) -> void:
+	power = p
+	max_hp *= p
+	hp = max_hp
+	atk *= p
 
 
 func apply_variant(v: Dictionary) -> void:
@@ -614,6 +624,8 @@ func _on_death() -> void:
 			bit.respawns = false
 			bit.provoked = true
 			bit.xp_bonus = xp_bonus
+			if power != 1.0:
+				bit.apply_power(power)
 			bit.knock_velocity = Vector2(-120.0 + 240.0 * float(i), -40.0)
 			if not variant.is_empty():
 				var v := variant.duplicate()
