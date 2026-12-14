@@ -46,16 +46,19 @@ jobs:
         with:
           name: thistlewake-windows
           path: build/windows
+          retention-days: 1
 
       - uses: actions/upload-artifact@v4
         with:
           name: thistlewake-linux
           path: build/linux
+          retention-days: 1
 
       - uses: actions/upload-artifact@v4
         with:
           name: thistlewake-web
           path: build/web
+          retention-days: 1
 
       # Makes sure the exported game (not just the project) contains all the audio.
       - name: Check exported audio
@@ -144,6 +147,7 @@ jobs:
         with:
           name: thistlewake-android
           path: build/android/Thistlewake.apk
+          retention-days: 1
 
   # Publishes every successful build on main as a GitHub release ("build-<number>").
   # The game checks the latest release at start and offers the download.
