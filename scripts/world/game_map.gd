@@ -44,6 +44,11 @@ const POWER_FROM := 50
 const POWER_STEP := 0.0215
 ## The step in use (simulations try other values with power=...).
 static var power_step := POWER_STEP
+## The Ashen Banner grows at the same rate, but its growth is shifted up the
+## tower: it's never weaker than before floor 50, then compounds from where
+## the scale puts it. This sets where a first run hits its wall.
+const BANNER_POWER_SCALE := 1.0
+static var banner_power_scale := BANNER_POWER_SCALE
 ## Chance for each tower monster to be the biome's rare one (max one per floor).
 const RARE_CHANCE := 0.05
 const TOWER_XP_BONUS := 3.0
@@ -63,6 +68,10 @@ static func top_floor() -> int:
 ## How much tougher than usual a floor's monsters and Ashen Banner are.
 static func tower_power(f: int) -> float:
 	return pow(1.0 + power_step, float(f - POWER_FROM)) if f > POWER_FROM else 1.0
+
+
+static func banner_power(f: int) -> float:
+	return maxf(1.0, tower_power(f) * banner_power_scale)
 
 
 static func floor_level(f: int) -> int:

@@ -146,9 +146,9 @@ func run_full_climbs(jobs: Array, shard: int, shards: int) -> void:
 ## 5th: Ashen Banner floors and the regular floors between them), a good
 ## player fights `count` times, alone and with 2 companions in turn. A loss
 ## here would be a death (and, with rebirth, a new life).
-func run_wall(jobs: Array, from: int, to: int, count: int) -> void:
+func run_wall(jobs: Array, from: int, to: int, count: int, step: int = 5) -> void:
 	for j in jobs:
-		for f in range(from, to + 1, 5):
+		for f in range(from, to + 1, step):
 			for i in count:
 				var mode := "solo" if i % 2 == 0 else "party"
 				style = "good"
