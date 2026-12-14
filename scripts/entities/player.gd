@@ -8,6 +8,10 @@ extends Entity
 const HEAL_CAP := 0.4
 ## How much of Heal reaches the Acolyte themself (allies get it all): a
 ## healer, not an unkillable tank. Simulations try values with self_heal=...
+## Envenom's poison per second is at least this share of the target's max HP
+## (times the skill's rank bonus), so it keeps up with tough enemies.
+const POISON_MAX_HP := 0.006
+static var poison_max_hp := POISON_MAX_HP
 const SELF_HEAL_SHARE := 0.25
 static var self_heal_share := SELF_HEAL_SHARE
 const SKILL_SOUNDS := {
@@ -251,6 +255,29 @@ func _aim_dir(range_px: float) -> Vector2:
 	return facing
 
 
+## The enemy you're fighting: the one you hit most recently (within the last
+## few seconds). Backstab jumps behind it rather than whoever is nearest.
+var _struck: Entity = null
+var _struck_at := -100.0
+var _struck_frame := -1
+
+
+func _mark_struck(e: Entity) -> void:
+	_struck = e
+	_struck_at = Time.get_ticks_msec() / 1000.0
+	_struck_frame = Engine.get_process_frames()
+
+
+func _struck_target(range_px: float) -> Entity:
+	if _struck == null or not is_instance_valid(_struck) or _struck.is_dead or not _struck.is_in_group("enemies"):
+		return null
+	if Time.get_ticks_msec() / 1000.0 - _struck_at > 4.0:
+		return null
+	if _struck.global_position.distance_to(global_position) > range_px:
+		return null
+	return _struck
+
+
 func _nearest_enemy(range_px: float) -> Entity:
 	var best: Entity = null
 	var best_d := range_px
@@ -332,6 +359,19 @@ func _hit_arc(dir: Vector2, reach: float, arc: float, mult: float, knock_force: 
 			continue
 		_deal(e, mult, to.normalized() * knock_force, is_skill, "")
 		hits.append(e)
+	# The one you were aiming at counts as the enemy you're fighting.
+	var aimed: Entity = null
+	var best_angle := INF
+	for e in hits:
+		var ent := e as Entity
+		if ent == null or not is_instance_valid(ent):
+			continue
+		var ang := absf(dir.angle_to(ent.global_position - global_position))
+		if ang < best_angle:
+			best_angle = ang
+			aimed = ent
+	if aimed != null:
+		_mark_struck(aimed)
 	_hit_feel(hits.size(), is_skill)
 	return hits
 
@@ -363,6 +403,10 @@ func _hit_feel(hits: int, is_skill: bool) -> void:
 
 
 func _deal(target: Entity, mult: float, knock: Vector2, is_skill: bool, element_override: String) -> void:
+	# Hits from anything else (arrows, spells) also mark who you're fighting;
+	# a swing marks the enemy it was aimed at (see _hit_arc).
+	if Engine.get_process_frames() != _struck_frame:
+		_mark_struck(target)
 	var raw := _raw(mult, is_skill)
 	var rb: Dictionary = s["race_bonus"]
 	raw *= 1.0 + float(rb.get(target.race, 0.0))
@@ -447,7 +491,10 @@ func use_skill(id: String, from_action: String = "") -> void:
 	# Backstab needs someone to stab: check before spending SP.
 	var stab_target: Entity = null
 	if id == "backstab":
-		stab_target = _nearest_enemy(480.0 if form == "a" else 240.0)
+		var stab_range := 480.0 if form == "a" else 240.0
+		stab_target = _struck_target(stab_range)
+		if stab_target == null:
+			stab_target = _nearest_enemy(stab_range)
 		if stab_target == null:
 			Fx.text(global_position + Vector2(0.0, -46.0), "No target", Color(0.85, 0.85, 0.85), 14)
 			return
@@ -754,9 +801,10 @@ func use_skill(id: String, from_action: String = "") -> void:
 					ent2.true_damage(left, Color(0.6, 1.0, 0.4))
 					if ent2.is_dead:
 						continue
-				ent2.apply_poison(per_tick, 5)
+				var tick := maxf(per_tick, ent2.max_hp * poison_max_hp * rk)
+				ent2.apply_poison(tick, 5)
 				if form == "a":
-					ent2.plague_dmg = per_tick
+					ent2.plague_dmg = tick
 		"cloak":
 			if form == "a":
 				stealth = 3.0

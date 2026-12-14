@@ -1058,6 +1058,8 @@ func _banner_sim() -> void:
 			GameMap.banner_power_scale = float(str(a).substr(13))
 		elif str(a).begins_with("self_heal="):
 			Player.self_heal_share = float(str(a).substr(10))
+		elif str(a).begins_with("poison_pct="):
+			Player.poison_max_hp = float(str(a).substr(11))
 		elif str(a).begins_with("acolyte_hp="):
 			Data.JOBS["acolyte"]["hp_mult"] = float(str(a).substr(11))
 		elif str(a).begins_with("cap="):
