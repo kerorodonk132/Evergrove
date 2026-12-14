@@ -19,6 +19,8 @@ const REPEATS := 4
 ## Gold carried into each fight, to see the knock-out penalty at work.
 const GOLD := 10000
 const TIME_CAP := 150.0
+## A regular floor (12 monsters spread over the map) takes longer to clear.
+const FLOOR_TIME_CAP := 300.0
 const POTIONS := 30
 const CLIMB_REPEATS := 6
 ## "climb100": full climbs from floor 1 to 200, repeated.
@@ -136,6 +138,22 @@ func run_full_climbs(jobs: Array, shard: int, shards: int) -> void:
 				"potions": potions, "fight_time": snappedf(fight_time, 0.1),
 			}
 			print("CLIMB ", JSON.stringify(summary))
+	print("BANNERSIM DONE")
+	get_tree().quit(0)
+
+
+## "wall": where a well-played first run stops. On each floor from..to (every
+## 5th: Ashen Banner floors and the regular floors between them), a good
+## player fights `count` times, alone and with 2 companions in turn. A loss
+## here would be a death (and, with rebirth, a new life).
+func run_wall(jobs: Array, from: int, to: int, count: int) -> void:
+	for j in jobs:
+		for f in range(from, to + 1, 5):
+			for i in count:
+				var mode := "solo" if i % 2 == 0 else "party"
+				style = "good"
+				rng.seed = hash([str(j), f, i, "wall"])
+				await _fight(str(j), f, mode)
 	print("BANNERSIM DONE")
 	get_tree().quit(0)
 
@@ -262,6 +280,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var result := "timeout"
 	var dt := 1.0 / 60.0
 	var rivals: Array = Game.rivals.duplicate()
+	var banner := f % 10 == 0
 	var fight_map: Node = main.map
 	while true:
 		await get_tree().physics_frame
@@ -322,10 +341,10 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if p.is_dead:
 			result = "lost"
 			break
-		if Game.rivals_alive() == 0:
+		if banner and Game.rivals_alive() == 0 or not banner and main.map.cleared:
 			result = "won"
 			break
-		if t >= TIME_CAP:
+		if t >= (TIME_CAP if banner else FLOOR_TIME_CAP):
 			break
 	Game.touch_move = Vector2.ZERO
 	var spots := {}
@@ -478,6 +497,17 @@ func _bot_step(p: Player, dt: float) -> int:
 func _pick(p: Player, good: bool) -> Entity:
 	var best: Entity = null
 	var best_score := 1.0e12
+	if Game.rivals_alive() == 0:
+		# A regular floor: the nearest monster.
+		for n in get_tree().get_nodes_in_group("enemies"):
+			var m := n as Monster
+			if m == null or not is_instance_valid(m) or m.is_dead:
+				continue
+			var dm := m.global_position.distance_to(p.global_position)
+			if dm < best_score:
+				best_score = dm
+				best = m
+		return best
 	for r in Game.rivals:
 		var rv := r as Rival
 		if rv == null or not is_instance_valid(rv) or rv.is_dead:

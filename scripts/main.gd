@@ -1051,7 +1051,23 @@ func _banner_sim() -> void:
 	var sim := BannerSim.new()
 	sim.main = self
 	add_child(sim)
-	if "focus" in OS.get_cmdline_user_args():
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("power="):
+			GameMap.power_step = float(str(a).substr(6))
+	if "wall" in OS.get_cmdline_user_args():
+		var from := 55
+		var to := 150
+		var count := 4
+		for a in OS.get_cmdline_user_args():
+			var arg := str(a)
+			if arg.begins_with("from="):
+				from = int(arg.substr(5))
+			elif arg.begins_with("to="):
+				to = int(arg.substr(3))
+			elif arg.begins_with("count="):
+				count = int(arg.substr(6))
+		sim.run_wall(jobs, from, to, count)
+	elif "focus" in OS.get_cmdline_user_args():
 		sim.run_focus(jobs)
 	elif "climb" in OS.get_cmdline_user_args():
 		sim.run_climb(jobs)

@@ -154,6 +154,7 @@ func setup_rival(role_id: String, pos: Vector2, lvl: int, floor_no: int, total_s
 	ability_cd = randf_range(2.0, 4.0)
 	attack_cd = randf_range(0.8, 1.6)
 	_wear_gear(floor_no)
+	apply_power(GameMap.tower_power(floor_no))
 
 
 ## They're adventurers too: the gear you're expected to have on this floor

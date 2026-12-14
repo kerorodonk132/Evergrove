@@ -37,6 +37,13 @@ const TOWER_KINDS := [
 const TOWER_TOP_FLOOR := 200
 ## The demo ends at this floor. Floors above it are kept for the full game.
 const DEMO_TOP_FLOOR := 50
+## Above this floor the tower grows tougher on every floor, on top of the
+## monsters' rising levels: their HP and attack grow by POWER_STEP per floor,
+## compounding (part of the rebirth design). Never shown to the player.
+const POWER_FROM := 50
+const POWER_STEP := 0.0215
+## The step in use (simulations try other values with power=...).
+static var power_step := POWER_STEP
 ## Chance for each tower monster to be the biome's rare one (max one per floor).
 const RARE_CHANCE := 0.05
 const TOWER_XP_BONUS := 3.0
@@ -51,6 +58,11 @@ const ROUTE_NAMES := {1: "next floor", 5: "risky route", 10: "very risky route"}
 ## the tower in the full game (tests and simulations turn the demo off).
 static func top_floor() -> int:
 	return DEMO_TOP_FLOOR if Game.demo else TOWER_TOP_FLOOR
+
+
+## How much tougher than usual a floor's monsters and Ashen Banner are.
+static func tower_power(f: int) -> float:
+	return pow(1.0 + power_step, float(f - POWER_FROM)) if f > POWER_FROM else 1.0
 
 
 static func floor_level(f: int) -> int:
@@ -231,6 +243,7 @@ func _spawn_tower_floor() -> void:
 		var m := Monster.new()
 		m.setup(kind, pos, tower_level + rng.randi_range(-2, 2))
 		m.apply_variant(Biomes.variant(entry))
+		m.apply_power(tower_power(tower_floor))
 		m.respawns = false
 		m.aggressive = true
 		m.xp_bonus = TOWER_XP_BONUS
