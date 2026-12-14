@@ -21,6 +21,8 @@ const GOLD := 10000
 const TIME_CAP := 150.0
 ## A regular floor (12 monsters spread over the map) takes longer to clear.
 const FLOOR_TIME_CAP := 300.0
+## A Banner fight's time limit (cap=... for slow fights, e.g. a healer).
+var time_cap := TIME_CAP
 const POTIONS := 30
 const CLIMB_REPEATS := 6
 ## "climb100": full climbs from floor 1 to 200, repeated.
@@ -344,7 +346,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if banner and Game.rivals_alive() == 0 or not banner and main.map.cleared:
 			result = "won"
 			break
-		if t >= (TIME_CAP if banner else FLOOR_TIME_CAP):
+		if t >= (time_cap if banner else FLOOR_TIME_CAP):
 			break
 	Game.touch_move = Vector2.ZERO
 	var spots := {}
