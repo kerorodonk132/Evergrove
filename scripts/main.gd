@@ -1056,6 +1056,8 @@ func _banner_sim() -> void:
 			GameMap.power_step = float(str(a).substr(6))
 		elif str(a).begins_with("banner_power="):
 			GameMap.banner_power_scale = float(str(a).substr(13))
+		elif str(a).begins_with("self_heal="):
+			Player.self_heal_share = float(str(a).substr(10))
 	if "wall" in OS.get_cmdline_user_args():
 		var from := 55
 		var to := 150

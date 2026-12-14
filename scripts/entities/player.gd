@@ -6,6 +6,9 @@ extends Entity
 
 ## Heal restores at most this share of each target's max HP.
 const HEAL_CAP := 0.4
+## How much of Heal reaches the Acolyte themself (allies get it all): a
+## healer, not an unkillable tank. Simulations try values with self_heal=...
+static var self_heal_share := 1.0
 const SKILL_SOUNDS := {
 	"bash": "swing", "whirl": "swing", "envenom": "swing", "cloak": "dodge",
 	"fire_bolt": "magic", "frost_nova": "magic", "holy_light": "magic", "heal": "heal",
@@ -683,7 +686,8 @@ func use_skill(id: String, from_action: String = "") -> void:
 					var ally := n as Entity
 					if ally != null and not ally.is_dead and ally.global_position.distance_to(global_position) < 180.0:
 						# Capped so the Acolyte stays a strong survivor, not an unkillable one.
-						ally.heal(minf(amount, ally.max_hp * cap))
+						var share := self_heal_share if ally == self else 1.0
+						ally.heal(minf(amount * share, ally.max_hp * cap * share))
 						Fx.burst(ally.global_position, Color(1.0, 0.95, 0.6), 34.0, 0.4)
 		"holy_light":
 			swing_time = 0.25
