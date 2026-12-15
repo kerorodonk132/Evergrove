@@ -42,24 +42,6 @@ jobs:
           ./godot --headless --export-release "Linux" build/linux/Thistlewake.x86_64
           ./godot --headless --export-release "Web" build/web/index.html
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: thistlewake-windows
-          path: build/windows
-          retention-days: 1
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: thistlewake-linux
-          path: build/linux
-          retention-days: 1
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: thistlewake-web
-          path: build/web
-          retention-days: 1
-
       # Makes sure the exported game (not just the project) contains all the audio.
       - name: Check exported audio
         run: |
@@ -88,6 +70,25 @@ jobs:
           # Note: this machine has no graphics card, so frame rates here are far
           # below a phone's. Compare scenes with each other and between builds.
           grep "BENCH" bench.log || echo "No benchmark output."
+
+      # Uploaded last, so the checks above still run if storage is full.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thistlewake-windows
+          path: build/windows
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thistlewake-linux
+          path: build/linux
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thistlewake-web
+          path: build/web
+          retention-days: 1
 
   # Android APK, built in its own job so a problem here never blocks the PC builds.
   # Signed with tools/test-signing.keystore: a TEST key (password "android"), fine for

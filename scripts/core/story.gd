@@ -55,6 +55,23 @@ const FINALE := [
 ]
 
 
+## Right after Corvin leaves floor 50: a hooded figure strikes you down.
+const HOODED := [
+	["???", "Fifty floors... The tower has been watching you, little climber.", "Who's there?"],
+	["???", "The tower keeps what it takes. Let's see if it wants to keep you.", "..."],
+]
+
+## You wake in Tansybrook: what rebirth means from now on (no numbers).
+const MARKED := [
+	["Marked by the tower", "You wake in the middle of Tansybrook with everything you carried. Someone struck you down on floor 50, but the tower would not let you die.\n\nFrom now on, if you fall above floor 50, you'll be reborn: you wake here again at level 1. You keep your gear, your cards and card fragments, and a little of your strength from every life. Your gold, items and job levels stay behind.\n\nAbove floor 50 the tower grows harder with every floor. Each life, you'll climb a little further.", "I understand"],
+]
+
+
+## After a rebirth: where the new life starts and where your ghost waits.
+static func reborn_text(life: int, fell_on: int, start: int) -> String:
+	return "Life %d begins. You fell on floor %d, and the tower brought you back.\n\nYou're level 1 again, with your gear, your cards and fragments, and a little more strength than last time. Your gold, items and job levels stayed behind.\n\nYour climb starts again from floor %d. Your past self is waiting on floor %d." % [life, fell_on, start, fell_on]
+
+
 ## Elder Mira, once the King Mochi quest is done. Follows your climb.
 static func mira_line() -> String:
 	var best := Game.tower_best

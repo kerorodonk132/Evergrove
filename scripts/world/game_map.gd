@@ -292,7 +292,10 @@ func _spawn_rivals() -> void:
 		entities.add_child(r)
 		alive += 1
 	Game.toast.emit(Rival.intro_text(tower_floor), Color(1.0, 0.7, 0.55))
-	Game.toast.emit("Careful: losing here costs half your gold, all your potions, and sends you back to floor 1.", Color(1.0, 0.55, 0.5))
+	if Game.rebirth_active and tower_floor > POWER_FROM:
+		Game.toast.emit("Careful: if you fall above floor 50, you'll be reborn.", Color(1.0, 0.55, 0.5))
+	else:
+		Game.toast.emit("Careful: losing here costs half your gold, all your potions, and sends you back to floor 1.", Color(1.0, 0.55, 0.5))
 
 
 func _on_tower_split(bit) -> void:
@@ -313,18 +316,40 @@ func _on_tower_monster_died(_m) -> void:
 	if Game.tower_route == 10 and gained > 1:
 		Game.unlock("daredevil")
 	Game.tower_best = maxi(Game.tower_best, tower_floor)
+	Game.record_floor = maxi(Game.record_floor, tower_floor)
 	Game.add_mastery(gained)
 	Game.toast.emit("Floor %d cleared! %s weapon mastery Lv %d." % [tower_floor, Game.job_name(), Game.mastery_level()], Color(0.75, 0.6, 1.0))
 	LootDrop.spawn(bounds.get_center(), "gold", "", int(50.0 * pow(float(tower_level), 0.8)))
 	if tower_floor >= top_floor():
 		Game.tower_floor = top_floor()
-		if Game.demo:
-			Game.main.demo_finale.call_deferred()
+		if tower_floor == DEMO_TOP_FLOOR:
+			Game.main.floor_50_story.call_deferred()
 		else:
 			Game.toast.emit("You reached the top of the Nether Tower!", Ui.ACCENT)
 	else:
 		_add_route_portals()
+		if tower_floor == DEMO_TOP_FLOOR:
+			# The hooded figure, and rebirth (full game).
+			Game.main.floor_50_story.call_deferred()
+	_maybe_spawn_ghost()
 	Game.save_game()
+
+
+## Your past self rises once the floor where you fell is clear (see Ghost).
+func _maybe_spawn_ghost() -> void:
+	if Game.ghost.is_empty() or int(Game.ghost.get("floor", -1)) != tower_floor:
+		return
+	spawn_ghost(Game.ghost)
+	Game.toast.emit("This is where you fell. Your past self rises to meet you...", Color(0.75, 0.88, 1.0))
+
+
+func spawn_ghost(snap: Dictionary) -> Ghost:
+	var g := Ghost.new()
+	g.setup_ghost(snap, bounds.get_center() + Vector2(0.0, -170.0), Game.party.size())
+	g.xp_bonus = TOWER_XP_BONUS
+	entities.add_child(g)
+	Fx.burst(g.global_position, Color(0.75, 0.88, 1.0), 60.0, 0.6)
+	return g
 
 
 ## The floor a route leads to from [param from_floor]: [param step] floors up,

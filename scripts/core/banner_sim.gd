@@ -160,6 +160,26 @@ func run_wall(jobs: Array, from: int, to: int, count: int, step: int = 5) -> voi
 	get_tree().quit(0)
 
 
+## "ghost": a good player against the ghost of a character just like them
+## (same job, level and floor), on the floors from..to, `count` fights each,
+## alone and with 2 companions in turn. The ghost should be beatable, barely.
+var ghost_test := false
+var _ghost: Ghost = null
+
+
+func run_ghost(jobs: Array, from: int, to: int, count: int, step: int = 10) -> void:
+	ghost_test = true
+	for j in jobs:
+		for f in range(from, to + 1, step):
+			for i in count:
+				var mode := "solo" if i % 2 == 0 else "party"
+				style = "good"
+				rng.seed = hash([str(j), f, i, "ghost"])
+				await _fight(str(j), f, mode)
+	print("BANNERSIM DONE")
+	get_tree().quit(0)
+
+
 ## "floor": `count` fights on one Banner floor, taking turns between good
 ## and casual players, alone and with 2 companions.
 func run_floor(jobs: Array, at: int, count: int) -> void:
@@ -247,6 +267,14 @@ func _fight(job: String, f: int, mode: String) -> void:
 	_setup(job, f, mode)
 	await main.change_map("tower", "start")
 	main.dialog.close()
+	if ghost_test:
+		# Only the ghost: clear the floor, then raise a ghost of this character.
+		for n in get_tree().get_nodes_in_group("enemies"):
+			(n as Node).queue_free()
+		Game.rivals.clear()
+		main.map.cleared = true
+		await get_tree().physics_frame
+		_ghost = main.map.spawn_ghost({"life": 1, "floor": f, "job": job, "level": Game.level, "gold": 0})
 	var p: Player = main.player
 	p.hp = p.max_hp
 	p.sp = p.max_sp
@@ -343,10 +371,14 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if p.is_dead:
 			result = "lost"
 			break
-		if banner and Game.rivals_alive() == 0 or not banner and main.map.cleared:
+		if ghost_test:
+			if _ghost == null or not is_instance_valid(_ghost) or _ghost.is_dead:
+				result = "won"
+				break
+		elif banner and Game.rivals_alive() == 0 or not banner and main.map.cleared:
 			result = "won"
 			break
-		if t >= (time_cap if banner else FLOOR_TIME_CAP):
+		if t >= (time_cap if banner or ghost_test else FLOOR_TIME_CAP):
 			break
 	Game.touch_move = Vector2.ZERO
 	var spots := {}
@@ -371,7 +403,11 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var exits := 0
 	if result == "left":
 		exits = 1
+	var ghost_left := 0.0
+	if ghost_test and _ghost != null and is_instance_valid(_ghost) and not _ghost.is_dead:
+		ghost_left = snappedf(_ghost.hp / _ghost.max_hp, 0.01)
 	var line := {
+		"ghost_left": ghost_left,
 		"ilse_down": snappedf(ilse_down, 0.1), "dodges": Rival.dodges, "wren_blind": snappedf(Rival.blind_time, 0.1),
 		"alone": snappedf(alone_time, 0.1), "tactics": tactic_time, "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result, "gear": "items",

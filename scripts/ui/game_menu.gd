@@ -193,6 +193,8 @@ func _build_status() -> void:
 		content.add_child(Ui.label(str(line), 16, Ui.TEXT))
 	content.add_child(Ui.label("Respec any time for free at the Statue of Beginnings in town.", 14, Ui.MUTED))
 	content.add_child(Ui.label("Monsters defeated: %d     Play time: %d min" % [Game.kills, int(Game.play_time / 60.0)], 14, Ui.MUTED))
+	if Game.rebirths > 0:
+		content.add_child(Ui.label("Life %d. Every past life makes your stats a little stronger. Deepest floor in any life: %d." % [Game.rebirths + 1, Game.record_floor], 15, Ui.MUTED, true))
 
 
 

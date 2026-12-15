@@ -523,6 +523,9 @@ func dismiss(cid: String) -> void:
 
 
 func on_player_died() -> void:
+	if Game.current_map == "tower" and Game.rebirth_active and Game.tower_floor > GameMap.POWER_FROM:
+		_rebirth_death()
+		return
 	if Game.current_map == "tower" and Game.boss_fight_active():
 		# Losing to the Ashen Banner costs half your gold, every
 		# potion you carry, and your place in the tower (back to floor 1).
@@ -646,10 +649,15 @@ func on_banner_beaten(f: int) -> void:
 	_story(Story.BANNER_AFTER[f])
 
 
-## The end of the demo: the Banner beaten on its last floor.
-func demo_finale() -> void:
+## Floor 50, the first time you clear it: Corvin's farewell, then a hooded
+## figure strikes you down and you wake in Tansybrook, marked by the tower:
+## from now on, falling above floor 50 means rebirth. In the demo this is the
+## end of the demo.
+func floor_50_story() -> void:
+	Game.rebirth_active = true
 	if Game.finale_seen or not _story_on():
-		Game.toast.emit("You reached the top of the demo's Nether Tower!", Ui.ACCENT)
+		if Game.demo:
+			Game.toast.emit("You reached the top of the demo's Nether Tower!", Ui.ACCENT)
 		return
 	Game.finale_seen = true
 	Game.save_game()
@@ -659,12 +667,55 @@ func demo_finale() -> void:
 	await _story(Story.FINALE)
 	if on_title:
 		return
+	await _story(Story.HOODED)
+	if on_title or not is_instance_valid(player):
+		return
+	# The strike: you fall, and wake up in town.
+	cutscene = true
+	Sfx.play("magic")
+	Fx.burst(player.global_position + Vector2(0.0, -10.0), Color(0.55, 0.3, 0.8), 80.0, 0.7)
+	Fx.shake(16.0)
+	Sfx.play("down")
+	player.rotation = PI * 0.5
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	await _wait(1.4)
+	if on_title:
+		return
+	var d := Game.derived()
+	Game.hp = d["max_hp"]
+	Game.sp = d["max_sp"]
+	await change_map("town", "start")
+	cutscene = false
+	if is_instance_valid(player):
+		player.rotation = 0.0
+		player.process_mode = Node.PROCESS_MODE_INHERIT
+	await _story(Story.MARKED)
+	if on_title:
+		return
+	Game.save_game()
+	if not Game.demo:
+		Game.toast.emit("The Nether Tower waits for you: floor %d." % Game.tower_floor, Ui.ACCENT)
+		return
 	var mins := int(Game.play_time / 60.0)
 	var body := "Thank you for playing Thistlewake!\n\nYou reached floor %d in %d minutes at level %d, defeating %d monsters.\n\nThe full game climbs to floor %d, with Marshal Corvin at the top, new gear at floors 100 and 160, and smarter Banner tactics. It stays free, and nothing that helps you win will ever be sold.\n\nYou can keep playing: replay any floor up to %d, collect cards, refine your gear and master every job." % [GameMap.top_floor(), mins, Game.level, Game.kills, GameMap.TOWER_TOP_FLOOR, GameMap.top_floor()]
 	open_dialog("Demo complete!", body, [
 		{"text": "Keep playing"},
 		{"text": "Back to title", "action": _back_to_title},
 	])
+
+
+## Falling above floor 50 after the tower has marked you: rebirth.
+func _rebirth_death() -> void:
+	var info := Game.rebirth(Game.tower_floor)
+	Game.toast.emit("You fell on floor %d..." % int(info["fell_on"]), Ui.BAD)
+	await get_tree().create_timer(1.6, false).timeout
+	if on_title:
+		return
+	await change_map("town", "start")
+	if _story_on():
+		open_dialog("Reborn", Story.reborn_text(int(info["life"]), int(info["fell_on"]), int(info["start"])), [{"text": "Climb again"}])
+	else:
+		Game.toast.emit("Life %d begins at floor %d." % [int(info["life"]), int(info["start"])], Ui.ACCENT)
 
 
 func on_boss_defeated() -> void:
@@ -1062,11 +1113,13 @@ func _banner_sim() -> void:
 			Player.poison_max_hp = float(str(a).substr(11))
 		elif str(a).begins_with("acolyte_hp="):
 			Data.JOBS["acolyte"]["hp_mult"] = float(str(a).substr(11))
+		elif str(a).begins_with("ghost_hp="):
+			Ghost.hp_share = float(str(a).substr(9))
 		elif str(a).begins_with("thief_hp="):
 			Data.JOBS["thief"]["hp_mult"] = float(str(a).substr(9))
 		elif str(a).begins_with("cap="):
 			sim.time_cap = float(str(a).substr(4))
-	if "wall" in OS.get_cmdline_user_args():
+	if "wall" in OS.get_cmdline_user_args() or "ghost" in OS.get_cmdline_user_args():
 		var from := 55
 		var to := 150
 		var count := 4
@@ -1081,7 +1134,10 @@ func _banner_sim() -> void:
 				to = int(arg.substr(3))
 			elif arg.begins_with("count="):
 				count = int(arg.substr(6))
-		sim.run_wall(jobs, from, to, count, step)
+		if "ghost" in OS.get_cmdline_user_args():
+			sim.run_ghost(jobs, from, to, count, step)
+		else:
+			sim.run_wall(jobs, from, to, count, step)
 	elif "focus" in OS.get_cmdline_user_args():
 		sim.run_focus(jobs)
 	elif "climb" in OS.get_cmdline_user_args():
@@ -1247,6 +1303,67 @@ func _smoke_smith() -> void:
 	Game.change_job(job_before)
 
 
+## Rebirth (full game): clearing floor 50 marks you; falling above floor 50
+## makes you level 1 again with your gear, cards and a little strength, and
+## your past self waits on the floor where you fell.
+func _smoke_rebirth() -> void:
+	story_in_tests = true
+	Game.demo = false
+	Game.delete_save()
+	Game.new_game()
+	Game.prologue_seen = true
+	Game.seen_intro = true
+	Game.tutorial_step = 99
+	Game.boss_kills = 1
+	Game.quest_done = true
+	Game.level = 140
+	Game.stats["str"] = 300
+	Game.stats["vit"] = 120
+	Game.tower_best = 49
+	_set_tower_floor(50)
+	await change_map("tower", "start")
+	await _smoke_pages("Dorran", 5.0)
+	dialog.close()
+	player.invuln = 9999.0
+	for i in 4:
+		_smoke_kill_all()
+		await _wait(0.5)
+	var pages := await _smoke_pages("Marked by the tower", 20.0)
+	dialog.close()
+	print("SMOKE: floor 50 story ", pages, " marked ", Game.rebirth_active, " in town ", Game.current_map == "town", " next floor ", Game.tower_floor)
+	# Fall on floor 61.
+	Game.gold = 5000
+	Game.items["red_potion"] = 12
+	Game.job_levels[Game.job] = 10
+	Game.mastery[Game.job] = 60
+	var card_id := str(Data.CARDS.keys()[0])
+	var weapon := str(Game.equipment["weapon"])
+	Game.slotted[weapon] = card_id
+	Game.tower_floor = 61
+	await change_map("tower", "start")
+	dialog.close()
+	player.invuln = 0.0
+	player.receive_hit(1.0e18, "neutral", 0.0, Vector2.ZERO)
+	var reborn := await _smoke_pages("Reborn", 10.0)
+	dialog.close()
+	print("SMOKE: reborn ", reborn.has("Reborn"), " life ", Game.rebirths + 1, " level ", Game.level, " stats reset ", Game.stats["str"] == 1, " bonus kept ", Game.stat_total("str") > 1.0, " gold ", Game.gold, " potions ", Game.item_count("red_potion"), " weapon kept ", Game.equipment["weapon"] == weapon, " card back ", Game.cards.has(card_id) and Game.slotted.is_empty(), " job lv ", Game.job_levels[Game.job], " mastery ", Game.mastery.size(), " start floor ", Game.tower_floor, " ghost on ", Game.ghost.get("floor", -1), " achievement ", Game.has_achievement("reborn"))
+	# Your past self waits on floor 61, once the floor is clear.
+	Game.level = 150
+	Game.tower_floor = 61
+	await change_map("tower", "start")
+	dialog.close()
+	player.invuln = 9999.0
+	var saw_ghost := false
+	for i in 6:
+		for n in map.entities.get_children():
+			if n is Ghost:
+				saw_ghost = true
+		_smoke_kill_all()
+		await _wait(0.5)
+	print("SMOKE: ghost seen ", saw_ghost, " laid to rest ", Game.ghost.is_empty(), " achievement ", Game.has_achievement("laid_to_rest"))
+	story_in_tests = false
+
+
 ## Bahasa Indonesia: finished sentences (numbers and names included) come
 ## out translated, labels translate themselves, and English comes back.
 func _smoke_language() -> void:
@@ -1350,7 +1467,7 @@ func _smoke_story() -> void:
 	for i in 4:
 		_smoke_kill_all()
 		await _wait(0.5)
-	var finale := await _smoke_pages("Demo complete!", 8.0)
+	var finale := await _smoke_pages("Demo complete!", 20.0)
 	dialog.close()
 	print("SMOKE: finale ", finale, " seen ", Game.finale_seen, " quest ", hud.quest_text)
 	story_in_tests = false
@@ -2025,5 +2142,6 @@ func _smoke_test() -> void:
 	_smoke_old_save()
 	await _smoke_story()
 	_smoke_language()
+	await _smoke_rebirth()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)
