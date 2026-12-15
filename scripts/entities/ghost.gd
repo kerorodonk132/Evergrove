@@ -23,6 +23,9 @@ const FRAGMENTS_EACH := 3
 const PALE := Color(0.72, 0.85, 1.0, 0.62)
 
 static var hp_share := HP_SHARE
+## How hard it hits compared with one Banner member of its role.
+const ATK_SCALE := 1.0
+static var atk_scale := ATK_SCALE
 
 var life := 0
 var gold_at_death := 0
@@ -37,6 +40,7 @@ func setup_ghost(snap: Dictionary, pos: Vector2, companions: int) -> void:
 	max_hp /= power
 	atk /= power
 	power = 1.0
+	atk *= atk_scale
 	max_hp *= 1.0 + COMPANION_HP * float(companions)
 	atk *= 1.0 + COMPANION_ATK * float(companions)
 	hp = max_hp

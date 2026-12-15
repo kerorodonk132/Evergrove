@@ -1115,6 +1115,8 @@ func _banner_sim() -> void:
 			Data.JOBS["acolyte"]["hp_mult"] = float(str(a).substr(11))
 		elif str(a).begins_with("ghost_hp="):
 			Ghost.hp_share = float(str(a).substr(9))
+		elif str(a).begins_with("ghost_atk="):
+			Ghost.atk_scale = float(str(a).substr(10))
 		elif str(a).begins_with("thief_hp="):
 			Data.JOBS["thief"]["hp_mult"] = float(str(a).substr(9))
 		elif str(a).begins_with("cap="):
