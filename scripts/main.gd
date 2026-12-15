@@ -1396,7 +1396,7 @@ func _smoke_rebirth() -> void:
 	menu.open()
 	menu._set_tab("cards")
 	close_menu()
-	print("SMOKE: torn page dropped ", page_drop != null, " read ", page_titles.has("A torn page · 1 of 10"), " found ", Game.pages_found, " climbed ", Game.floors_climbed)
+	print("SMOKE: torn page picked up ", Game.pages_found == 1, " (still lying there: ", page_drop != null, ") read ", page_titles.has("A torn page · 1 of 10"), " found ", Game.pages_found, " climbed ", Game.floors_climbed)
 	story_in_tests = false
 
 
