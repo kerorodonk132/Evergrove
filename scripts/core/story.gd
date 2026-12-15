@@ -72,6 +72,25 @@ static func reborn_text(life: int, fell_on: int, start: int) -> String:
 	return "Life %d begins. You fell on floor %d, and the tower brought you back.\n\nYou're level 1 again, with your gear, your cards and fragments, and a little more strength than last time. Your gold, items and job levels stayed behind.\n\nYour climb starts again from floor %d. Your past self is waiting on floor %d." % [life, fell_on, start, fell_on]
 
 
+## The hooded figure's journal: a torn page drops each time your total
+## floors climbed (every floor cleared, in every life) passes another
+## PAGE_EVERY. The writer is you, many lives from now; the pages never say
+## so until the last one.
+const PAGE_EVERY := 100
+const PAGES := [
+	"They tell you the tower keeps what it takes. Nobody tells you it keeps count.\n\nI fell on floor 97 and woke in the middle of Tansybrook, with my sword, my cards and empty pockets. Elder Mira didn't recognise the look on my face. I didn't either.\n\nI'm writing this down because I think I'll need to remember it. Something tells me I'll be doing this again.",
+	"I met myself today, on floor 97.\n\nHe fought the way I did a life ago: too greedy with potions, always chasing the healer. I knew every move before he made it. It still took me two tries. When he fell, he looked relieved.\n\nI'm starting to think the tower keeps us so we can practise on ourselves.",
+	"Ilse stopped me on floor 60, before the fight. \"You again,\" she said. Not \"the farmhand\". Not \"Corvin said you'd come\". You again.\n\nI've never met her on floor 60. Not in this life, anyway.\n\nI asked Garrick how long they've been climbing. He laughed and said, \"Since before your grandmother was born, farmhand.\" I don't think he was joking.",
+	"Corvin let me sit by his fire tonight. He doesn't sleep. I don't think he can.\n\nHe told me the tower once offered him a deal: stay at the top and never fall again. He took it, and he hasn't left floor 200 since. \"It will offer you something too,\" he said. \"When it does, ask what it keeps.\"\n\nI didn't tell him I'd heard those words before. From a hooded stranger, on floor 50, the day I first died.",
+	"The tower grew a floor last night. I counted them on the way up: two hundred and one. Nobody in town noticed. Nobody ever does.\n\nEvery life the tower keeps, it builds a little higher. My ghosts aren't wandering. They're bricks.\n\nI've been reborn forty times now. I'm stronger than Corvin, stronger than anyone. And I still can't reach the top, because the top keeps moving.",
+	"I can't remember Mira's face.\n\nI remember the square, Brann dozing by the fountain, Garrick knocking me flat on my first morning while Wren laughed. But Mira is only a voice now. Every life, the tower keeps a little more of me than I keep of it. Strength comes back. Faces don't.\n\nIf anyone finds these pages: write your names down somewhere. All of them.",
+	"I've made a decision.\n\nI can't reach the top. Every time I climb higher, I remember less of why I started. But someone with my strength and none of my mistakes could.\n\nSo I'll find a climber who reminds me of who I was. I'll wait for them on floor 50, and I'll do to them what was done to me.",
+	"Today I struck down a farmhand on floor 50.\n\nThey had just beaten the Ashen Banner, with Brann at their side, the way I used to. Corvin said goodbye to them the way he once said goodbye to me. When they saw my hood, they asked who I was. I told them what I was told: the tower keeps what it takes.\n\nThey'll hate me. Good. Hate climbs.",
+	"My hands are going pale, like the ghosts.\n\nI think the tower wants me for a floor of its own. When the last of me is gone, there'll be one more floor above 200, and something with my face waiting on it.\n\nI'm not afraid of that. I'm afraid of being a floor you can't beat. So climb. Get stronger than I ever was. And when you find me, don't hold back.",
+	"If you've found all ten of these pages, you've died as many times as I needed you to.\n\nYou've guessed by now. The farmhand on floor 50 was me, many lives ago. The hand that struck you down was yours, many lives from now. The tower loops, and it remembers. I'm what you become if you climb only for the climb.\n\nDon't become me. Keep your names. Keep your reasons. I'm waiting past floor 200, where the floors stop counting. Come and end it.",
+]
+
+
 ## Elder Mira, once the King Mochi quest is done. Follows your climb.
 static func mira_line() -> String:
 	var best := Game.tower_best
