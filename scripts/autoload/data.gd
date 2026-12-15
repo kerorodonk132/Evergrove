@@ -482,6 +482,8 @@ const ACHIEVEMENTS := [
 	{"id": "million", "name": "Heavy Hitter", "desc": "Deal 1,000,000 damage in one hit.", "title": "Heavy Hitter"},
 	{"id": "billion", "name": "Earthshaker", "desc": "Deal 1,000,000,000 damage in one hit.", "title": "Earthshaker"},
 	{"id": "weapon_100", "name": "Weapon Bond", "desc": "Raise a job's weapon mastery to 100.", "title": "Weaponmaster", "full": true},
+	{"id": "reborn", "name": "Born Again", "desc": "Be reborn for the first time.", "title": "Reborn", "full": true},
+	{"id": "laid_to_rest", "name": "Laid to Rest", "desc": "Defeat your past self.", "title": "Laid to Rest", "full": true},
 ]
 
 var ELEMENT_COLORS := {

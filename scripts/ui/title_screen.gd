@@ -11,7 +11,7 @@ var _box: VBoxContainer
 var _update_url := ""
 var _update_btn: Button = null
 var _lang_btn: Button
-var _version_text := "Demo  ·  v0.12"
+var _version_text := "Demo  ·  v0.13"
 
 
 func _ready() -> void:

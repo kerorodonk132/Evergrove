@@ -109,6 +109,25 @@ var features := {}
 ## Story moments already shown (Banner lines per floor, NPC chats...).
 var story := {}
 
+# ---- Rebirth (switches on the first time you clear floor 50) -------------
+## True once the hooded figure has marked you on floor 50: from then on,
+## falling above floor 50 means rebirth.
+var rebirth_active := false
+## How many times you've been reborn (your current life is rebirths + 1).
+var rebirths := 0
+## Stat points carried over from past lives (str/agi/vit/int/dex), added on
+## top of the points you spend. Never shown as numbers to the player.
+var rebirth_bonus := {}
+## Your deepest floor in any life (tower_best is this life's).
+var record_floor := 0
+## Your past self, waiting where you last fell (see Ghost). Empty if none.
+var ghost := {}
+## Each rebirth keeps this share of every stat you had (rebirths 1-10, then
+## 11-20, 21-30, and after that).
+const REBIRTH_RATES := [0.02, 0.01, 0.005, 0.001]
+const REBIRTH_STATS := ["str", "agi", "vit", "int", "dex"]
+const START_GOLD := 60
+
 ## Menu tabs that open up gradually, so a new player isn't shown everything at once.
 const FEATURES := {
 	"equip": {"name": "Bag", "toast": "New in your menu: the Bag. Equip gear, socket cards and see what you carry."},
@@ -165,7 +184,7 @@ func new_game() -> void:
 	xp = 0
 	stat_points = 6
 	stats = {"str": 1, "agi": 1, "vit": 1, "int": 1, "dex": 1, "luk": 1}
-	gold = 60
+	gold = START_GOLD
 	job = "swordsman"
 	job_levels = {}
 	job_xp = {}
@@ -213,6 +232,11 @@ func new_game() -> void:
 	prologue_seen = false
 	features = {}
 	story = {}
+	rebirth_active = false
+	rebirths = 0
+	rebirth_bonus = {}
+	record_floor = 0
+	ghost = {}
 	seen_intro = false
 	tutorial_step = 0
 	var d := derived()
@@ -278,6 +302,8 @@ func save_game() -> void:
 		"current_map": current_map, "kills": kills, "play_time": play_time,
 		"demo_end_shown": demo_end_shown, "seen_intro": seen_intro, "tutorial_step": tutorial_step,
 		"finale_seen": finale_seen, "prologue_seen": prologue_seen, "features": features, "story": story,
+		"rebirth_active": rebirth_active, "rebirths": rebirths, "rebirth_bonus": rebirth_bonus,
+		"record_floor": record_floor, "ghost": ghost,
 	}
 	# Write to a temporary file first, so a crash mid-write can never leave a
 	# half-written save; then keep the previous saves as backups.
@@ -433,6 +459,14 @@ func load_game() -> bool:
 			features[fid] = true
 	var st = data.get("story", {})
 	story = (st as Dictionary).duplicate() if typeof(st) == TYPE_DICTIONARY else {}
+	rebirths = int(data.get("rebirths", 0))
+	var rb = data.get("rebirth_bonus", {})
+	rebirth_bonus = (rb as Dictionary).duplicate() if typeof(rb) == TYPE_DICTIONARY else {}
+	record_floor = maxi(int(data.get("record_floor", 0)), tower_best)
+	var gh = data.get("ghost", {})
+	ghost = (gh as Dictionary).duplicate() if typeof(gh) == TYPE_DICTIONARY else {}
+	# Saves from before rebirth existed that already climbed past floor 50.
+	rebirth_active = bool(data.get("rebirth_active", tower_best > GameMap.POWER_FROM))
 	# A save from beyond the demo's last floor goes back to it.
 	tower_floor = clampi(tower_floor, 1, GameMap.top_floor())
 	seen_intro = bool(data.get("seen_intro", true))
@@ -470,18 +504,23 @@ func _str_dict(v) -> Dictionary:
 
 # ---------------------------------------------------------------- stats
 
+## A stat with what your past lives left you (see rebirth()).
+func stat_total(key: String) -> float:
+	return float(stats.get(key, 1)) + float(rebirth_bonus.get(key, 0.0))
+
+
 func derived() -> Dictionary:
 	var weapon_id: String = str(equipment.get("weapon", ""))
 	var armor_id: String = str(equipment.get("armor", ""))
-	var s_str := float(stats.get("str", 1))
-	var s_agi := float(stats.get("agi", 1))
-	var s_vit := float(stats.get("vit", 1))
-	var s_int := float(stats.get("int", 1))
-	var s_dex := float(stats.get("dex", 1))
-	var s_luk := float(stats.get("luk", 1))
+	var s_str := stat_total("str")
+	var s_agi := stat_total("agi")
+	var s_vit := stat_total("vit")
+	var s_int := stat_total("int")
+	var s_dex := stat_total("dex")
+	var s_luk := stat_total("luk")
 	var lv := float(level)
 	var ji: Dictionary = Data.job(job)
-	var main_stat := float(stats.get(str(ji["atk_stat"]), 1))
+	var main_stat := stat_total(str(ji["atk_stat"]))
 
 	var g := CombatMath.growth(level)
 
@@ -1309,6 +1348,71 @@ func achievement_list() -> Array:
 		if not (demo and bool(a.get("full", false))):
 			out.append(a)
 	return out
+
+
+# ---------------------------------------------------------------- rebirth
+
+static func rebirth_rate(n: int) -> float:
+	return float(REBIRTH_RATES[mini((maxi(n, 1) - 1) / 10, REBIRTH_RATES.size() - 1)])
+
+
+## Where a new life starts: the deepest floor whose monsters you could face at
+## level 1 with what past lives left you (never past the floor you fell on).
+func rebirth_start_floor(fell_on: int) -> int:
+	var bonus := 0.0
+	for k in rebirth_bonus:
+		bonus += float(rebirth_bonus[k])
+	var as_level := 1.0 + bonus / float(POINTS_PER_LEVEL)
+	var f := 1
+	while f + 1 < fell_on and float(GameMap.floor_level(f + 1)) <= as_level:
+		f += 1
+	return f
+
+
+## Falling above floor 50: you wake in town at level 1. You keep your gear,
+## refines, cards (taken out of your gear) and fragments, your companions and
+## achievements, and a share of every stat; gold, items, job levels, skills
+## and weapon mastery start over. The life you lost becomes your ghost.
+## Returns {"life", "fell_on", "start"}.
+func rebirth(fell_on: int) -> Dictionary:
+	ghost = {"life": rebirths + 1, "floor": fell_on, "job": job, "level": level, "gold": gold}
+	record_floor = maxi(record_floor, maxi(tower_best, fell_on))
+	rebirths += 1
+	var rate := rebirth_rate(rebirths)
+	for k in REBIRTH_STATS:
+		rebirth_bonus[k] = float(rebirth_bonus.get(k, 0.0)) + stat_total(str(k)) * rate
+	level = 1
+	xp = 0
+	stat_points = 6
+	stats = {"str": 1, "agi": 1, "vit": 1, "int": 1, "dex": 1, "luk": 1}
+	gold = START_GOLD
+	items = {"red_potion": 3}
+	skill_ranks = {}
+	remodels = {}
+	remodel_used = {}
+	mastery = {}
+	for j in Data.JOB_ORDER:
+		var jid := str(j)
+		job_levels[jid] = 1
+		job_xp[jid] = 0
+		loadouts[jid] = ["", ""]
+		_learn_starting_skill(jid)
+	for item_id in slotted.keys():
+		var c := str(slotted[item_id])
+		if c != "":
+			add_card(c)
+	slotted = {}
+	tower_floor = rebirth_start_floor(fell_on)
+	tower_best = tower_floor - 1
+	tower_route = 1
+	current_map = "town"
+	var d := derived()
+	hp = d["max_hp"]
+	sp = d["max_sp"]
+	unlock("reborn")
+	save_game()
+	changed.emit()
+	return {"life": rebirths + 1, "fell_on": fell_on, "start": tower_floor}
 
 
 func unlocked_titles() -> Array:

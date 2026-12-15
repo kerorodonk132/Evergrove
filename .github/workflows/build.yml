@@ -42,24 +42,6 @@ jobs:
           ./godot --headless --export-release "Linux" build/linux/Thistlewake.x86_64
           ./godot --headless --export-release "Web" build/web/index.html
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: thistlewake-windows
-          path: build/windows
-          retention-days: 1
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: thistlewake-linux
-          path: build/linux
-          retention-days: 1
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: thistlewake-web
-          path: build/web
-          retention-days: 1
-
       # Makes sure the exported game (not just the project) contains all the audio.
       - name: Check exported audio
         run: |
@@ -88,6 +70,25 @@ jobs:
           # Note: this machine has no graphics card, so frame rates here are far
           # below a phone's. Compare scenes with each other and between builds.
           grep "BENCH" bench.log || echo "No benchmark output."
+
+      # Uploaded last, so the checks above still run if storage is full.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thistlewake-windows
+          path: build/windows
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thistlewake-linux
+          path: build/linux
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thistlewake-web
+          path: build/web
+          retention-days: 1
 
   # Android APK, built in its own job so a problem here never blocks the PC builds.
   # Signed with tools/test-signing.keystore: a TEST key (password "android"), fine for
@@ -136,7 +137,7 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.12.2 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.13.0 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
           mkdir -p build/android
           ./godot --headless --export-release "Android" build/android/Thistlewake.apk
@@ -182,7 +183,7 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.12.2 (build $BUILD)" --notes-file notes.txt --latest
+            --repo "$REPO" --title "Thistlewake v0.13.0 (build $BUILD)" --notes-file notes.txt --latest
           # Keep only the 5 newest builds.
           gh release list --repo "$REPO" --limit 100 --json tagName -q '.[].tagName' | tail -n +6 | \
             xargs -r -n1 gh release delete --repo "$REPO" --cleanup-tag -y
