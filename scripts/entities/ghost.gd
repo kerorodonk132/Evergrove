@@ -11,8 +11,10 @@ extends Rival
 const ROLE_FOR_JOB := {
 	"swordsman": "swordsman", "mage": "mage", "archer": "mage", "acolyte": "priest", "thief": "assassin",
 }
-## The share of a whole Ashen Banner's HP the ghost gets at its floor.
-const HP_SHARE := 0.5
+## The share of a whole Ashen Banner's HP the ghost gets at its floor. With
+## ATK_SCALE 1.5, a well-played character wins in about 0.5-2 minutes using
+## a handful of potions; rarely loses (the "ghost" simulation, Dec 2026).
+const HP_SHARE := 1.5
 ## Per companion with you: more HP and harder hits.
 const COMPANION_HP := 0.35
 const COMPANION_ATK := 0.15
@@ -24,7 +26,7 @@ const PALE := Color(0.72, 0.85, 1.0, 0.62)
 
 static var hp_share := HP_SHARE
 ## How hard it hits compared with one Banner member of its role.
-const ATK_SCALE := 1.0
+const ATK_SCALE := 1.5
 static var atk_scale := ATK_SCALE
 
 var life := 0
