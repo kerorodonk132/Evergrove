@@ -64,7 +64,7 @@ func _on_death() -> void:
 	var gold := int(float(gold_at_death) * GOLD_SHARE)
 	if gold > 0:
 		LootDrop.spawn(global_position, "gold", "", gold)
-	var kinds: Array = Bestiary.ids_for_biome(Biomes.index_for_floor(rfloor))
+	var kinds: Array = Bestiary.ids_for_biome(Biomes.index_for_floor(rfloor)).duplicate()
 	kinds.shuffle()
 	for i in mini(FRAGMENT_KINDS, kinds.size()):
 		for n in FRAGMENTS_EACH:
