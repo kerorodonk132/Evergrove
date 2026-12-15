@@ -704,6 +704,18 @@ func floor_50_story() -> void:
 	])
 
 
+## A torn page of the hooded figure's journal (Story.PAGES): when picked up
+## in the tower, and again from Album > Torn pages.
+func read_page(n: int, found: bool = false) -> void:
+	if n < 1 or n > Story.PAGES.size():
+		return
+	var title := "A torn page · %d of %d" % [n, Story.PAGES.size()]
+	open_dialog(title, str(Story.PAGES[n - 1]), [{"text": "Keep it" if found else "Close"}])
+	if found:
+		await dialog.closed
+		Game.toast.emit("Saved to Album › Torn pages.", Color(0.85, 0.8, 0.65))
+
+
 ## Falling above floor 50 after the tower has marked you: rebirth.
 func _rebirth_death() -> void:
 	var info := Game.rebirth(Game.tower_floor)
@@ -1363,6 +1375,28 @@ func _smoke_rebirth() -> void:
 		_smoke_kill_all()
 		await _wait(0.5)
 	print("SMOKE: ghost seen ", saw_ghost, " laid to rest ", Game.ghost.is_empty(), " achievement ", Game.has_achievement("laid_to_rest"))
+	# A torn page: the 100th floor climbed drops page 1 of the journal.
+	Game.floors_climbed = 99
+	Game.pages_found = 0
+	Game.tower_floor = 62
+	await change_map("tower", "start")
+	dialog.close()
+	player.invuln = 9999.0
+	for i in 3:
+		_smoke_kill_all()
+		await _wait(0.4)
+	var page_drop: LootDrop = null
+	for n in map.entities.get_children():
+		if n is LootDrop and (n as LootDrop).kind == "page":
+			page_drop = n
+	if page_drop != null:
+		player.global_position = page_drop.global_position
+	var page_titles := await _smoke_pages("A torn page · 1 of 10", 6.0)
+	dialog.close()
+	menu.open()
+	menu._set_tab("cards")
+	close_menu()
+	print("SMOKE: torn page picked up ", Game.pages_found == 1, " (still lying there: ", page_drop != null, ") read ", page_titles.has("A torn page · 1 of 10"), " found ", Game.pages_found, " climbed ", Game.floors_climbed)
 	story_in_tests = false
 
 

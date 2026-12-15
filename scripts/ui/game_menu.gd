@@ -349,6 +349,18 @@ func _build_cards() -> void:
 		h.add_child(_fixed(("Done   " if got else "         ") + str(a["name"]), 230.0, 15, Ui.TEXT if got else Ui.MUTED))
 		h.add_child(_fixed(str(a["desc"]), 400.0, 13, Ui.TEXT if got else Ui.MUTED))
 		h.add_child(_fixed("Title: " + str(a["title"]), 170.0, 13, Color(1.0, 0.85, 0.4) if got else Ui.MUTED))
+	# ---- the hooded figure's torn pages (once you've been marked on floor 50)
+	if Game.rebirth_active or Game.pages_found > 0:
+		content.add_child(Ui.label(" ", 6))
+		content.add_child(Ui.label("Torn pages  %d / %d" % [Game.pages_found, Story.PAGES.size()], 19, Ui.ACCENT))
+		var pr := _row()
+		for i in Story.PAGES.size():
+			if i < Game.pages_found:
+				pr.add_child(Ui.button("Page %d" % (i + 1), _read_page.bind(i + 1), 84.0, 14))
+			else:
+				pr.add_child(_fixed("???", 84.0, 14, Ui.MUTED))
+			if i == 4:
+				pr = _row()
 	# ---- card album
 	content.add_child(Ui.label(" ", 6))
 	content.add_child(Ui.label("Card album  %d / %d found" % [Game.cards_found.size(), Data.CARDS.size()], 19, Ui.ACCENT))
@@ -518,6 +530,12 @@ func _replay_tutorial() -> void:
 	Settings.save_settings()
 	Game.toast.emit("Tutorial restarted. Close the menu to begin.", Ui.ACCENT)
 	rebuild()
+
+
+func _read_page(n: int) -> void:
+	if Game.main != null:
+		Game.main.close_menu()
+		Game.main.read_page(n)
 
 
 func _next_language() -> void:

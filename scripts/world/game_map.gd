@@ -317,6 +317,7 @@ func _on_tower_monster_died(_m) -> void:
 		Game.unlock("daredevil")
 	Game.tower_best = maxi(Game.tower_best, tower_floor)
 	Game.record_floor = maxi(Game.record_floor, tower_floor)
+	Game.floors_climbed += 1
 	Game.add_mastery(gained)
 	Game.toast.emit("Floor %d cleared! %s weapon mastery Lv %d." % [tower_floor, Game.job_name(), Game.mastery_level()], Color(0.75, 0.6, 1.0))
 	LootDrop.spawn(bounds.get_center(), "gold", "", int(50.0 * pow(float(tower_level), 0.8)))
@@ -332,6 +333,11 @@ func _on_tower_monster_died(_m) -> void:
 			# The hooded figure, and rebirth (full game).
 			Game.main.floor_50_story.call_deferred()
 	_maybe_spawn_ghost()
+	var page := Game.page_due()
+	if page > 0:
+		# A torn page of the hooded figure's journal drifts down.
+		LootDrop.spawn(bounds.get_center() + Vector2(0.0, -90.0), "page", "", page)
+		Game.toast.emit("A torn page drifts down...", Color(0.85, 0.8, 0.65))
 	Game.save_game()
 
 

@@ -122,6 +122,10 @@ var rebirth_bonus := {}
 var record_floor := 0
 ## Your past self, waiting where you last fell (see Ghost). Empty if none.
 var ghost := {}
+## Tower floors cleared in total, in every life (the torn pages follow it).
+var floors_climbed := 0
+## Torn pages of the hooded figure's journal picked up so far (Story.PAGES).
+var pages_found := 0
 ## Each rebirth keeps this share of every stat you had (rebirths 1-10, then
 ## 11-20, 21-30, and after that).
 const REBIRTH_RATES := [0.02, 0.01, 0.005, 0.001]
@@ -237,6 +241,8 @@ func new_game() -> void:
 	rebirth_bonus = {}
 	record_floor = 0
 	ghost = {}
+	floors_climbed = 0
+	pages_found = 0
 	seen_intro = false
 	tutorial_step = 0
 	var d := derived()
@@ -304,6 +310,7 @@ func save_game() -> void:
 		"finale_seen": finale_seen, "prologue_seen": prologue_seen, "features": features, "story": story,
 		"rebirth_active": rebirth_active, "rebirths": rebirths, "rebirth_bonus": rebirth_bonus,
 		"record_floor": record_floor, "ghost": ghost,
+		"floors_climbed": floors_climbed, "pages_found": pages_found,
 	}
 	# Write to a temporary file first, so a crash mid-write can never leave a
 	# half-written save; then keep the previous saves as backups.
@@ -327,6 +334,16 @@ func save_game() -> void:
 		if direct != null:
 			direct.store_string(JSON.stringify(data))
 			direct.close()
+
+
+## The next torn page you've earned but not picked up yet (1-based), or 0.
+## Pages only drop once the hooded figure has marked you on floor 50.
+func page_due() -> int:
+	if not rebirth_active or pages_found >= Story.PAGES.size():
+		return 0
+	if floors_climbed < (pages_found + 1) * Story.PAGE_EVERY:
+		return 0
+	return pages_found + 1
 
 
 ## Reads the newest save that isn't damaged (falling back to the backups).
@@ -463,6 +480,8 @@ func load_game() -> bool:
 	var rb = data.get("rebirth_bonus", {})
 	rebirth_bonus = (rb as Dictionary).duplicate() if typeof(rb) == TYPE_DICTIONARY else {}
 	record_floor = maxi(int(data.get("record_floor", 0)), tower_best)
+	floors_climbed = int(data.get("floors_climbed", record_floor))
+	pages_found = int(data.get("pages_found", 0))
 	var gh = data.get("ghost", {})
 	ghost = (gh as Dictionary).duplicate() if typeof(gh) == TYPE_DICTIONARY else {}
 	# Saves from before rebirth existed that already climbed past floor 50.
