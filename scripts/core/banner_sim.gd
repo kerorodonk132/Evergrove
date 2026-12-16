@@ -300,6 +300,9 @@ func _fight(job: String, f: int, mode: String) -> void:
 			(n as Node).queue_free()
 		await get_tree().physics_frame
 		Game.field_boss_next = {}
+		for n in get_tree().get_nodes_in_group("enemies"):
+			(n as Node).queue_free()
+		await get_tree().physics_frame
 		_boss = FieldBosses.spawn_on(main.map)
 		_boss_hp = _boss.max_hp if _boss != null else 0.0
 	if ghost_test:
@@ -622,7 +625,11 @@ func _danger(p: Player) -> Dictionary:
 	var soonest := 99.0
 	for n in Fx.ground_fx.get_children():
 		var tg := n as Telegraph
-		if tg == null or tg.target_group != "player_side" or not tg.deals_damage:
+		if tg == null or tg.target_group != "player_side":
+			continue
+		# Lines that only warn (a field boss's dash or a fan of shots) are
+		# just as worth dodging as ones that deal damage themselves.
+		if not tg.deals_damage and not (is_instance_valid(tg.source) and tg.source is FieldBoss):
 			continue
 		if not tg.contains(p.global_position, p.radius * 0.6):
 			continue
