@@ -346,6 +346,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var last_progress := 0.0
 	var longest_stall := 0.0
 	var result := "timeout"
+	var boss_first := -1.0
 	var dt := 1.0 / 60.0
 	var rivals: Array = Game.rivals.duplicate()
 	var banner := f % 10 == 0
@@ -410,6 +411,8 @@ func _fight(job: String, f: int, mode: String) -> void:
 			result = "lost"
 			break
 		if field_test != "":
+			if boss_first < 0.0 and _boss != null and is_instance_valid(_boss) and _boss.hp < _boss_hp:
+				boss_first = t
 			if _boss == null or not is_instance_valid(_boss) or _boss.is_dead:
 				result = "won"
 				break
@@ -454,7 +457,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if not _boss.is_dead:
 			boss_left = snappedf(_boss.hp / _boss.max_hp, 0.01)
 	var line := {
-		"ghost_left": ghost_left, "boss": field_test, "boss_left": boss_left, "boss_hp": int(boss_hp), "player_hp": int(p.max_hp) if is_instance_valid(p) else 0,
+		"ghost_left": ghost_left, "boss": field_test, "boss_left": boss_left, "boss_first": snappedf(boss_first, 0.1), "boss_hp": int(boss_hp), "player_hp": int(p.max_hp) if is_instance_valid(p) else 0,
 		"ilse_down": snappedf(ilse_down, 0.1), "dodges": Rival.dodges, "wren_blind": snappedf(Rival.blind_time, 0.1),
 		"alone": snappedf(alone_time, 0.1), "tactics": tactic_time, "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result, "gear": "items",

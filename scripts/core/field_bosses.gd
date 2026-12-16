@@ -11,18 +11,18 @@ const DEF_MULT := 1.2
 const SIZE := 1.8
 const REWARD := 12.0
 const CARD_CHANCE := 0.4
-## Strength: a level just above yours, plus the tower's extra toughness for
-## the floor a character of your level would be climbing (GameMap.tower_power),
-## then HP_MULT / ATK_MULT on top.
+## Strength: two levels above yours, then HP_MULT / ATK_MULT on top (and each
+## boss's own "hp" factor, so all three take about as long). No tower power:
+## the tower gets harder floor by floor, a field boss stays the same fight.
 ## The numbers in use (the battle simulator can try others: fb_hp=, fb_atk=).
 static var hp_mult := HP_MULT
 static var atk_mult := ATK_MULT
 
 ## map id -> the boss: which monster it's a giant of, its name and where it waits.
 const BOSSES := {
-	"field": {"kind": "mochi", "name": "Gloop, the Great Mochi", "pos": Vector2(1400.0, 900.0)},
-	"hollow": {"kind": "nightwing", "name": "The Nightmother", "pos": Vector2(1100.0, 650.0)},
-	"grove": {"kind": "thornling", "name": "Old Thornback", "pos": Vector2(700.0, 760.0)},
+	"field": {"kind": "mochi", "name": "Gloop, the Great Mochi", "pos": Vector2(1400.0, 900.0), "hp": 1.0},
+	"hollow": {"kind": "nightwing", "name": "The Nightmother", "pos": Vector2(1100.0, 650.0), "hp": 2.0},
+	"grove": {"kind": "thornling", "name": "Old Thornback", "pos": Vector2(700.0, 760.0), "hp": 2.0},
 }
 
 
@@ -39,8 +39,7 @@ static func spawn_on(map: GameMap) -> Monster:
 	var b: Dictionary = BOSSES[map.map_id]
 	var m := FieldBoss.new()
 	m.setup_boss(map.map_id, str(b["kind"]), b["pos"], maxi(8, Game.level + 2))
-	m.apply_power(GameMap.tower_power(floor_for_level(Game.level)))
-	m.max_hp *= hp_mult
+	m.max_hp *= hp_mult * float(b["hp"])
 	m.hp = m.max_hp
 	m.atk *= atk_mult
 	m.def_value *= DEF_MULT
@@ -54,11 +53,6 @@ static func spawn_on(map: GameMap) -> Monster:
 	map.entities.add_child(m)
 	Game.toast.emit("A field boss roams here: %s!" % str(b["name"]), Color(1.0, 0.6, 0.4))
 	return m
-
-
-## The tower floor a character of this level would be climbing.
-static func floor_for_level(lvl: int) -> int:
-	return clampi(roundi(float(lvl - 10) / 2.55), 1, GameMap.TOWER_TOP_FLOOR)
 
 
 static func on_boss_died(m: Monster, map_id: String) -> void:
