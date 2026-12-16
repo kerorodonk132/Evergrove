@@ -98,7 +98,8 @@ var kills := 0
 var play_time := 0.0
 var demo_end_shown := false
 ## A demo build: the tower stops at GameMap.DEMO_TOP_FLOOR. Not saved.
-var demo := true
+## Comes from Edition.FULL (tests change it to try both).
+var demo := not Edition.FULL
 ## Set once the floor-50 finale has been shown (the end of the demo).
 var finale_seen := false
 ## Set once the opening scene (the Ashen Banner in Tansybrook) has played.
