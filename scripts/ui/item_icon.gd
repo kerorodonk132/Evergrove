@@ -229,9 +229,23 @@ func _item(id: String) -> void:
 						draw_colored_polygon(gem, Color(0.55, 0.8, 1.0))
 						gem.append(gem[0])
 						draw_polyline(gem, O, 1.5, true)
+				"pet_treat":
+					# A little bone.
+					draw_line(Vector2(-11.0, 6.0), Vector2(11.0, -6.0), O, 9.0, true)
+					draw_line(Vector2(-11.0, 6.0), Vector2(11.0, -6.0), Color(0.98, 0.92, 0.8), 6.0, true)
+					for e in [Vector2(-13.0, 3.0), Vector2(-9.0, 10.0), Vector2(9.0, -10.0), Vector2(13.0, -3.0)]:
+						DrawUtil.circle_outlined(self, e, 4.5, Color(0.98, 0.92, 0.8), O, 1.5)
 				_:
-					DrawUtil.ellipse_outlined(self, Vector2(0.0, 4.0), 16.0, 12.0, Color(0.6, 0.85, 0.5), O, 2.0)
-					DrawUtil.ellipse(self, Vector2(-5.0, 0.0), 4.0, 2.5, Color(1.0, 1.0, 1.0, 0.5))
+					if str(Data.item(id).get("type", "")) == "food":
+						# A bowl with the dish's colour on top.
+						DrawUtil.ellipse_outlined(self, Vector2(0.0, -2.0), 16.0, 7.0, _food_colour(id), O, 2.0)
+						var bowl := PackedVector2Array([Vector2(-17.0, -2.0), Vector2(17.0, -2.0), Vector2(11.0, 14.0), Vector2(-11.0, 14.0)])
+						draw_colored_polygon(bowl, Color(0.95, 0.95, 0.92))
+						bowl.append(bowl[0])
+						draw_polyline(bowl, O, 2.0, true)
+					else:
+						DrawUtil.ellipse_outlined(self, Vector2(0.0, 4.0), 16.0, 12.0, _food_colour(id), O, 2.0)
+						DrawUtil.ellipse(self, Vector2(-5.0, 0.0), 4.0, 2.5, Color(1.0, 1.0, 1.0, 0.5))
 
 
 func _weapon(wtype: String, tier: int) -> void:
@@ -272,3 +286,21 @@ func _weapon(wtype: String, tier: int) -> void:
 			draw_line(Vector2(-10.0, 10.0), Vector2(16.0, -16.0), metal, 5.0, true)
 			draw_line(Vector2(-18.0, 18.0), Vector2(-10.0, 10.0), wood, 5.0, true)
 			draw_line(Vector2(-16.0, 4.0), Vector2(-4.0, 16.0), Color(0.75, 0.55, 0.2), 4.0, true)
+
+
+## Ingredients and dishes, told apart by colour.
+func _food_colour(id: String) -> Color:
+	match id:
+		"meadow_herb", "herb_omelette":
+			return Color(0.45, 0.8, 0.35)
+		"wild_honey", "honey_skewer":
+			return Color(0.95, 0.72, 0.25)
+		"glow_mushroom", "mushroom_soup":
+			return Color(0.5, 0.85, 0.95)
+		"ember_pepper", "ember_ramen":
+			return Color(0.95, 0.35, 0.25)
+		"frost_berry", "frost_sorbet":
+			return Color(0.55, 0.65, 1.0)
+		"mochi_daifuku":
+			return Color(1.0, 0.85, 0.9)
+	return Color(0.6, 0.85, 0.5)

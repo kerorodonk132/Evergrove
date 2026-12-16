@@ -361,9 +361,33 @@ func _build_cards() -> void:
 				pr.add_child(_fixed("???", 84.0, 14, Ui.MUTED))
 			if i == 4:
 				pr = _row()
+	# ---- pets
+	content.add_child(Ui.label(" ", 6))
+	content.add_child(Ui.label("Pets  %d / %d" % [Game.pets.size(), Pets.PETS.size()], 19, Ui.ACCENT))
+	if Game.pets.is_empty():
+		content.add_child(Ui.label("Weaken a monster below a third of its HP, then use a Pet Treat near it (Bag) to try to tame it. Pim sells treats.", 14, Ui.MUTED, true))
+	for kind in Game.pets:
+		var prow := _row()
+		var out := str(kind) == Game.pet
+		prow.add_child(_fixed(str(Data.monster(str(kind)).get("name", kind)), 150.0, 15, Ui.ACCENT if out else Ui.TEXT))
+		prow.add_child(_fixed(Pets.describe(str(kind)), 330.0, 13, Ui.MUTED))
+		if out:
+			var fb := Ui.button("Feed (%d treats)" % Game.item_count("pet_treat"), _feed_pet, 150.0, 13)
+			fb.disabled = Game.item_count("pet_treat") <= 0
+			prow.add_child(fb)
+			prow.add_child(Ui.button("Send home", _set_pet.bind(""), 110.0, 13))
+		else:
+			prow.add_child(Ui.button("Take along", _set_pet.bind(str(kind)), 110.0, 13))
 	# ---- card album
 	content.add_child(Ui.label(" ", 6))
 	content.add_child(Ui.label("Card album  %d / %d found" % [Game.cards_found.size(), Data.CARDS.size()], 19, Ui.ACCENT))
+	content.add_child(Ui.label("Album sets: find every card of a set for a bonus that lasts through every rebirth.", 14, Ui.MUTED, true))
+	for st in AlbumSets.SETS:
+		var srow := _row()
+		var done_set := AlbumSets.complete(st)
+		srow.add_child(_fixed(str(st["name"]), 170.0, 15, Color(0.85, 0.7, 1.0) if done_set else Ui.TEXT))
+		srow.add_child(_fixed("%d / %d" % [AlbumSets.found(st), (st["cards"] as Array).size()], 60.0, 14, Ui.MUTED))
+		srow.add_child(_fixed(("%s  ·  complete" % Lang.t(str(st["text"]))) if done_set else str(st["text"]), 200.0, 14, Color(0.85, 0.7, 1.0) if done_set else Ui.MUTED))
 	content.add_child(Ui.label("Every monster you defeat gives 1 fragment of its card. %d fragments craft the card. Cards can also drop on their own." % Game.FRAGMENTS_PER_CARD, 15, Ui.MUTED, true))
 	for cid in Data.CARDS.keys():
 		var card_id := str(cid)
@@ -529,6 +553,20 @@ func _replay_tutorial() -> void:
 	Settings.hints = true
 	Settings.save_settings()
 	Game.toast.emit("Tutorial restarted. Close the menu to begin.", Ui.ACCENT)
+	rebuild()
+
+
+func _feed_pet() -> void:
+	Pets.feed()
+	rebuild()
+
+
+func _set_pet(kind: String) -> void:
+	Game.pet = kind
+	if Game.main != null:
+		Game.main.spawn_pet()
+	Game.save_game()
+	Game.changed.emit()
 	rebuild()
 
 

@@ -640,6 +640,12 @@ func _on_death() -> void:
 		Game.toast.emit("You defeated the rare %s!" % display_name, Color(1.0, 0.85, 0.35))
 		Sfx.play("levelup", 0.0, -4.0)
 		Game.check_achievements()
+	# Life outside the tower: bounties count it, it may drop an ingredient,
+	# and a field boss leaves its loot.
+	Bounties.on_kill(self)
+	Cooking.roll_drop(self)
+	if has_meta("field_boss"):
+		FieldBosses.on_boss_died(self, str(get_meta("field_boss")))
 	Fx.burst(global_position, body_color, radius * 2.4, 0.4)
 	queue_free()
 

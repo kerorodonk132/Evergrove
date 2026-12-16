@@ -602,6 +602,12 @@ func _detail_item(vb: VBoxContainer) -> void:
 			buttons.add_child(b)
 	elif sel == "red_potion":
 		buttons.add_child(_small_button("Drink", _drink))
+	elif str(Data.item(sel).get("type", "")) == "food":
+		buttons.add_child(_small_button("Eat", _eat.bind(sel)))
+	elif sel == "pet_treat":
+		buttons.add_child(_small_button("Tame", _tame))
+		if Game.pet != "":
+			buttons.add_child(_small_button("Feed pet", _feed_pet))
 	buttons.add_child(_small_button("Close", _close_detail))
 
 
@@ -732,6 +738,28 @@ func _remove_card(item_id: String, card_id: String) -> void:
 	sel_kind = "card"
 	sel = card_id
 	_queue_rebuild()
+
+
+func _eat(id: String) -> void:
+	Cooking.eat(id)
+	_refresh_after_use()
+
+
+func _tame() -> void:
+	if Game.main == null or Game.main.player == null:
+		return
+	Game.main.close_menu()
+	Pets.try_tame(Game.main.player)
+
+
+func _feed_pet() -> void:
+	Pets.feed()
+	_refresh_after_use()
+
+
+func _refresh_after_use() -> void:
+	_close_detail()
+	queue_redraw()
 
 
 func _drink() -> void:
@@ -871,6 +899,12 @@ func _type_line(id: String, info: Dictionary) -> String:
 			return "Consumable"
 		"material":
 			return "Material"
+		"ingredient":
+			return "Cooking ingredient (Hana in town)"
+		"food":
+			return "Food: eat it for a buff"
+		"treat":
+			return "Pet treat"
 	return "Sell to a merchant" if id != "" else ""
 
 

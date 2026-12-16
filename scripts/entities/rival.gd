@@ -809,6 +809,8 @@ func _team_defeated() -> void:
 	Game.toast.emit(line, Color(1.0, 0.75, 0.5))
 	if Game.main != null:
 		Game.main.on_banner_beaten(rfloor)
+	# A meal lasts until your next Banner fight ends.
+	Cooking.end_meal()
 	Fx.shake(10.0)
 	Fx.hitstop(0.12)
 	Game.check_achievements()

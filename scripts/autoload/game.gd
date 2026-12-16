@@ -126,6 +126,26 @@ var ghost := {}
 var floors_climbed := 0
 ## Torn pages of the hooded figure's journal picked up so far (Story.PAGES).
 var pages_found := 0
+
+# ---- Life outside the tower (all kept through rebirth unless noted) -------
+## Bounty board (see Bounties). Marks are the board's own currency.
+var marks := 0
+var bounty_offers: Array = []
+var bounties: Array = []
+var bounty_day := ""
+var bounty_rerolls := 0
+var bounty_week := ""
+var bounty_week_done := 0
+var bounties_done := 0
+## Cooking (see Cooking): recipes you know; the meal you ate (reset on rebirth).
+var recipes: Array = []
+var meal := {}
+## Pets (see Pets): kind -> {"bond", "hunger"}; the one that's out.
+var pets := {}
+var pet := ""
+## Field bosses (see FieldBosses): map -> play time when it returns.
+var field_boss_next := {}
+var field_bosses_beaten := 0
 ## Each rebirth keeps this share of every stat you had (rebirths 1-10, then
 ## 11-20, 21-30, and after that).
 const REBIRTH_RATES := [0.02, 0.01, 0.005, 0.001]
@@ -243,6 +263,20 @@ func new_game() -> void:
 	ghost = {}
 	floors_climbed = 0
 	pages_found = 0
+	marks = 0
+	bounty_offers = []
+	bounties = []
+	bounty_day = ""
+	bounty_rerolls = 0
+	bounty_week = ""
+	bounty_week_done = 0
+	bounties_done = 0
+	recipes = Cooking.STARTING.duplicate()
+	meal = {}
+	pets = {}
+	pet = ""
+	field_boss_next = {}
+	field_bosses_beaten = 0
 	seen_intro = false
 	tutorial_step = 0
 	var d := derived()
@@ -311,6 +345,10 @@ func save_game() -> void:
 		"rebirth_active": rebirth_active, "rebirths": rebirths, "rebirth_bonus": rebirth_bonus,
 		"record_floor": record_floor, "ghost": ghost,
 		"floors_climbed": floors_climbed, "pages_found": pages_found,
+		"marks": marks, "bounty_offers": bounty_offers, "bounties": bounties, "bounty_day": bounty_day,
+		"bounty_rerolls": bounty_rerolls, "bounty_week": bounty_week, "bounty_week_done": bounty_week_done,
+		"bounties_done": bounties_done, "recipes": recipes, "meal": meal, "pets": pets, "pet": pet,
+		"field_boss_next": field_boss_next, "field_bosses_beaten": field_bosses_beaten,
 	}
 	# Write to a temporary file first, so a crash mid-write can never leave a
 	# half-written save; then keep the previous saves as backups.
@@ -334,6 +372,16 @@ func save_game() -> void:
 		if direct != null:
 			direct.store_string(JSON.stringify(data))
 			direct.close()
+
+
+## A saved list (JSON numbers come back as floats; dictionaries are copied).
+func _array(v) -> Array:
+	if typeof(v) != TYPE_ARRAY:
+		return []
+	var out: Array = []
+	for e in v:
+		out.append((e as Dictionary).duplicate() if typeof(e) == TYPE_DICTIONARY else e)
+	return out
 
 
 ## The next torn page you've earned but not picked up yet (1-based), or 0.
@@ -482,6 +530,25 @@ func load_game() -> bool:
 	record_floor = maxi(int(data.get("record_floor", 0)), tower_best)
 	floors_climbed = int(data.get("floors_climbed", record_floor))
 	pages_found = int(data.get("pages_found", 0))
+	marks = int(data.get("marks", 0))
+	bounty_offers = _array(data.get("bounty_offers", []))
+	bounties = _array(data.get("bounties", []))
+	bounty_day = str(data.get("bounty_day", ""))
+	bounty_rerolls = int(data.get("bounty_rerolls", 0))
+	bounty_week = str(data.get("bounty_week", ""))
+	bounty_week_done = int(data.get("bounty_week_done", 0))
+	bounties_done = int(data.get("bounties_done", 0))
+	recipes = _array(data.get("recipes", Cooking.STARTING))
+	var ml = data.get("meal", {})
+	meal = (ml as Dictionary).duplicate() if typeof(ml) == TYPE_DICTIONARY else {}
+	var pt = data.get("pets", {})
+	pets = (pt as Dictionary).duplicate(true) if typeof(pt) == TYPE_DICTIONARY else {}
+	pet = str(data.get("pet", ""))
+	if not pets.has(pet):
+		pet = ""
+	var fb = data.get("field_boss_next", {})
+	field_boss_next = (fb as Dictionary).duplicate() if typeof(fb) == TYPE_DICTIONARY else {}
+	field_bosses_beaten = int(data.get("field_bosses_beaten", 0))
 	var gh = data.get("ghost", {})
 	ghost = (gh as Dictionary).duplicate() if typeof(gh) == TYPE_DICTIONARY else {}
 	# Saves from before rebirth existed that already climbed past floor 50.
@@ -621,7 +688,17 @@ func derived() -> Dictionary:
 				d["whirl_radius"] = 84.0 * 1.3
 	_apply_gear(d)
 	_apply_passives(d)
+	# Outside the tower: album sets, your meal and your pet.
+	d["potion_heal"] = 1.0
+	AlbumSets.apply(d)
+	Cooking.apply(d)
+	Pets.apply(d)
 	return d
+
+
+## XP multiplier from your meal and your pet.
+func xp_mult() -> float:
+	return Cooking.meal_mult("xp") * (1.0 + Pets.bonus("xp"))
 
 
 ## Percentage gear: each slot's item bonus plus its refine (+1% a level),
@@ -1008,6 +1085,7 @@ func _gain_job_xp(amount: int) -> void:
 
 
 func gain_xp(amount: int) -> void:
+	amount = maxi(1, int(float(amount) * xp_mult()))
 	_gain_job_xp(amount)
 	if level >= MAX_LEVEL:
 		changed.emit()
@@ -1239,7 +1317,10 @@ func card_compare(item_id: String, card_id: String) -> Array:
 
 func add_card(card_id: String) -> void:
 	cards[card_id] = int(cards.get(card_id, 0)) + 1
+	var new_find := not cards_found.has(card_id)
 	cards_found[card_id] = true
+	if new_find:
+		AlbumSets.check_new(card_id)
 	changed.emit()
 
 
@@ -1275,6 +1356,8 @@ func check_achievements() -> void:
 	_checking = true
 	if tutorial_step >= 99:
 		unlock("first_steps")
+	if bounties_done >= 50:
+		unlock("bounty_hunter")
 	_check_features()
 	if boss_kills > 0:
 		unlock("king_slayer")
@@ -1410,6 +1493,7 @@ func rebirth(fell_on: int) -> Dictionary:
 	remodels = {}
 	remodel_used = {}
 	mastery = {}
+	meal = {}
 	for j in Data.JOB_ORDER:
 		var jid := str(j)
 		job_levels[jid] = 1
