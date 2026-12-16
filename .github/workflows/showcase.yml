@@ -6,6 +6,10 @@ name: Hero showcase video
 
 on:
   workflow_dispatch:
+  # Also on pushes to the sprite test branch (a workflow can only be started
+  # by hand once it is on main).
+  push:
+    branches: ["feature/hero-sprites"]
 
 env:
   GODOT_VERSION: 4.7.2
