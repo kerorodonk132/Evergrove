@@ -48,9 +48,8 @@ func _ai_custom(delta: float) -> void:
 	velocity = Vector2.ZERO
 	if phase == 1 and hp < max_hp * 0.5:
 		phase = 2
-		Game.toast.emit("King Mochi is furious! Attacks come faster.", Color(1.0, 0.5, 0.4))
-		Fx.shake(10.0)
-		Fx.burst(global_position, Color(1.0, 0.4, 0.3), 120.0, 0.6)
+		Game.toast.emit("King Mochi goes berserk! Faster, tougher and hitting harder.", Color(1.0, 0.5, 0.4))
+		go_berserk()
 	match state:
 		"intro":
 			if target != null and (_dist_to_target() < 430.0 or state_time > 3.0):
@@ -86,7 +85,7 @@ func _ai_custom(delta: float) -> void:
 				rolled_hit = false
 				_enter("roll")
 		"roll":
-			velocity = roll_dir * 560.0
+			velocity = roll_dir * 560.0 * berserk_speed()
 			roll_angle += delta * 14.0 * (1.0 if roll_dir.x >= 0.0 else -1.0)
 			if not rolled_hit:
 				for n in get_tree().get_nodes_in_group("player_side"):
@@ -130,7 +129,7 @@ func _start_attack(a: String) -> void:
 			_enter("slam")
 		"roll":
 			roll_dir = (target.global_position - global_position).normalized()
-			var t := Fx.telegraph_line(global_position, roll_dir, 560.0, radius * 2.0, 0.8 * _tempo(), 0.0, element, "player_side", self)
+			var t := Fx.telegraph_line(global_position, roll_dir, 560.0 * berserk_speed(), radius * 2.0, 0.8 * _tempo(), 0.0, element, "player_side", self)
 			t.deals_damage = false
 			_enter("roll_windup")
 		_:
@@ -201,6 +200,7 @@ func _draw() -> void:
 	var c := DrawUtil.tint(body_color, flash)
 	if phase == 2:
 		c = DrawUtil.tint(body_color.lerp(Color(1.0, 0.55, 0.45), 0.35), flash)
+	draw_berserk_aura()
 	var lift := 0.0
 	var sx := 1.0 + sin(anim * 2.0) * 0.03
 	var sy := 1.0 - sin(anim * 2.0) * 0.03
