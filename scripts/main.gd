@@ -133,6 +133,9 @@ func _process(delta: float) -> void:
 			close_menu()
 		elif not changing and not cutscene:
 			open_menu()
+	if not get_tree().paused and not changing and player != null and not player.is_dead:
+		Cooking.tick(delta)
+		Pets.tick(delta)
 	_update_quest()
 
 
@@ -373,6 +376,9 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	hud.visible = true
 	touch.visible = Game.use_touch
 	hud.show_map_name(map.display_name)
+	spawn_pet()
+	if _story_on():
+		FieldBosses.spawn_on(map)
 	var first_visit := map_id == "town" and not Game.seen_intro
 	if first_visit:
 		Game.seen_intro = true
@@ -537,6 +543,7 @@ func on_player_died() -> void:
 		Game.tower_floor = 1
 		Game.tower_route = 1
 		Game.toast.emit("The Ashen Banner beat you! Lost %d gold and all your potions. Back to floor 1." % lost, Ui.BAD)
+		Cooking.end_meal()
 		Game.save_game()
 	else:
 		Game.toast.emit("You were knocked out! Back to town. No EXP lost.", Ui.BAD)
@@ -825,6 +832,153 @@ func interact(target) -> void:
 			_job_dialog(false)
 		"keeper":
 			_talk_keeper()
+		"bounty":
+			_talk_bounty()
+		"cook":
+			_talk_cook()
+
+
+# ---------------------------------------------------------------- pets
+
+## Your pet trots after you on every map (see Pets, Pet).
+func spawn_pet() -> void:
+	if map == null or player == null:
+		return
+	for n in map.entities.get_children():
+		if n is Pet:
+			n.queue_free()
+	if Game.pet == "":
+		return
+	var p := Pet.new()
+	p.setup_pet(Game.pet, player.global_position + Vector2(-46.0, 14.0))
+	map.entities.add_child(p)
+
+
+# ---------------------------------------------------------------- bounty board
+
+func _talk_bounty() -> void:
+	Bounties.refresh()
+	var lines: Array = []
+	lines.append("Marks: %d   ·   This week: %d / %d bounties (a chest at %d)" % [Game.marks, mini(Game.bounty_week_done, Bounties.WEEKLY), Bounties.WEEKLY, Bounties.WEEKLY])
+	if Game.bounties.is_empty():
+		lines.append("You have no bounties. Take up to %d from today's board." % Bounties.MAX_TAKEN)
+	else:
+		lines.append("Your bounties:")
+		for b in Game.bounties:
+			lines.append("  %s   %s" % [Bounties.label(b), Bounties.progress(b)])
+	var options: Array = []
+	for i in Game.bounty_offers.size():
+		var o: Dictionary = Game.bounty_offers[i]
+		if o.is_empty():
+			continue
+		options.append({"text": "Take: %s [%s]" % [Bounties.label(o), str(Bounties.TIER_NAMES[int(o["tier"])])], "action": _bounty_take.bind(i), "disabled": Game.bounties.size() >= Bounties.MAX_TAKEN})
+	for i in Game.bounties.size():
+		if Bounties.can_turn_in(Game.bounties[i]):
+			options.append({"text": "Hand in: %s" % Bounties.label(Game.bounties[i]), "action": _bounty_turn_in.bind(i)})
+	if Game.bounty_rerolls > 0 and not _offers_empty():
+		options.append({"text": "Swap an offer for another (%d left today)" % Game.bounty_rerolls, "action": _bounty_reroll_menu})
+	if not Game.bounties.is_empty():
+		options.append({"text": "Drop a bounty", "action": _bounty_drop_menu})
+	options.append({"text": "Marks shop", "action": _bounty_shop})
+	options.append({"text": "Bye"})
+	open_dialog("Bounty Clerk Odo", "\n".join(lines), options)
+
+
+func _offers_empty() -> bool:
+	for o in Game.bounty_offers:
+		if not (o as Dictionary).is_empty():
+			return false
+	return true
+
+
+func _bounty_take(i: int) -> void:
+	if Bounties.take(i):
+		Game.toast.emit("Bounty taken.", Ui.GOOD)
+	_talk_bounty.call_deferred()
+
+
+func _bounty_turn_in(i: int) -> void:
+	Bounties.turn_in(i)
+	_talk_bounty.call_deferred()
+
+
+func _bounty_reroll_menu() -> void:
+	var options: Array = []
+	for i in Game.bounty_offers.size():
+		var o: Dictionary = Game.bounty_offers[i]
+		if not o.is_empty():
+			options.append({"text": "Swap: %s" % Bounties.label(o), "action": _bounty_reroll.bind(i)})
+	options.append({"text": "Back", "action": _talk_bounty})
+	open_dialog.call_deferred("Bounty Clerk Odo", "Which offer should I swap?", options)
+
+
+func _bounty_reroll(i: int) -> void:
+	Bounties.reroll(i)
+	_talk_bounty.call_deferred()
+
+
+func _bounty_drop_menu() -> void:
+	var options: Array = []
+	for i in Game.bounties.size():
+		options.append({"text": "Drop: %s" % Bounties.label(Game.bounties[i]), "action": _bounty_drop.bind(i)})
+	options.append({"text": "Back", "action": _talk_bounty})
+	open_dialog.call_deferred("Bounty Clerk Odo", "Dropping a bounty is free. Which one?", options)
+
+
+func _bounty_drop(i: int) -> void:
+	Bounties.drop(i)
+	_talk_bounty.call_deferred()
+
+
+func _bounty_shop() -> void:
+	var options: Array = []
+	for s in Bounties.SHOP:
+		options.append({"text": "%s (%d Marks)" % [str(s["name"]), int(s["cost"])], "action": _bounty_buy.bind(str(s["id"])), "disabled": Game.marks < int(s["cost"])})
+	options.append({"text": "Back", "action": _talk_bounty})
+	open_dialog.call_deferred("Bounty Clerk Odo", "Marks buy supplies, never strength. You have %d Marks." % Game.marks, options)
+
+
+func _bounty_buy(id: String) -> void:
+	if Bounties.buy(id):
+		Sfx.play("coin")
+		Game.toast.emit("Bought with Marks.", Ui.GOOD)
+	_bounty_shop()
+
+
+# ---------------------------------------------------------------- cooking
+
+func _talk_cook() -> void:
+	var lines: Array = []
+	lines.append("Bring me ingredients from the fields and the tower, and I'll cook. A meal lasts about ten minutes, or until your next fight with the Ashen Banner ends.")
+	if not Game.meal.is_empty():
+		lines.append("You're eating: %s (%d min left)." % [Data.item_name(str(Game.meal["id"])), maxi(1, int(ceil(float(Game.meal["left"]) / 60.0)))])
+	lines.append("Recipes you know:")
+	for dish in Cooking.RECIPES:
+		if Game.recipes.has(dish):
+			lines.append("  %s: %s. %s" % [Data.item_name(str(dish)), Cooking.needs_text(str(dish)), str(Data.item(str(dish)).get("desc", ""))])
+	var unknown := Cooking.RECIPES.size() - Game.recipes.size()
+	if unknown > 0:
+		lines.append("%d more recipes to find (recipe scrolls from the bounty board)." % unknown)
+	var options: Array = []
+	for dish in Cooking.RECIPES:
+		if Game.recipes.has(dish):
+			options.append({"text": "Cook %s" % Data.item_name(str(dish)), "action": _cook.bind(str(dish)), "disabled": not Cooking.can_cook(str(dish))})
+	for dish in Cooking.RECIPES:
+		if Game.item_count(str(dish)) > 0:
+			options.append({"text": "Eat %s (×%d)" % [Data.item_name(str(dish)), Game.item_count(str(dish))], "action": _eat.bind(str(dish))})
+	options.append({"text": "Bye"})
+	open_dialog("Hana the Cook", "\n".join(lines), options)
+
+
+func _cook(dish: String) -> void:
+	if Cooking.cook(dish):
+		Sfx.play("pickup")
+		Game.toast.emit("Hana cooked %s. It's in your Bag." % Data.item_name(dish), Ui.GOOD)
+	_talk_cook.call_deferred()
+
+
+func _eat(dish: String) -> void:
+	Cooking.eat(dish)
 
 
 func _talk_elder(npc: Npc) -> void:
@@ -860,6 +1014,8 @@ func _talk_merchant() -> void:
 	var options: Array = []
 	options.append({"text": "Buy Red Potion (25 g)", "action": _buy.bind("red_potion", 1, 25), "disabled": Game.gold < 25})
 	options.append({"text": "Buy 5 Red Potions (115 g)", "action": _buy.bind("red_potion", 5, 115), "disabled": Game.gold < 115})
+	var treat := int(Data.item("pet_treat").get("price", 40))
+	options.append({"text": "Buy a Pet Treat (%d g)" % treat, "action": _buy.bind("pet_treat", 1, treat), "disabled": Game.gold < treat})
 	for id in [str(Data.job(Game.job)["upgrade"]), "leather_vest", "travelers_cape", "sturdy_boots", "flower_hat"]:
 		var item_id := str(id)
 		if not Game.owns(item_id):
@@ -1397,6 +1553,103 @@ func _smoke_rebirth() -> void:
 	menu._set_tab("cards")
 	close_menu()
 	print("SMOKE: torn page picked up ", Game.pages_found == 1, " (still lying there: ", page_drop != null, ") read ", page_titles.has("A torn page · 1 of 10"), " found ", Game.pages_found, " climbed ", Game.floors_climbed)
+	story_in_tests = false
+
+
+## Life outside the tower: the bounty board, a field boss, cooking, a pet and
+## an album set, and what of it survives a rebirth.
+func _smoke_town_life() -> void:
+	story_in_tests = true
+	Game.demo = false
+	Game.delete_save()
+	Game.new_game()
+	Game.prologue_seen = true
+	Game.seen_intro = true
+	Game.tutorial_step = 99
+	Game.boss_kills = 1
+	Game.quest_done = true
+	Game.level = 40
+	Game.record_floor = 25
+	Game.play_time = 5000.0
+	# Bounty board: today's offers, a hunt that finishes itself, a gathering
+	# job handed in, and the Marks shop.
+	Bounties.refresh()
+	var offers := Game.bounty_offers.size()
+	var took := Bounties.take(0) and Bounties.take(1) and Bounties.take(2) and not Bounties.take(0)
+	Game.bounties = [{"type": "hunt", "tier": 0, "target": "mochi", "need": 2, "have": 0}, {"type": "gather", "tier": 1, "target": "mochi_goo", "need": 3, "have": 0}]
+	var marks0 := Game.marks
+	await change_map("field", "default")
+	dialog.close()
+	player.invuln = 99999.0
+	var killed := 0
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var m := n as Monster
+		if m != null and m.kind == "mochi" and not m.has_meta("field_boss") and killed < 2:
+			m.receive_hit(1.0e12, "neutral", 0.0, Vector2.ZERO)
+			killed += 1
+	await _wait(0.4)
+	var hunt_done := Game.marks == marks0 + 1
+	Game.add_item("mochi_goo", 3)
+	var handed := Bounties.turn_in(0)
+	Game.marks = 10
+	var bought := Bounties.buy("treats") and Game.item_count("pet_treat") >= 3 and Game.marks == 8
+	print("SMOKE: bounties offers ", offers, " took 3 ", took, " hunt done ", hunt_done, " gather handed in ", handed, " shop ", bought, " done ", Game.bounties_done, " labels ", Bounties.label(Game.bounty_offers[0]) if not Game.bounty_offers.is_empty() and not (Game.bounty_offers[0] as Dictionary).is_empty() else "-")
+	# Field boss: Gloop roams the Meadow once the King has fallen.
+	var boss: Monster = null
+	for n in map.entities.get_children():
+		if n is Monster and (n as Monster).has_meta("field_boss"):
+			boss = n
+	var boss_hp := boss.max_hp if boss != null else 0.0
+	if boss != null:
+		boss.receive_hit(1.0e15, "neutral", 0.0, Vector2.ZERO)
+	await _wait(0.4)
+	print("SMOKE: field boss ", boss != null, " hp ", int(boss_hp), " beaten ", Game.field_bosses_beaten, " back later ", float(Game.field_boss_next.get("field", 0.0)) > Game.play_time, " achievement ", Game.has_achievement("field_boss"))
+	# Cooking: Mochi Daifuku, then eat it for +10% Max HP.
+	Game.add_item("mochi_goo", 2)
+	Game.add_item("meadow_herb", 1)
+	var hp0 := float(Game.derived()["max_hp"])
+	var cooked := Cooking.cook("mochi_daifuku")
+	var ate := Cooking.eat("mochi_daifuku")
+	var hp1 := float(Game.derived()["max_hp"])
+	print("SMOKE: cooking cooked ", cooked, " ate ", ate, " max hp x", snappedf(hp1 / hp0, 0.01), " meal ", Game.meal.get("id", ""))
+	Cooking.end_meal()
+	# A pet: weaken a Mochi, then treats until it's tamed.
+	Game.add_item("pet_treat", 20)
+	var tamed := false
+	for attempt in 20:
+		if Game.pets.has("mochi"):
+			tamed = true
+			break
+		var target: Monster = null
+		for n in get_tree().get_nodes_in_group("enemies"):
+			var mm := n as Monster
+			if mm != null and mm.kind == "mochi" and not mm.is_dead:
+				target = mm
+		if target == null:
+			break
+		target.global_position = player.global_position + Vector2(40.0, 0.0)
+		target.hp = target.max_hp * 0.05
+		Pets.try_tame(player)
+		await get_tree().physics_frame
+	var pet_node := false
+	await _wait(0.2)
+	for n in map.entities.get_children():
+		if n is Pet:
+			pet_node = true
+	var hp_pet := float(Game.derived()["max_hp"])
+	Pets.feed()
+	print("SMOKE: pet tamed ", Game.pets.has("mochi"), " out ", Game.pet, " follows ", pet_node, " max hp x", snappedf(hp_pet / hp0, 0.01), " bond ", int(Game.pets.get("mochi", {}).get("bond", 0)))
+	# Album set: every Mochi Family card found.
+	var before_set := float(Game.derived()["max_hp"])
+	for c in ["mochi_card", "fire_mochi_card", "twin_mochi_card", "king_mochi_card"]:
+		Game.add_card(str(c))
+	var after_set := float(Game.derived()["max_hp"])
+	print("SMOKE: album set complete ", AlbumSets.complete(AlbumSets.SETS[0]), " max hp x", snappedf(after_set / before_set, 0.01))
+	# Through a rebirth: Marks, pets, recipes and found cards stay.
+	Game.add_item("ember_pepper", 4)
+	Game.meal = {"id": "ember_ramen", "left": 100.0}
+	Game.rebirth(70)
+	print("SMOKE: after rebirth marks ", Game.marks, " pets ", Game.pets.keys(), " recipes ", Game.recipes.size(), " set kept ", AlbumSets.complete(AlbumSets.SETS[0]), " meal gone ", Game.meal.is_empty(), " peppers gone ", Game.item_count("ember_pepper") == 0)
 	story_in_tests = false
 
 
@@ -2179,5 +2432,6 @@ func _smoke_test() -> void:
 	await _smoke_story()
 	_smoke_language()
 	await _smoke_rebirth()
+	await _smoke_town_life()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

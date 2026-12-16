@@ -141,6 +141,31 @@ var ITEMS := {
 		"desc": "Sticky. Merchants buy it."},
 	"ore": {"name": "Bright Ore", "type": "material", "sell": 10,
 		"desc": "Used by the blacksmith to refine gear."},
+	# Cooking (see Cooking): ingredients drop from monsters, dishes give a buff.
+	"meadow_herb": {"name": "Meadow Herb", "type": "ingredient", "sell": 6,
+		"desc": "A fragrant herb from Mochi Meadow. Hana cooks with it."},
+	"wild_honey": {"name": "Wild Honey", "type": "ingredient", "sell": 6,
+		"desc": "Sweet and sticky. Buzzbees guard it jealously."},
+	"glow_mushroom": {"name": "Glow Mushroom", "type": "ingredient", "sell": 6,
+		"desc": "Glows faintly in the dark. Tastes better than it looks."},
+	"ember_pepper": {"name": "Ember Pepper", "type": "ingredient", "sell": 6,
+		"desc": "Warm to the touch. Hot to the tongue."},
+	"frost_berry": {"name": "Frost Berry", "type": "ingredient", "sell": 6,
+		"desc": "Cold, sour and crunchy."},
+	"mochi_daifuku": {"name": "Mochi Daifuku", "type": "food", "sell": 20,
+		"desc": "Max HP +10% for 10 minutes."},
+	"ember_ramen": {"name": "Ember Pepper Ramen", "type": "food", "sell": 20,
+		"desc": "Attack +8% for 10 minutes."},
+	"frost_sorbet": {"name": "Frost Berry Sorbet", "type": "food", "sell": 20,
+		"desc": "SP comes back 30% faster for 10 minutes."},
+	"mushroom_soup": {"name": "Glow Mushroom Soup", "type": "food", "sell": 20,
+		"desc": "Potions heal 20% more for 10 minutes."},
+	"honey_skewer": {"name": "Honey Skewer", "type": "food", "sell": 20,
+		"desc": "Move speed +10% for 10 minutes."},
+	"herb_omelette": {"name": "Herb Omelette", "type": "food", "sell": 20,
+		"desc": "XP +15% for 10 minutes."},
+	"pet_treat": {"name": "Pet Treat", "type": "treat", "price": 40,
+		"desc": "Use it on a weakened monster to try to tame it, or feed your pet."},
 	# Gear stats are percentages (the gear list): "pct" is the item's bonus,
 	# 0.07 = 7%. Weapons add Attack, armor cuts damage taken, garments add
 	# Max HP and shoes add move speed. "tier" 1-5; tiers 3-5 are crafted by
@@ -484,6 +509,9 @@ const ACHIEVEMENTS := [
 	{"id": "weapon_100", "name": "Weapon Bond", "desc": "Raise a job's weapon mastery to 100.", "title": "Weaponmaster", "full": true},
 	{"id": "reborn", "name": "Born Again", "desc": "Be reborn for the first time.", "title": "Reborn", "full": true},
 	{"id": "laid_to_rest", "name": "Laid to Rest", "desc": "Defeat your past self.", "title": "Laid to Rest", "full": true},
+	{"id": "first_pet", "name": "A New Friend", "desc": "Tame your first pet.", "title": "Tamer"},
+	{"id": "field_boss", "name": "Big Game", "desc": "Defeat a field boss.", "title": "MVP Hunter"},
+	{"id": "bounty_hunter", "name": "Bounty Hunter", "desc": "Finish 50 bounties.", "title": "Bounty Hunter"},
 ]
 
 var ELEMENT_COLORS := {

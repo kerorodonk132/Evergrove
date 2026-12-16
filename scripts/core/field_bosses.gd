@@ -1,0 +1,66 @@
+class_name FieldBosses
+## Field bosses (Ragnarok's MVPs): once the King Mochi has fallen, a giant
+## version of a local monster roams each field. It's scaled to your level,
+## comes back RESPAWN seconds of play after you beat it, and drops its card
+## more often than anything else, plus fragments and cooking ingredients.
+
+const RESPAWN := 600.0
+const HP_MULT := 12.0
+const ATK_MULT := 1.8
+const DEF_MULT := 1.2
+const SIZE := 1.8
+const REWARD := 12.0
+const CARD_CHANCE := 0.4
+
+## map id -> the boss: which monster it's a giant of, its name and where it waits.
+const BOSSES := {
+	"field": {"kind": "mochi", "name": "Gloop, the Great Mochi", "pos": Vector2(1400.0, 900.0)},
+	"hollow": {"kind": "nightwing", "name": "The Nightmother", "pos": Vector2(1100.0, 650.0)},
+	"grove": {"kind": "thornling", "name": "Old Thornback", "pos": Vector2(700.0, 760.0)},
+}
+
+
+static func ready_on(map_id: String) -> bool:
+	if not BOSSES.has(map_id) or Game.boss_kills <= 0:
+		return false
+	return Game.play_time >= float(Game.field_boss_next.get(map_id, 0.0))
+
+
+## Spawns the field's boss if it's due. Returns it, or null.
+static func spawn_on(map: GameMap) -> Monster:
+	if not ready_on(map.map_id):
+		return null
+	var b: Dictionary = BOSSES[map.map_id]
+	var m := Monster.new()
+	m.setup(str(b["kind"]), b["pos"], maxi(8, Game.level + 2))
+	m.max_hp *= HP_MULT
+	m.hp = m.max_hp
+	m.atk *= ATK_MULT
+	m.def_value *= DEF_MULT
+	m.xp_reward = int(float(m.xp_reward) * REWARD)
+	m.gold_scale = REWARD
+	m.display_name = str(b["name"])
+	m.respawns = false
+	m.scale = Vector2(SIZE, SIZE)
+	# Monster._on_death calls on_boss_died() for monsters with this meta.
+	m.set_meta("field_boss", map.map_id)
+	map.entities.add_child(m)
+	Game.toast.emit("A field boss roams here: %s!" % str(b["name"]), Color(1.0, 0.6, 0.4))
+	return m
+
+
+static func on_boss_died(m: Monster, map_id: String) -> void:
+	Game.field_boss_next[map_id] = Game.play_time + RESPAWN
+	Game.field_bosses_beaten += 1
+	var at := m.global_position
+	var kind := str(BOSSES[map_id]["kind"])
+	for i in 10:
+		Game.add_fragment(kind)
+	for i in 3:
+		LootDrop.spawn(at, "item", Cooking.ingredient_for(map_id, ""), 1)
+	if randf() < CARD_CHANCE:
+		LootDrop.spawn(at, "card", str(Data.monster(kind).get("card", "")), 1)
+	Bounties.on_field_boss(map_id)
+	Game.unlock("field_boss")
+	Game.toast.emit("%s is down! It'll be back in a while." % m.display_name, Color(1.0, 0.85, 0.35))
+	Game.save_game()

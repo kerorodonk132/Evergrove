@@ -95,6 +95,10 @@ static func _town() -> GameMap:
 	var statue := m.add_npc("statue", "Statue of Beginnings", Vector2(750.0, 268.0), Color.WHITE, Color.WHITE)
 	statue.hide_body = true
 	m.add_npc("guild", "Guild Master Lio", Vector2(1120.0, 450.0), Color(0.3, 0.3, 0.38), Color(0.85, 0.85, 0.9))
+	# Life outside the tower: Odo's bounty board and Hana's cooking pot.
+	m.add_prop("sign", Vector2(1330.0, 590.0))
+	m.add_npc("bounty", "Bounty Clerk Odo", Vector2(1290.0, 640.0), Color(0.5, 0.36, 0.22), Color(0.25, 0.18, 0.12))
+	m.add_npc("cook", "Hana the Cook", Vector2(370.0, 620.0), Color(0.95, 0.95, 0.92), Color(0.12, 0.1, 0.1))
 	for cid in Data.COMPANION_ORDER:
 		if not Game.party.has(cid):
 			var ci: Dictionary = Data.COMPANIONS[cid]

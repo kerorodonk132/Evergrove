@@ -978,7 +978,8 @@ func drink_potion() -> void:
 	Monster.sense_potion(self)
 	# 10% of max HP, but never less than the old flat 70 (so early levels don't lose out).
 	var pinfo: Dictionary = Data.item("red_potion")
-	heal(maxf(float(pinfo.get("heal", 70)), max_hp * float(pinfo.get("heal_pct", 0.0))))
+	var boost := float(Game.derived().get("potion_heal", 1.0))
+	heal(maxf(float(pinfo.get("heal", 70)), max_hp * float(pinfo.get("heal_pct", 0.0))) * boost)
 	Fx.burst(global_position, Color(1.0, 0.45, 0.55), 26.0, 0.3)
 
 
