@@ -1385,7 +1385,8 @@ func _hero_showcase() -> void:
 		await change_map("town", "start")
 		dialog.close()
 		hud.visible = false
-		player.invuln = 99999.0
+		# Town is safe: no invulnerability, which would make the hero blink.
+		player.invuln = 0.0
 		player.facing = Vector2.RIGHT
 		var steps := [["standing", Vector2.ZERO, 1.6], ["walking", Vector2.RIGHT, 1.3], ["walking", Vector2.LEFT, 1.3], ["walking away", Vector2.UP, 0.9], ["walking", Vector2.DOWN, 0.8]]
 		for st in steps:
