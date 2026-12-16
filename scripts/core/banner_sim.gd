@@ -184,7 +184,7 @@ func run_ghost(jobs: Array, from: int, to: int, count: int, step: int = 10) -> v
 ## and planned gear) against each field boss, `count` fights per boss: good and
 ## casual players, alone and with 2 companions, in turn. The field's other
 ## monsters are cleared so only the boss counts.
-const FB_FLOORS := [10, 30, 60, 100, 150, 200]
+const FB_FLOORS := [1, 10, 30, 60, 100, 150, 200]
 const FB_TIME_CAP := 300.0
 var field_test := ""
 var _boss: Monster = null

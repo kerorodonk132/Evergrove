@@ -5,15 +5,22 @@ class_name FieldBosses
 ## more often than anything else, plus fragments and cooking ingredients.
 
 const RESPAWN := 600.0
-const HP_MULT := 12.0
-const ATK_MULT := 1.8
+const HP_MULT := 110.0
+const ATK_MULT := 3.5
+## Gear and refining outgrow plain level scaling, so a field boss gets a bit
+## more HP the higher your level (x1 up to level 36, about x2 at 270,
+## x2.5 at 520). Without it the fight shrinks from a minute to 25 seconds.
+const LEVEL_REF := 36.0
+const LEVEL_GROWTH := 0.55
 const DEF_MULT := 1.2
 const SIZE := 1.8
 const REWARD := 12.0
 const CARD_CHANCE := 0.4
-## Strength: two levels above yours, then HP_MULT / ATK_MULT on top (and each
-## boss's own "hp" factor, so all three take about as long). No tower power:
-## the tower gets harder floor by floor, a field boss stays the same fight.
+## Strength: two levels above yours, then HP_MULT / ATK_MULT on top, each
+## boss's own "hp" factor (so all three take about as long) and level_factor().
+## No tower power: the tower gets harder floor by floor, a field boss stays
+## about the same fight (battle simulator: ~30-60 s, a good player ends around
+## half HP after a potion or two).
 ## The numbers in use (the battle simulator can try others: fb_hp=, fb_atk=).
 static var hp_mult := HP_MULT
 static var atk_mult := ATK_MULT
@@ -39,7 +46,7 @@ static func spawn_on(map: GameMap) -> Monster:
 	var b: Dictionary = BOSSES[map.map_id]
 	var m := FieldBoss.new()
 	m.setup_boss(map.map_id, str(b["kind"]), b["pos"], maxi(8, Game.level + 2))
-	m.max_hp *= hp_mult * float(b["hp"])
+	m.max_hp *= hp_mult * float(b["hp"]) * level_factor(Game.level)
 	m.hp = m.max_hp
 	m.atk *= atk_mult
 	m.def_value *= DEF_MULT
@@ -53,6 +60,10 @@ static func spawn_on(map: GameMap) -> Monster:
 	map.entities.add_child(m)
 	Game.toast.emit("A field boss roams here: %s!" % str(b["name"]), Color(1.0, 0.6, 0.4))
 	return m
+
+
+static func level_factor(lvl: int) -> float:
+	return maxf(1.0, 1.0 + LEVEL_GROWTH * log(float(maxi(1, lvl)) / LEVEL_REF))
 
 
 static func on_boss_died(m: Monster, map_id: String) -> void:
