@@ -8,6 +8,8 @@ extends Node
 ## build_info.txt before exporting, and publishes every build as a release
 ## named "build-<number>" with the files in ASSETS attached.
 ## Games built on your own PC have no build_info.txt, so they never check.
+## The full game never checks: its builds are private drafts the public
+## GitHub API can't see (and the latest public release is the demo).
 
 signal update_found(build: int, url: String, notes: String)
 
@@ -43,7 +45,7 @@ static func platform_asset() -> String:
 
 func check() -> void:
 	local_build = read_local_build()
-	if local_build <= 0 or platform_asset() == "" or OS.has_feature("web"):
+	if Edition.FULL or local_build <= 0 or platform_asset() == "" or OS.has_feature("web"):
 		return
 	_http = HTTPRequest.new()
 	_http.timeout = 10.0

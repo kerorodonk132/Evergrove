@@ -24,6 +24,8 @@ func _ready() -> void:
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(vb)
 	_box = vb
+	if Edition.FULL:
+		_version_text = _version_text.trim_prefix("Demo  ·  ")
 	var build := Updater.read_local_build()
 	if build > 0:
 		_version_text += "  ·  build %d" % build

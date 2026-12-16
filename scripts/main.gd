@@ -94,6 +94,11 @@ func _ready() -> void:
 		add_child(updater)
 		updater.update_found.connect(title.show_update)
 		updater.check()
+	if "--edition-check" in OS.get_cmdline_user_args():
+		# Used by the build to make sure each export is the version it should be.
+		print("EDITION %s top floor %d" % ["demo" if Game.demo else "full", GameMap.top_floor()])
+		get_tree().quit(0)
+		return
 	if "--audio-check" in OS.get_cmdline_user_args():
 		# Used by the build to make sure the exported game really contains the audio files.
 		var loaded := 0

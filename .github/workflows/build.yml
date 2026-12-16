@@ -1,8 +1,16 @@
-name: Build demo
+name: Build demo and full game
 
-# Builds Windows, Linux and Web versions of the game every time you push
-# to main, or when you press "Run workflow" on the Actions tab.
-# Download the results from the run's "Artifacts" section.
+# Builds Windows, Linux, Web and Android versions of the game every time you
+# push to main, or when you press "Run workflow" on the Actions tab.
+#
+# Two versions come out of every push to main:
+# - The DEMO (tower capped at floor 50) is published as a public release.
+# - The FULL GAME (all 200 floors) goes into a DRAFT release named
+#   "full-build-<number>". Drafts are only visible to people who can push to
+#   this repo, so only you see it, on the Releases page while signed in.
+#   Never press "Publish" on it unless you mean to give the full game away.
+#   It is never uploaded as an Actions artifact (anyone can download those).
+#   Note the source code itself is public: anyone could still build it.
 
 on:
   push:
@@ -13,8 +21,39 @@ env:
   GODOT_VERSION: 4.7.2
 
 jobs:
-  export:
+  # Makes the private draft release the full game's files are added to.
+  full-draft:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.head_commit.message }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          {
+            echo "PRIVATE: the full game. Only people who can push to this repo can see this draft. Don't publish it."
+            echo
+            printf '%s\n' "$NOTES"
+          } > notes.txt
+          gh release create "full-build-$BUILD" --draft --repo "$REPO" \
+            --title "Thistlewake v0.14.3 FULL (build $BUILD)" --notes-file notes.txt
+          # Keep only the 3 newest full-game drafts.
+          gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
+            -q '.[] | select(.isDraft) | .tagName' | grep '^full-build-' | sort -t- -k3 -n -r | tail -n +4 | \
+            xargs -r -n1 gh release delete --repo "$REPO" -y
+
+  export:
+    needs: full-draft
+    # Runs even when full-draft is skipped (branch builds), but not if it failed.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +76,9 @@ jobs:
         run: |
           # The game reads this to know which build it is (for the update check).
           echo "${{ github.run_number }}" > build_info.txt
-          mkdir -p build/windows build/linux build/web
+          mkdir -p build/windows build/linux build/web full
+          # Keep Godot from importing one export's files into the next.
+          touch build/.gdignore full/.gdignore
           ./godot --headless --export-release "Windows Desktop" build/windows/Thistlewake.exe
           ./godot --headless --export-release "Linux" build/linux/Thistlewake.x86_64
           ./godot --headless --export-release "Web" build/web/index.html
@@ -46,6 +87,8 @@ jobs:
       - name: Check exported audio
         run: |
           chmod +x build/linux/Thistlewake.x86_64
+          timeout 60 ./build/linux/Thistlewake.x86_64 --headless -- --edition-check 2>&1 | tee edition.log || true
+          grep -q "EDITION demo top floor 50" edition.log || { echo "::error::The demo export isn't the demo."; exit 1; }
           timeout 60 ./build/linux/Thistlewake.x86_64 --headless -- --audio-check 2>&1 | tee audio.log || true
           grep -q "AUDIO CHECK 20/20" audio.log || { echo "::error::The exported game is missing audio files."; exit 1; }
 
@@ -90,11 +133,44 @@ jobs:
           path: build/web
           retention-days: 1
 
+      # The full game: same code with Edition.FULL switched on. Main only, and
+      # only after the demo passed every check above.
+      - name: Export the full game
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          sed -i 's/^const FULL := false/const FULL := true/' scripts/core/edition.gd
+          grep -q "^const FULL := true" scripts/core/edition.gd
+          mkdir -p full/windows full/linux full/web
+          ./godot --headless --export-release "Windows Desktop" full/windows/Thistlewake.exe
+          ./godot --headless --export-release "Linux" full/linux/Thistlewake.x86_64
+          ./godot --headless --export-release "Web" full/web/index.html
+          chmod +x full/linux/Thistlewake.x86_64
+          timeout 60 ./full/linux/Thistlewake.x86_64 --headless -- --edition-check 2>&1 | tee edition_full.log || true
+          grep -q "EDITION full top floor 200" edition_full.log || { echo "::error::The full export isn't the full game."; exit 1; }
+          git checkout scripts/core/edition.gd
+
+      - name: Add the full game to the private draft
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          (cd full/windows && zip -qr ../../Thistlewake-full-windows.zip .)
+          (cd full/linux && zip -qr ../../Thistlewake-full-linux.zip .)
+          (cd full/web && zip -qr ../../Thistlewake-full-web.zip .)
+          gh release upload "full-build-$BUILD" Thistlewake-full-windows.zip Thistlewake-full-linux.zip \
+            Thistlewake-full-web.zip --repo "$REPO" --clobber
+
   # Android APK, built in its own job so a problem here never blocks the PC builds.
   # Signed with tools/test-signing.keystore: a TEST key (password "android"), fine for
   # playing and sharing, but make a private release key before publishing on Google Play.
   android:
+    needs: full-draft
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -137,9 +213,10 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.14.2 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.14.3 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
-          mkdir -p build/android
+          mkdir -p build/android full
+          touch build/.gdignore full/.gdignore
           ./godot --headless --export-release "Android" build/android/Thistlewake.apk
           ls -la build/android
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs build/android/Thistlewake.apk
@@ -149,6 +226,31 @@ jobs:
           name: thistlewake-android
           path: build/android/Thistlewake.apk
           retention-days: 1
+
+      # The full game's APK, into the private draft. It has the same app id and
+      # key as the demo, so it installs over the demo and keeps the save.
+      - name: Export the full game APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/tools/test-signing.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/tools/test-signing.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          sed -i 's/^const FULL := false/const FULL := true/' scripts/core/edition.gd
+          grep -q "^const FULL := true" scripts/core/edition.gd
+          sed -i 's/^version\/name="\(.*\) (build/version\/name="\1 full (build/' export_presets.cfg
+          grep -n "^version/name" export_presets.cfg
+          mkdir -p full
+          ./godot --headless --export-release "Android" full/Thistlewake-full.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify full/Thistlewake-full.apk
+          gh release upload "full-build-$BUILD" full/Thistlewake-full.apk --repo "$REPO" --clobber
+          git checkout scripts/core/edition.gd export_presets.cfg
 
   # Publishes every successful build on main as a GitHub release ("build-<number>").
   # The game checks the latest release at start and offers the download.
@@ -183,7 +285,9 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.14.2 (build $BUILD)" --notes-file notes.txt --latest
-          # Keep only the 5 newest builds.
-          gh release list --repo "$REPO" --limit 100 --json tagName -q '.[].tagName' | tail -n +6 | \
+            --repo "$REPO" --title "Thistlewake v0.14.3 (build $BUILD)" --notes-file notes.txt --latest
+          # Keep only the 5 newest public demo builds (the full-game drafts are
+          # trimmed by the full-draft job).
+          gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
+            -q '.[] | select(.isDraft | not) | .tagName' | grep '^build-' | sort -t- -k2 -n -r | tail -n +6 | \
             xargs -r -n1 gh release delete --repo "$REPO" --cleanup-tag -y
