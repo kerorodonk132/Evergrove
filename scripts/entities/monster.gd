@@ -89,6 +89,10 @@ var rare := false
 ## Extra toughness from the tower floor (GameMap.tower_power); passed on to
 ## the halves of a monster that splits.
 var power := 1.0
+## Bosses go berserk below half HP (King Mochi, field bosses): attacks come
+## faster, and Defense, move speed and damage all rise by BERSERK_BOOST.
+const BERSERK_BOOST := 0.2
+var berserk := false
 
 
 func apply_power(p: float) -> void:
@@ -652,8 +656,38 @@ func _on_death() -> void:
 
 # ---------------------------------------------------------------- drawing
 
+## Defense, speed and damage up by BERSERK_BOOST (see `berserk`).
+func go_berserk() -> void:
+	if berserk:
+		return
+	berserk = true
+	var k := 1.0 + BERSERK_BOOST
+	def_value *= k
+	speed *= k
+	atk *= k
+	Fx.text(global_position + Vector2(0.0, -radius * 2.0 - 40.0), "BERSERK!", Color(1.0, 0.35, 0.3), 22)
+	Fx.shake(8.0)
+	Fx.burst(global_position, Color(1.0, 0.4, 0.3), 110.0, 0.5)
+
+
+## Dashes and rolls speed up with the boss when it's berserk.
+func berserk_speed() -> float:
+	return 1.0 + BERSERK_BOOST if berserk else 1.0
+
+
+## A red, pulsing ring while berserk.
+func draw_berserk_aura() -> void:
+	if not berserk:
+		return
+	var pulse := 0.5 + 0.5 * sin(anim * 6.0)
+	draw_arc(Vector2(0.0, -radius * 0.6), radius * (1.6 + 0.15 * pulse), 0.0, TAU, 40, Color(1.0, 0.3, 0.25, 0.35 + 0.3 * pulse), 3.0, true)
+
+
 func _draw() -> void:
 	var c := DrawUtil.tint(body_color, flash)
+	if berserk:
+		c = DrawUtil.tint(body_color.lerp(Color(1.0, 0.4, 0.35), 0.35), flash)
+	draw_berserk_aura()
 	if info.has("parts"):
 		MonsterLook.draw(self, c, info["parts"])
 	else:

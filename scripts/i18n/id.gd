@@ -259,7 +259,7 @@ const TEXT := {
 	"%s is down until the fight ends!": "%s tumbang sampai pertarungan selesai!",
 	"%s is down! Back in %d seconds.": "%s tumbang! Kembali dalam %d detik.",
 	"Plague!": "Wabah!",
-	"King Mochi is furious! Attacks come faster.": "King Mochi murka! Serangannya makin cepat.",
+	"King Mochi goes berserk! Faster, tougher and hitting harder.": "King Mochi mengamuk! Lebih cepat, lebih kuat, dan pukulannya lebih keras.",
 	"The King Mochi awakens!": "King Mochi terbangun!",
 	"Come, my children!": "Datanglah, anak-anakku!",
 	"+1 %s fragment": "+1 fragmen %s",
@@ -771,6 +771,7 @@ const TEXT := {
 	"Meadow and Woods": "Padang dan Hutan",
 	"Stone and Sand": "Batu dan Pasir",
 	"Night Spirits": "Roh Malam",
-	"%s is enraged! Attacks come faster.": "%s mengamuk! Serangannya makin cepat.",
+	"%s goes berserk! Faster, tougher and hitting harder.": "%s mengamuk! Lebih cepat, lebih kuat, dan pukulannya lebih keras.",
+	"BERSERK!": "MENGAMUK!",
 	"Come to me!": "Datanglah padaku!",
 }

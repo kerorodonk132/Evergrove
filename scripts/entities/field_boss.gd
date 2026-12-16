@@ -1,7 +1,9 @@
 class_name FieldBoss
 extends Monster
 ## A field boss (see FieldBosses): a giant of a local monster with its own
-## readable attacks, faster below half health.
+## readable attacks.
+## Below half HP it goes berserk (Monster.go_berserk): +20% Defense, speed and
+## damage, attacks come faster, plus:
 ##   Gloop, the Great Mochi - leaps onto a red circle, rolls along a line,
 ##                            calls mochis; goo ring on every landing (phase 2)
 ##   The Nightmother        - dives along a line, fans of shadow bolts,
@@ -66,9 +68,8 @@ func _ai_custom(delta: float) -> void:
 	velocity = Vector2.ZERO
 	if phase == 1 and hp < max_hp * 0.5:
 		phase = 2
-		Game.toast.emit("%s is enraged! Attacks come faster." % display_name, Color(1.0, 0.5, 0.4))
-		Fx.shake(8.0)
-		Fx.burst(global_position, Color(1.0, 0.4, 0.3), 110.0, 0.5)
+		Game.toast.emit("%s goes berserk! Faster, tougher and hitting harder." % display_name, Color(1.0, 0.5, 0.4))
+		go_berserk()
 	match state:
 		"idle":
 			if target == null:
@@ -99,7 +100,7 @@ func _ai_custom(delta: float) -> void:
 				dash_hit = false
 				_enter("dash")
 		"dash":
-			velocity = dash_dir * dash_speed
+			velocity = dash_dir * dash_speed * berserk_speed()
 			if not dash_hit:
 				for n in get_tree().get_nodes_in_group("player_side"):
 					var e := n as Entity
@@ -184,7 +185,7 @@ func _aim_dash(windup: float) -> void:
 		_recover(0.8)
 		return
 	dash_dir = (target.global_position - global_position).normalized()
-	var t := Fx.telegraph_line(global_position, dash_dir, dash_speed * 0.9, radius * 2.0, windup * _tempo(), 0.0, element, "player_side", self)
+	var t := Fx.telegraph_line(global_position, dash_dir, dash_speed * berserk_speed() * 0.9, radius * 2.0, windup * _tempo(), 0.0, element, "player_side", self)
 	t.deals_damage = false
 	_enter("windup")
 
