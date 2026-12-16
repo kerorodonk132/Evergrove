@@ -42,4 +42,4 @@ static func apply(d: Dictionary) -> void:
 static func check_new(card_id: String) -> void:
 	for s in SETS:
 		if (s["cards"] as Array).has(card_id) and complete(s):
-			Game.toast.emit("Album set complete: %s! %s, for good." % [str(s["name"]), str(s["text"])], Color(0.85, 0.7, 1.0))
+			Game.toast.emit("Album set complete: %s! %s, for good." % [Lang.t(str(s["name"])), Lang.t(str(s["text"]))], Color(0.85, 0.7, 1.0))

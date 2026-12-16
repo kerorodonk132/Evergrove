@@ -1593,7 +1593,7 @@ func _smoke_town_life() -> void:
 	var handed := Bounties.turn_in(0)
 	Game.marks = 10
 	var bought := Bounties.buy("treats") and Game.item_count("pet_treat") >= 3 and Game.marks == 8
-	print("SMOKE: bounties offers ", offers, " took 3 ", took, " hunt done ", hunt_done, " gather handed in ", handed, " shop ", bought, " done ", Game.bounties_done, " labels ", Bounties.label(Game.bounty_offers[0]) if not Game.bounty_offers.is_empty() and not (Game.bounty_offers[0] as Dictionary).is_empty() else "-")
+	print("SMOKE: bounties offers ", offers, " took 3 ", took, " hunt done ", hunt_done, " gather handed in ", handed, " shop ", bought, " done ", Game.bounties_done, " label ", Bounties.label({"type": "hunt", "tier": 0, "target": "mochi", "need": 15, "have": 0}))
 	# Field boss: Gloop roams the Meadow once the King has fallen.
 	var boss: Monster = null
 	for n in map.entities.get_children():
@@ -1603,7 +1603,7 @@ func _smoke_town_life() -> void:
 	if boss != null:
 		boss.receive_hit(1.0e15, "neutral", 0.0, Vector2.ZERO)
 	await _wait(0.4)
-	print("SMOKE: field boss ", boss != null, " hp ", int(boss_hp), " beaten ", Game.field_bosses_beaten, " back later ", float(Game.field_boss_next.get("field", 0.0)) > Game.play_time, " achievement ", Game.has_achievement("field_boss"))
+	print("SMOKE: field boss ", boss_hp > 0.0, " hp ", int(boss_hp), " beaten ", Game.field_bosses_beaten, " back later ", float(Game.field_boss_next.get("field", 0.0)) > Game.play_time, " achievement ", Game.has_achievement("field_boss"))
 	# Cooking: Mochi Daifuku, then eat it for +10% Max HP.
 	Game.add_item("mochi_goo", 2)
 	Game.add_item("meadow_herb", 1)

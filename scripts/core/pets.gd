@@ -95,7 +95,17 @@ static func describe(kind: String) -> String:
 	var st: Dictionary = Game.pets.get(kind, {})
 	var p: Dictionary = PETS[kind]
 	var hungry := float(st.get("hunger", 0.0)) <= 0.0
-	return "%s  ·  %s  ·  %s" % [str(p["text"]), bond_name(int(st.get("bond", 0))), "Hungry!" if hungry else "Fed"]
+	var bond := int(st.get("bond", 0))
+	var size := bond_mult(bond)
+	var amount := ""
+	if p.has("mult"):
+		var pct := snappedf(absf(float(p["mult"])) * size * 100.0, 0.1)
+		amount = "%s%s%%" % ["-" if float(p["mult"]) < 0.0 else "+", str(pct)]
+	elif str(p["effect"]) == "crit":
+		amount = "+%s%%" % str(snappedf(float(p["add"]) * size * 100.0, 0.1))
+	else:
+		amount = "+%s" % str(snappedf(float(p["add"]) * size, 0.1))
+	return "%s %s  ·  %s  ·  %s" % [Lang.t(str(p["text"])), amount, Lang.t(bond_name(bond)), Lang.t("Hungry!" if hungry else "Fed")]
 
 
 ## Using a Pet Treat in the wild: tries to tame the weakest nearby monster

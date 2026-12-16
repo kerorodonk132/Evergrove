@@ -387,7 +387,7 @@ func _build_cards() -> void:
 		var done_set := AlbumSets.complete(st)
 		srow.add_child(_fixed(str(st["name"]), 170.0, 15, Color(0.85, 0.7, 1.0) if done_set else Ui.TEXT))
 		srow.add_child(_fixed("%d / %d" % [AlbumSets.found(st), (st["cards"] as Array).size()], 60.0, 14, Ui.MUTED))
-		srow.add_child(_fixed(("%s  ·  complete" % str(st["text"])) if done_set else str(st["text"]), 200.0, 14, Color(0.85, 0.7, 1.0) if done_set else Ui.MUTED))
+		srow.add_child(_fixed(("%s  ·  complete" % Lang.t(str(st["text"]))) if done_set else str(st["text"]), 200.0, 14, Color(0.85, 0.7, 1.0) if done_set else Ui.MUTED))
 	content.add_child(Ui.label("Every monster you defeat gives 1 fragment of its card. %d fragments craft the card. Cards can also drop on their own." % Game.FRAGMENTS_PER_CARD, 15, Ui.MUTED, true))
 	for cid in Data.CARDS.keys():
 		var card_id := str(cid)
