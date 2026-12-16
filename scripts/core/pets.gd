@@ -33,7 +33,7 @@ const LOYAL := 15
 
 ## The pet kind a monster would become (tower monsters use their family).
 static func kind_of(m: Monster) -> String:
-	if m is Rival or m is KingMochi:
+	if m is Rival or m is KingMochi or m is FieldBoss:
 		return ""
 	var k := str(m.info.get("fragment", m.kind))
 	return k if PETS.has(k) else ""

@@ -165,6 +165,8 @@ var tutorial_step := 0
 # Runtime only (not saved)
 var main = null
 var boss_ref = null
+## The field boss on this map, if one is out (its health bar shows at the top).
+var field_boss_ref = null
 ## Ashen Banner members on the current tower boss floor (including fallen ones).
 var rivals: Array = []
 ## Times the Ashen Banner was beaten, and Ilse's heals you've interrupted.

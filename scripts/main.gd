@@ -1287,6 +1287,10 @@ func _banner_sim() -> void:
 			Ghost.atk_scale = float(str(a).substr(10))
 		elif str(a).begins_with("thief_hp="):
 			Data.JOBS["thief"]["hp_mult"] = float(str(a).substr(9))
+		elif str(a).begins_with("fb_hp="):
+			FieldBosses.hp_mult = float(str(a).substr(6))
+		elif str(a).begins_with("fb_atk="):
+			FieldBosses.atk_mult = float(str(a).substr(7))
 		elif str(a).begins_with("cap="):
 			sim.time_cap = float(str(a).substr(4))
 	if "wall" in OS.get_cmdline_user_args() or "ghost" in OS.get_cmdline_user_args():
@@ -1308,6 +1312,12 @@ func _banner_sim() -> void:
 			sim.run_ghost(jobs, from, to, count, step)
 		else:
 			sim.run_wall(jobs, from, to, count, step)
+	elif "fieldboss" in OS.get_cmdline_user_args():
+		var fb_count := 4
+		for a in OS.get_cmdline_user_args():
+			if str(a).begins_with("count="):
+				fb_count = int(str(a).substr(6))
+		sim.run_fieldboss(jobs, fb_count)
 	elif "focus" in OS.get_cmdline_user_args():
 		sim.run_focus(jobs)
 	elif "climb" in OS.get_cmdline_user_args():

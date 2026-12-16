@@ -180,6 +180,31 @@ func run_ghost(jobs: Array, from: int, to: int, count: int, step: int = 10) -> v
 	get_tree().quit(0)
 
 
+## "fieldboss": a typical character for each floor in FB_FLOORS (its level
+## and planned gear) against each field boss, `count` fights per boss: good and
+## casual players, alone and with 2 companions, in turn. The field's other
+## monsters are cleared so only the boss counts.
+const FB_FLOORS := [1, 10, 30, 60, 100, 150, 200]
+const FB_TIME_CAP := 300.0
+var field_test := ""
+var _boss: Monster = null
+var _boss_hp := 0.0
+
+
+func run_fieldboss(jobs: Array, count: int) -> void:
+	for j in jobs:
+		for f in FB_FLOORS:
+			for map_id in FieldBosses.BOSSES.keys():
+				for i in count:
+					var mode := "solo" if i % 2 == 0 else "party"
+					style = "good" if (i / 2) % 2 == 0 else "casual"
+					field_test = str(map_id)
+					rng.seed = hash([str(j), int(f), str(map_id), i, "fieldboss"])
+					await _fight(str(j), int(f), mode)
+	print("BANNERSIM DONE")
+	get_tree().quit(0)
+
+
 ## "floor": `count` fights on one Banner floor, taking turns between good
 ## and casual players, alone and with 2 companions.
 func run_floor(jobs: Array, at: int, count: int) -> void:
@@ -265,8 +290,21 @@ func _fight(job: String, f: int, mode: String) -> void:
 	if main.player != null and is_instance_valid(main.player):
 		main.player.invuln = 99999.0
 	_setup(job, f, mode)
-	await main.change_map("tower", "start")
+	if field_test != "":
+		await main.change_map(field_test, "default")
+	else:
+		await main.change_map("tower", "start")
 	main.dialog.close()
+	if field_test != "":
+		for n in get_tree().get_nodes_in_group("enemies"):
+			(n as Node).queue_free()
+		await get_tree().physics_frame
+		Game.field_boss_next = {}
+		for n in get_tree().get_nodes_in_group("enemies"):
+			(n as Node).queue_free()
+		await get_tree().physics_frame
+		_boss = FieldBosses.spawn_on(main.map)
+		_boss_hp = _boss.max_hp if _boss != null else 0.0
 	if ghost_test:
 		# Only the ghost: clear the floor, then raise a ghost of this character.
 		for n in get_tree().get_nodes_in_group("enemies"):
@@ -308,6 +346,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var last_progress := 0.0
 	var longest_stall := 0.0
 	var result := "timeout"
+	var boss_first := -1.0
 	var dt := 1.0 / 60.0
 	var rivals: Array = Game.rivals.duplicate()
 	var banner := f % 10 == 0
@@ -371,14 +410,20 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if p.is_dead:
 			result = "lost"
 			break
-		if ghost_test:
+		if field_test != "":
+			if boss_first < 0.0 and _boss != null and is_instance_valid(_boss) and _boss.hp < _boss_hp:
+				boss_first = t
+			if _boss == null or not is_instance_valid(_boss) or _boss.is_dead:
+				result = "won"
+				break
+		elif ghost_test:
 			if _ghost == null or not is_instance_valid(_ghost) or _ghost.is_dead:
 				result = "won"
 				break
 		elif banner and Game.rivals_alive() == 0 or not banner and main.map.cleared:
 			result = "won"
 			break
-		if t >= (time_cap if banner or ghost_test else FLOOR_TIME_CAP):
+		if t >= (FB_TIME_CAP if field_test != "" else time_cap if banner or ghost_test else FLOOR_TIME_CAP):
 			break
 	Game.touch_move = Vector2.ZERO
 	var spots := {}
@@ -406,8 +451,13 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var ghost_left := 0.0
 	if ghost_test and _ghost != null and is_instance_valid(_ghost) and not _ghost.is_dead:
 		ghost_left = snappedf(_ghost.hp / _ghost.max_hp, 0.01)
+	var boss_left := 0.0
+	var boss_hp := _boss_hp
+	if field_test != "" and _boss != null and is_instance_valid(_boss):
+		if not _boss.is_dead:
+			boss_left = snappedf(_boss.hp / _boss.max_hp, 0.01)
 	var line := {
-		"ghost_left": ghost_left,
+		"ghost_left": ghost_left, "boss": field_test, "boss_left": boss_left, "boss_first": snappedf(boss_first, 0.1), "boss_hp": int(boss_hp), "player_hp": int(p.max_hp) if is_instance_valid(p) else 0,
 		"ilse_down": snappedf(ilse_down, 0.1), "dodges": Rival.dodges, "wren_blind": snappedf(Rival.blind_time, 0.1),
 		"alone": snappedf(alone_time, 0.1), "tactics": tactic_time, "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result, "gear": "items",
@@ -578,7 +628,11 @@ func _danger(p: Player) -> Dictionary:
 	var soonest := 99.0
 	for n in Fx.ground_fx.get_children():
 		var tg := n as Telegraph
-		if tg == null or tg.target_group != "player_side" or not tg.deals_damage:
+		if tg == null or tg.target_group != "player_side":
+			continue
+		# Lines that only warn (a field boss's dash or a fan of shots) are
+		# just as worth dodging as ones that deal damage themselves.
+		if not tg.deals_damage and not (is_instance_valid(tg.source) and tg.source is FieldBoss):
 			continue
 		if not tg.contains(p.global_position, p.radius * 0.6):
 			continue

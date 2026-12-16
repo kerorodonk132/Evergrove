@@ -771,4 +771,6 @@ const TEXT := {
 	"Meadow and Woods": "Padang dan Hutan",
 	"Stone and Sand": "Batu dan Pasir",
 	"Night Spirits": "Roh Malam",
+	"%s is enraged! Attacks come faster.": "%s mengamuk! Serangannya makin cepat.",
+	"Come to me!": "Datanglah padaku!",
 }

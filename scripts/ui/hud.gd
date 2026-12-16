@@ -174,11 +174,18 @@ func _draw_boss() -> void:
 		_draw_rivals()
 		return
 	var b = Game.boss_ref
-	if b == null or not is_instance_valid(b) or b.is_dead:
-		return
+	var title := ""
+	if b != null and is_instance_valid(b) and not b.is_dead:
+		title = "KING MOCHI  Lv %d" % int(b.level)
+	else:
+		# A field boss shows its bar once it's fighting you.
+		b = Game.field_boss_ref
+		if b == null or not is_instance_valid(b) or b.is_dead or (b.target == null and b.hp >= b.max_hp):
+			return
+		title = "%s  Lv %d" % [Lang.t(str(b.display_name)), int(b.level)]
 	var w := minf(560.0, size.x - 120.0)
 	var r := Rect2((size.x - w) * 0.5, 22.0, w, 18.0)
-	_text(Vector2(0.0, 16.0), "KING MOCHI  Lv %d" % int(b.level), 16, Color(1.0, 0.75, 0.6), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	_text(Vector2(0.0, 16.0), title, 16, Color(1.0, 0.75, 0.6), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	var bhp: float = b.hp
 	var bmax: float = b.max_hp
 	_bar(r, bhp, bmax, Color(0.95, 0.35, 0.3), "")
@@ -245,6 +252,8 @@ func _draw_quest() -> void:
 func _draw_toasts() -> void:
 	var y := 96.0
 	if Game.boss_ref != null and is_instance_valid(Game.boss_ref):
+		y = 120.0
+	elif Game.field_boss_ref != null and is_instance_valid(Game.field_boss_ref) and Game.field_boss_ref.target != null:
 		y = 120.0
 	elif not Game.rivals.is_empty():
 		y = 128.0

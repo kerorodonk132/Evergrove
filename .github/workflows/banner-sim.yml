@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       experiment:
-        description: "standard, focus (Ilse first vs nearest first), climb (floors 10-200, 12 fights each) climb100 (100 full climbs per job, split over 4 jobs each) or floor (one floor: set args, e.g. at=200 count=10)"
+        description: "standard, focus (Ilse first vs nearest first), climb (floors 10-200, 12 fights each) climb100 (100 full climbs per job, split over 4 jobs each) floor (one floor: set args, e.g. at=200 count=10) or fieldboss (each field boss at 6 points of the climb; count=4, fb_hp=12 fb_atk=1.8)"
         default: standard
       jobs:
         description: "Which jobs (JSON list)"
