@@ -81,8 +81,77 @@ var camera: Camera2D
 var interact_target = null
 
 
+## Hand-drawn hero frames: assets/heroes/<job>/<anim>_<k>.png, every frame on
+## the same canvas with the feet at HERO_FEET. A job without them falls back
+## to the hero drawn in code.
+const HERO_ANIMS := {"idle": 3, "walk": 5, "attack": 4, "dodge": 3, "fallen": 1, "back": 4}
+const HERO_FEET := Vector2(88.0, 142.0)
+## Source figures are ~120 px tall: about 48 px in the world.
+const HERO_SCALE := 0.4
+static var _hero_frames := {}
+
+
+static func hero_frames(job_id: String) -> Dictionary:
+	if _hero_frames.has(job_id):
+		return _hero_frames[job_id]
+	var out := {}
+	if ResourceLoader.exists("res://assets/heroes/%s/idle_0.png" % job_id):
+		for anim in HERO_ANIMS:
+			var list: Array = []
+			for k in int(HERO_ANIMS[anim]):
+				var path := "res://assets/heroes/%s/%s_%d.png" % [job_id, anim, k]
+				if ResourceLoader.exists(path):
+					list.append(load(path))
+			if not list.is_empty():
+				out[anim] = list
+	_hero_frames[job_id] = out
+	return out
+
+
+## Which frame to show now: {anim, index}.
+func hero_pose() -> Array:
+	if is_dead:
+		return ["fallen", 0]
+	if roll_time > 0.0:
+		return ["dodge", int((1.0 - roll_time / ROLL_TIME) * 3.0)]
+	if swing_time > 0.0 and swing_total > 0.0:
+		return ["attack", int((1.0 - swing_time / swing_total) * 4.0)]
+	var back_view := facing.y < -0.6 and absf(facing.x) < 0.5
+	if velocity.length() > 20.0:
+		return ["back" if back_view else "walk", int(walk_phase * 0.8)]
+	if back_view:
+		return ["back", 0]
+	# Idle breathing, back and forth: 0 1 2 1.
+	var t := int(float(Time.get_ticks_msec()) * 0.004) % 4
+	return ["idle", [0, 1, 2, 1][t]]
+
+
+## Draws a hero frame (also used for the past-self ghost). Returns false if
+## this job has no frames.
+func draw_hero_sprite(job_id: String, pose: Array, side: float, tint: Color) -> bool:
+	var frames := hero_frames(job_id)
+	if frames.is_empty():
+		return false
+	var list: Array = frames.get(str(pose[0]), frames.get("idle", []))
+	if list.is_empty():
+		return false
+	var tex: Texture2D = list[clampi(int(pose[1]), 0, 9999) % list.size()]
+	var size := tex.get_size() * HERO_SCALE
+	draw_set_transform(Vector2(0.0, 13.0), 0.0, Vector2(side, 1.0))
+	draw_texture_rect(tex, Rect2(-HERO_FEET * HERO_SCALE, size), false, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return true
+
+
+func _sprite_tint() -> Color:
+	# A hit flashes the sprite white, like the drawn hero.
+	var f := clampf(flash / 0.12, 0.0, 1.0)
+	return Color(1.0, 1.0, 1.0).lerp(Color(2.4, 2.4, 2.4), f)
+
+
 func _ready() -> void:
 	display_name = "You"
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	number_color = Color(1.0, 0.42, 0.42)
 	setup_body(14.0, 2, 1)
 	add_to_group("player")
@@ -1028,6 +1097,10 @@ func _outfit() -> Color:
 func _draw() -> void:
 	DrawUtil.shadow(self, Vector2(0.0, 13.0), 13.0)
 	var outfit := _outfit()
+	var sprite := not hero_frames(job).is_empty()
+	if sprite and (is_dead or roll_time > 0.0):
+		draw_hero_sprite(job, hero_pose(), 1.0 if facing.x >= 0.0 else -1.0, _sprite_tint())
+		return
 	if is_dead:
 		DrawUtil.ellipse_outlined(self, Vector2(0.0, 6.0), 17.0, 8.0, outfit)
 		DrawUtil.circle_outlined(self, Vector2(-16.0, 4.0), 8.0, SKIN)
@@ -1069,6 +1142,39 @@ func _draw() -> void:
 		var hp_t := 1.0 - heal_time / 0.5
 		draw_arc(Vector2(0.0, 6.0), 180.0 * hp_t, 0.0, TAU, 48, Color(1.0, 0.95, 0.6, 0.7 * (1.0 - hp_t)), 3.0, true)
 
+	if sprite:
+		draw_hero_sprite(job, hero_pose(), side, _sprite_tint())
+	else:
+		_draw_hero_shapes(outfit, side, y, back_view)
+	draw_status_effects()
+	if Game.title != "":
+		DrawUtil.label(self, Vector2(0.0, 30.0), Game.title, 11, Color(1.0, 0.85, 0.4))
+	if guard_time > 0.0:
+		draw_arc(Vector2(0.0, -14.0), 26.0, 0.0, TAU, 32, Color(0.6, 0.8, 1.0, 0.75), 3.0, true)
+	if bless_time > 0.0:
+		var glow := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.006)
+		draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 28, Color(1.0, 0.9, 0.5, 0.35 + 0.3 * glow), 2.0, true)
+
+	if swing_time > 0.0 and (swing_kind == "slash" or swing_kind == "bash"):
+		var p := 1.0 - swing_time / swing_total
+		var spread := 1.2 if swing_kind == "slash" else 0.8
+		var a := swing_dir.angle()
+		var col := Color(1.0, 1.0, 1.0, 0.85 * (1.0 - p))
+		var width := 5.0
+		var reach := 46.0
+		if job == "thief":
+			reach = 38.0
+			col = Color(0.85, 0.85, 1.0, 0.85 * (1.0 - p))
+		if swing_kind == "bash":
+			col = Color(1.0, 0.85, 0.4, 0.9 * (1.0 - p))
+			if job == "thief":
+				col = Color(0.6, 1.0, 0.4, 0.9 * (1.0 - p))
+			width = 8.0
+		draw_arc(Vector2(0.0, -2.0), reach, a - spread, a - spread + spread * 2.0 * minf(1.0, p * 1.6), 20, col, width, true)
+
+
+## The hero drawn in code (for jobs without hand-drawn frames).
+func _draw_hero_shapes(outfit: Color, side: float, y: float, back_view: bool) -> void:
 	if back_view:
 		_draw_weapon(side, y)
 
@@ -1106,31 +1212,6 @@ func _draw() -> void:
 
 	if not back_view:
 		_draw_weapon(side, y)
-	draw_status_effects()
-	if Game.title != "":
-		DrawUtil.label(self, Vector2(0.0, 30.0), Game.title, 11, Color(1.0, 0.85, 0.4))
-	if guard_time > 0.0:
-		draw_arc(Vector2(0.0, -14.0), 26.0, 0.0, TAU, 32, Color(0.6, 0.8, 1.0, 0.75), 3.0, true)
-	if bless_time > 0.0:
-		var glow := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.006)
-		draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 28, Color(1.0, 0.9, 0.5, 0.35 + 0.3 * glow), 2.0, true)
-
-	if swing_time > 0.0 and (swing_kind == "slash" or swing_kind == "bash"):
-		var p := 1.0 - swing_time / swing_total
-		var spread := 1.2 if swing_kind == "slash" else 0.8
-		var a := swing_dir.angle()
-		var col := Color(1.0, 1.0, 1.0, 0.85 * (1.0 - p))
-		var width := 5.0
-		var reach := 46.0
-		if job == "thief":
-			reach = 38.0
-			col = Color(0.85, 0.85, 1.0, 0.85 * (1.0 - p))
-		if swing_kind == "bash":
-			col = Color(1.0, 0.85, 0.4, 0.9 * (1.0 - p))
-			if job == "thief":
-				col = Color(0.6, 1.0, 0.4, 0.9 * (1.0 - p))
-			width = 8.0
-		draw_arc(Vector2(0.0, -2.0), reach, a - spread, a - spread + spread * 2.0 * minf(1.0, p * 1.6), 20, col, width, true)
 
 
 func _draw_body(outfit: Color, y: float) -> void:

@@ -112,6 +112,8 @@ func _ready() -> void:
 		_smoke_test()
 	elif "--bench" in OS.get_cmdline_user_args():
 		_bench()
+	elif "--hero-showcase" in OS.get_cmdline_user_args():
+		_hero_showcase()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -1353,6 +1355,65 @@ func _banner_sim() -> void:
 
 # Run with:  godot --path . -- --bench
 # Stands in each busy map for a few seconds and prints frame times.
+## Records the hero sprites for review (see .github/workflows/showcase.yml):
+## each class stands, walks every way, attacks, rolls and falls in town.
+## Run with:  godot --path . --write-movie out.avi --fixed-fps 30 -- --hero-showcase
+func _hero_showcase() -> void:
+	Game.delete_save()
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var cap := Label.new()
+	cap.position = Vector2(24.0, 650.0)
+	cap.add_theme_font_size_override("font_size", 30)
+	cap.add_theme_color_override("font_outline_color", Color.BLACK)
+	cap.add_theme_constant_override("outline_size", 8)
+	layer.add_child(cap)
+	var shown := {"swordsman": "Swordsman", "archer": "Archer", "thief": "Thief (Rogue)", "mage": "Mage", "acolyte": "Acolyte (Priest)"}
+	for j in ["swordsman", "archer", "thief", "mage", "acolyte"]:
+		Game.new_game()
+		Game.seen_intro = true
+		Game.prologue_seen = true
+		Game.tutorial_step = 99
+		Game.demo_end_shown = true
+		Game.quest_done = true
+		Game.boss_kills = 1
+		Game.change_job(str(j))
+		await change_map("town", "start")
+		dialog.close()
+		hud.visible = false
+		player.invuln = 99999.0
+		player.facing = Vector2.RIGHT
+		var steps := [["standing", Vector2.ZERO, 1.6], ["walking", Vector2.RIGHT, 1.3], ["walking", Vector2.LEFT, 1.3], ["walking away", Vector2.UP, 0.9], ["walking", Vector2.DOWN, 0.8]]
+		for st in steps:
+			cap.text = "%s  ·  %s" % [shown[j], st[0]]
+			Game.touch_move = st[1]
+			await _wait(float(st[2]))
+		Game.touch_move = Vector2.ZERO
+		player.facing = Vector2.RIGHT
+		cap.text = "%s  ·  attacking" % shown[j]
+		for i in 3:
+			player.attack_cd = 0.0
+			player._basic_attack()
+			await _wait(0.55)
+		cap.text = "%s  ·  dodge roll" % shown[j]
+		player.stamina = 999.0
+		player._try_roll(Vector2.RIGHT)
+		await _wait(0.6)
+		player._try_roll(Vector2.LEFT)
+		await _wait(0.6)
+		cap.text = "%s  ·  fallen" % shown[j]
+		player.is_dead = true
+		player.queue_redraw()
+		await _wait(1.2)
+		player.is_dead = false
+	print("SHOWCASE DONE")
+	get_tree().quit(0)
+
+
 func _bench() -> void:
 	Game.demo = false
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
