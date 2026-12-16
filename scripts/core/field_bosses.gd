@@ -11,6 +11,9 @@ const DEF_MULT := 1.2
 const SIZE := 1.8
 const REWARD := 12.0
 const CARD_CHANCE := 0.4
+## The numbers in use (the battle simulator can try others: fb_hp=, fb_atk=).
+static var hp_mult := HP_MULT
+static var atk_mult := ATK_MULT
 
 ## map id -> the boss: which monster it's a giant of, its name and where it waits.
 const BOSSES := {
@@ -33,9 +36,9 @@ static func spawn_on(map: GameMap) -> Monster:
 	var b: Dictionary = BOSSES[map.map_id]
 	var m := Monster.new()
 	m.setup(str(b["kind"]), b["pos"], maxi(8, Game.level + 2))
-	m.max_hp *= HP_MULT
+	m.max_hp *= hp_mult
 	m.hp = m.max_hp
-	m.atk *= ATK_MULT
+	m.atk *= atk_mult
 	m.def_value *= DEF_MULT
 	m.xp_reward = int(float(m.xp_reward) * REWARD)
 	m.gold_scale = REWARD
