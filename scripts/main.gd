@@ -1413,7 +1413,7 @@ func _town_tour() -> void:
 	for stop in map.tour:
 		var to: Vector2 = stop[0]
 		cap.text = str(stop[1])
-		var last := player.global_position
+		var last: Vector2 = player.global_position
 		var still := 0.0
 		var t := 0.0
 		while player.global_position.distance_to(to) > 14.0 and t < 14.0:
