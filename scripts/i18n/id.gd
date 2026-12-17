@@ -780,6 +780,4 @@ const TEXT := {
 	"Bombers blow up! Back off when the fuse is lit, and don't stand next to one when it falls.": "Bomber bisa meledak! Mundur saat sumbunya menyala, dan jangan berdiri di dekatnya saat ia tumbang.",
 	"Summoners call familiars. Take the summoner down and its familiars vanish.": "Summoner memanggil familiar. Kalahkan summoner-nya dan familiar-nya ikut lenyap.",
 	"Snipers aim a long red line first: step sideways before they fire.": "Sniper membidik dengan garis merah panjang dulu: melangkah ke samping sebelum ia menembak.",
-	"Blocked!": "Ditahan!",
-	"Interrupted!": "Digagalkan!",
 }

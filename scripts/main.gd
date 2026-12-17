@@ -1663,14 +1663,13 @@ func _smoke_styles() -> void:
 	# Bomber: rushes in and blows itself up.
 	_smoke_clear_enemies()
 	var bo := _smoke_spawn(str(found["bomber"]), at + Vector2(160.0, 0.0))
-	var blew := false
+	var boom := {}
+	bo.died.connect(func(m): boom["exploded"] = (m as Monster).exploded)
 	for i in 600:
 		await get_tree().physics_frame
-		if not is_instance_valid(bo) or bo.is_dead:
-			blew = is_instance_valid(bo) and bo.exploded
+		if boom.has("exploded"):
 			break
-		if bo.exploded:
-			blew = true
+	var blew := bool(boom.get("exploded", false))
 	print("SMOKE: bomber ", found["bomber"], " exploded ", blew)
 	# Summoner: calls familiars, which vanish when it falls.
 	_smoke_clear_enemies()

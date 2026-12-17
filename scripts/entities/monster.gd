@@ -692,6 +692,7 @@ func _ai_burrower(_delta: float) -> void:
 		"dig":
 			if state_time >= 0.35:
 				buried = true
+				invuln = 0.2
 				_buried_layer = collision_layer
 				collision_layer = 0
 				Fx.burst(global_position, Color(0.55, 0.42, 0.3), 26.0, 0.3)
