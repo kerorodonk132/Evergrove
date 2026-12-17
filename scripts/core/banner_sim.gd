@@ -207,6 +207,23 @@ func run_fieldboss(jobs: Array, count: int) -> void:
 
 ## "floor": `count` fights on one Banner floor, taking turns between good
 ## and casual players, alone and with 2 companions.
+## "normal": one ordinary floor in each of the tower's 20 areas (5, 15 ... 195),
+## cleared of all its monsters, `count` times each: good and casual, alone and
+## with 2 companions. (Add old_styles to fight the tower as it was before its
+## own fighting styles; the seeds are the same, so the two compare directly.)
+func run_normal(jobs: Array, count: int) -> void:
+	for j in jobs:
+		for f in range(5, 200, 10):
+			for i in count:
+				var mode := "solo" if i % 2 == 0 else "party"
+				style = "good" if (i / 2) % 2 == 0 else "casual"
+				rng.seed = hash([str(j), f, i, "normal"])
+				seed(hash([str(j), f, i, "normal-world"]))
+				await _fight(str(j), f, mode)
+	print("BANNERSIM DONE")
+	get_tree().quit(0)
+
+
 func run_floor(jobs: Array, at: int, count: int) -> void:
 	for j in jobs:
 		for i in count:

@@ -12,6 +12,8 @@ extends RefCounted
 ## look, mult = [hp, attack, defense, speed, size]. "ai" gives it one of the
 ## tower's own fighting styles instead (see Monster, STYLE_MULT).
 ## Extra [hp, speed] for each style: bombers and snipers are fragile.
+## Off only in the battle simulator, to compare with the tower before them.
+static var use_styles := true
 const STYLE_MULT := {
 	"burrower": [1.0, 1.0],
 	"shaman": [0.85, 1.0],
@@ -204,7 +206,7 @@ static func _make(monsters: Dictionary, b: int, biome: Dictionary, e: Array, rar
 	d["fragment"] = str(d.get("fragment", tpl))
 	if tpl != "twin_mochi":
 		d.erase("splits_into")
-	if sp.has("ai"):
+	if sp.has("ai") and use_styles:
 		var style := str(sp["ai"])
 		d["ai"] = style
 		d.erase("spread")

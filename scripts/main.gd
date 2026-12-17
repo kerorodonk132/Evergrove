@@ -1298,6 +1298,10 @@ func _banner_sim() -> void:
 			FieldBosses.atk_mult = float(str(a).substr(7))
 		elif str(a).begins_with("cap="):
 			sim.time_cap = float(str(a).substr(4))
+		elif str(a) == "old_styles":
+			# The tower as it was before its own fighting styles (to compare).
+			Bestiary.use_styles = false
+			Bestiary.register(Data.MONSTERS)
 	if "wall" in OS.get_cmdline_user_args() or "ghost" in OS.get_cmdline_user_args():
 		var from := 55
 		var to := 150
@@ -1317,6 +1321,12 @@ func _banner_sim() -> void:
 			sim.run_ghost(jobs, from, to, count, step)
 		else:
 			sim.run_wall(jobs, from, to, count, step)
+	elif "normal" in OS.get_cmdline_user_args():
+		var n_count := 4
+		for a in OS.get_cmdline_user_args():
+			if str(a).begins_with("count="):
+				n_count = int(str(a).substr(6))
+		sim.run_normal(jobs, n_count)
 	elif "fieldboss" in OS.get_cmdline_user_args():
 		var fb_count := 4
 		for a in OS.get_cmdline_user_args():
