@@ -83,6 +83,7 @@ func _ready() -> void:
 	menu.title_pressed.connect(_back_to_title)
 	title.new_game_pressed.connect(_start.bind(false))
 	title.continue_pressed.connect(_start.bind(true))
+	title.about_pressed.connect(show_about)
 	var test_run := OS.get_cmdline_user_args().size() > 0
 	testing = test_run
 	CrashTrail.begin(CrashTrail.device_header(Updater.read_local_build()))
@@ -1367,6 +1368,18 @@ func _banner_sim() -> void:
 
 # Run with:  godot --path . -- --bench
 # Stands in each busy map for a few seconds and prints frame times.
+func _smoke_about() -> void:
+	var t := About.text()
+	print("SMOKE: about owner ", t.contains(About.OWNER), " godot ", t.contains("Godot Engine contributors"), " freetype ", t.contains("FreeType"), " length ", t.length())
+
+
+## Who owns the game, and the licences of the engine it's made with.
+func show_about() -> void:
+	# The title screen sits above the dialog: bring the dialog forward.
+	dialog.move_to_front()
+	dialog.open(Lang.t("About & licenses"), About.text(), [{"text": Lang.t("Close")}])
+
+
 ## Records the town (see .github/workflows/town-tour.yml): the whole map from
 ## above, then a walk past every place in GameMap.tour at normal zoom.
 func _town_tour() -> void:
@@ -2786,6 +2799,7 @@ func _smoke_test() -> void:
 	await _smoke_story()
 	_smoke_language()
 	await _smoke_rebirth()
+	_smoke_about()
 	await _smoke_town_layout()
 	await _smoke_town_life()
 	await _smoke_styles()

@@ -159,3 +159,16 @@ signed in to GitHub), then press Create. The steps come from
 `scripts/core/crash_trail.gd`, which writes each important step to
 `user://trail.txt` and saves it to disk straight away, so even a hard crash
 can't lose them.
+
+## License
+
+Copyright (c) 2026 kerorodonk132. **All rights reserved.**
+
+This is not open source. You may read the code here and play the builds
+published on the Releases page, for free and for your own use. You may not
+sell, re-upload, share copies of, or reuse any part of the game (code, art,
+sound, music or text) without written permission. See [LICENSE](LICENSE) for
+the full terms.
+
+The game is made with [Godot Engine](https://godotengine.org/license) (MIT);
+its licence notices are shown in the game under "About & licenses".
