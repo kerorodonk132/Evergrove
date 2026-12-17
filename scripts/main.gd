@@ -1571,6 +1571,149 @@ func _smoke_rebirth() -> void:
 	story_in_tests = false
 
 
+## The tower's fighting styles, one monster at a time against the hero.
+func _smoke_styles() -> void:
+	story_in_tests = false
+	Game.demo = false
+	Game.delete_save()
+	Game.new_game()
+	Game.prologue_seen = true
+	Game.seen_intro = true
+	Game.tutorial_step = 99
+	Game.boss_kills = 1
+	Game.level = 60
+	_set_tower_floor(23)
+	await change_map("tower", "start")
+	dialog.close()
+	player.invuln = 99999.0
+	var at: Vector2 = player.global_position
+	var found := {}
+	for id in Data.MONSTERS.keys():
+		var inf: Dictionary = Data.MONSTERS[id]
+		var st := str(inf.get("ai", ""))
+		if Monster.STYLE_HINTS.has(st) and not found.has(st) and not bool(inf.get("rare", false)):
+			found[st] = str(id)
+	var count := {}
+	for id in Data.MONSTERS.keys():
+		var st: String = str((Data.MONSTERS[id] as Dictionary).get("ai", ""))
+		if Monster.STYLE_HINTS.has(st):
+			count[st] = int(count.get(st, 0)) + 1
+	print("SMOKE: styles in the tower ", count)
+	# Burrower: goes under, can't be hit there, comes back up.
+	_smoke_clear_enemies()
+	var b := _smoke_spawn(str(found["burrower"]), at + Vector2(240.0, 0.0))
+	var went_under := false
+	var hit_under := -1.0
+	var came_up := false
+	for i in 480:
+		await get_tree().physics_frame
+		if not is_instance_valid(b):
+			break
+		if b.buried and not went_under:
+			went_under = true
+			hit_under = b.receive_hit(9999.0, "neutral", 0.0, Vector2.ZERO)
+		if went_under and not b.buried:
+			came_up = true
+			break
+	print("SMOKE: burrower ", found["burrower"], " under ", went_under, " hit while under ", hit_under, " came up ", came_up)
+	# Shaman: heals a hurt friend; hitting it mid-chant stops the heal.
+	_smoke_clear_enemies()
+	var sh := _smoke_spawn(str(found["shaman"]), at + Vector2(220.0, 0.0))
+	var friend := _smoke_spawn("mochi", at + Vector2(200.0, 80.0))
+	friend.hp = friend.max_hp * 0.4
+	var hp0 := friend.hp
+	var healed := false
+	for i in 600:
+		await get_tree().physics_frame
+		if is_instance_valid(friend) and friend.hp > hp0 + 1.0:
+			healed = true
+			break
+	var interrupted := false
+	if is_instance_valid(sh):
+		sh._enter("channel")
+		sh.receive_hit(1.0, "neutral", 0.0, Vector2.ZERO)
+		interrupted = sh.state == "recover"
+	print("SMOKE: shaman ", found["shaman"], " healed ", healed, " interrupted ", interrupted)
+	# Shield-bearer: a quarter of the damage from the front.
+	_smoke_clear_enemies()
+	var kn := _smoke_spawn(str(found["shield"]), at + Vector2(70.0, 0.0))
+	await get_tree().physics_frame
+	kn.target = player
+	kn.state = "idle"
+	kn.shield_dir = (player.global_position - kn.global_position).normalized()
+	kn.max_hp = 1.0e9
+	kn.hp = 1.0e9
+	var front := 0.0
+	var back := 0.0
+	var away := (kn.global_position - player.global_position).normalized()
+	for i in 6:
+		front += kn.receive_hit(20000.0, "neutral", 0.0, away * 50.0)
+		back += kn.receive_hit(20000.0, "neutral", 0.0, -away * 50.0)
+	print("SMOKE: shield ", found["shield"], " front/back damage ", snappedf(front / maxf(1.0, back), 0.01))
+	# Bomber: rushes in and blows itself up.
+	_smoke_clear_enemies()
+	var bo := _smoke_spawn(str(found["bomber"]), at + Vector2(160.0, 0.0))
+	var blew := false
+	for i in 600:
+		await get_tree().physics_frame
+		if not is_instance_valid(bo) or bo.is_dead:
+			blew = is_instance_valid(bo) and bo.exploded
+			break
+		if bo.exploded:
+			blew = true
+	print("SMOKE: bomber ", found["bomber"], " exploded ", blew)
+	# Summoner: calls familiars, which vanish when it falls.
+	_smoke_clear_enemies()
+	var su := _smoke_spawn(str(found["summoner"]), at + Vector2(260.0, 0.0))
+	var most := 0
+	for i in 480:
+		await get_tree().physics_frame
+		if not is_instance_valid(su):
+			break
+		most = maxi(most, su.familiars.size())
+		if most >= 2:
+			break
+	var before := get_tree().get_nodes_in_group("enemies").size()
+	if is_instance_valid(su):
+		su.receive_hit(1.0e12, "neutral", 0.0, Vector2.ZERO)
+	await _wait(0.3)
+	var left := 0
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if (n as Node).has_meta("summoned") and not (n as Monster).is_dead:
+			left += 1
+	print("SMOKE: summoner ", found["summoner"], " familiars ", most, " enemies before ", before, " familiars left after ", left, " fragments from familiars ", Game.fragments.get("twin_mochi", 0))
+	# Sniper: aims, then fires.
+	_smoke_clear_enemies()
+	var sn := _smoke_spawn(str(found["sniper"]), at + Vector2(380.0, 0.0))
+	var aimed := false
+	var fired := false
+	for i in 600:
+		await get_tree().physics_frame
+		if not is_instance_valid(sn):
+			break
+		if sn.state == "windup":
+			aimed = true
+		if aimed and sn.state == "recover":
+			fired = true
+			break
+	print("SMOKE: sniper ", found["sniper"], " aimed ", aimed, " fired ", fired)
+	_smoke_clear_enemies()
+
+
+func _smoke_clear_enemies() -> void:
+	for n in get_tree().get_nodes_in_group("enemies"):
+		(n as Node).queue_free()
+
+
+func _smoke_spawn(id: String, pos: Vector2) -> Monster:
+	var m := Monster.new()
+	m.setup(id, pos, Game.level)
+	m.respawns = false
+	m.provoked = true
+	Fx.add_entity(m)
+	return m
+
+
 ## Life outside the tower: the bounty board, a field boss, cooking, a pet and
 ## an album set, and what of it survives a rebirth.
 func _smoke_town_life() -> void:
@@ -2448,5 +2591,6 @@ func _smoke_test() -> void:
 	_smoke_language()
 	await _smoke_rebirth()
 	await _smoke_town_life()
+	await _smoke_styles()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

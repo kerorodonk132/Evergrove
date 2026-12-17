@@ -94,6 +94,29 @@ var power := 1.0
 const BERSERK_BOOST := 0.2
 var berserk := false
 
+## The tower's newer fighting styles (see the "styles" section).
+const STYLE_HINTS := {
+	"burrower": "Burrowers dig under you: when the red circle shows up, step out of it.",
+	"shaman": "Shamans heal the monsters around them. Hit one while it chants to stop the heal.",
+	"shield": "Shield-bearers block hits from the front. Roll behind them, or strike right after their bash.",
+	"bomber": "Bombers blow up! Back off when the fuse is lit, and don't stand next to one when it falls.",
+	"summoner": "Summoners call familiars. Take the summoner down and its familiars vanish.",
+	"sniper": "Snipers aim a long red line first: step sideways before they fire.",
+}
+## Front hits on a raised shield do this much damage.
+const SHIELD_BLOCK := 0.25
+const SHAMAN_RANGE := 280.0
+const SHAMAN_HEAL := 0.2
+const MAX_FAMILIARS := 3
+var buried := false
+var _buried_layer := 0
+var shield_dir := Vector2.RIGHT
+var heal_cd := 3.0
+var summon_cd := 2.0
+var familiars: Array = []
+var exploded := false
+var _say_cd := 0.0
+
 
 func apply_power(p: float) -> void:
 	power = p
@@ -124,6 +147,7 @@ func _physics_process(delta: float) -> void:
 		return
 	help_cd = maxf(0.0, help_cd - delta)
 	taunt_time = maxf(0.0, taunt_time - delta)
+	_say_cd = maxf(0.0, _say_cd - delta)
 	if not _awake():
 		# Far off screen and not fighting: rest until the camera comes near.
 		velocity = Vector2.ZERO
@@ -134,6 +158,8 @@ func _physics_process(delta: float) -> void:
 	attack_cd = maxf(0.0, attack_cd - delta)
 	if stun > 0.0:
 		velocity = Vector2.ZERO
+		if buried:
+			invuln = 0.2
 		move_with_knockback(delta)
 		_redraw_if_seen()
 		return
@@ -154,6 +180,18 @@ func _physics_process(delta: float) -> void:
 			_ai_brute(delta)
 		"caster":
 			_ai_caster(delta)
+		"burrower":
+			_ai_burrower(delta)
+		"shaman":
+			_ai_shaman(delta)
+		"shield":
+			_ai_shield(delta)
+		"bomber":
+			_ai_bomber(delta)
+		"summoner":
+			_ai_summoner(delta)
+		"sniper":
+			_ai_sniper(delta)
 		_:
 			_ai_custom(delta)
 	# Waiting for a turn: as soon as someone's turn ends, come back in. (Before,
@@ -224,6 +262,7 @@ func _pick_target() -> void:
 	if best != null:
 		if target == null:
 			alert_time = 0.7
+			_style_hint()
 		target = best
 	elif target != null and target.global_position.distance_to(global_position) > sight * 1.5:
 		target = null
@@ -243,7 +282,7 @@ func _dist_to_target() -> float:
 func _on_hurt(_amount: float, _crit: bool) -> void:
 	provoked = true
 	_call_for_help()
-	if _tactics() >= 1 and not fled and ai != "custom" and speed > 0.0 and hp < max_hp * 0.3 and hp > 0.0:
+	if _tactics() >= 1 and not fled and ai != "custom" and ai != "bomber" and not buried and speed > 0.0 and hp < max_hp * 0.3 and hp > 0.0:
 		fled = true
 		_enter("flee")
 
@@ -602,6 +641,319 @@ func _ai_custom(_delta: float) -> void:
 	velocity = Vector2.ZERO
 
 
+# ---------------------------------------------------------------- styles
+# The tower's newer fighting styles, given to some of its monsters (see
+# Bestiary.SPECIES). Each has a tell and a way to beat it (STYLE_HINTS).
+
+## The first time you meet a style, a hint says how to beat it.
+func _style_hint() -> void:
+	if not STYLE_HINTS.has(ai) or Game.styles_seen.has(ai):
+		return
+	Game.styles_seen[ai] = true
+	Game.toast.emit(str(STYLE_HINTS[ai]), Color(1.0, 0.85, 0.45))
+
+
+func _say(text: String, col: Color) -> void:
+	if _say_cd > 0.0:
+		return
+	_say_cd = 0.5
+	Fx.text(global_position + Vector2(0.0, -radius * 2.0 - 24.0), text, col, 14)
+
+
+## Shield-bearers block hits from the front; a chanting shaman is interrupted.
+func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
+	if not is_dead and invuln <= 0.0:
+		if ai == "shield" and state != "recover":
+			var from := Vector2.ZERO
+			if knock.length() > 1.0:
+				from = -knock.normalized()
+			elif target != null and is_instance_valid(target):
+				from = (target.global_position - global_position).normalized()
+			if from.dot(shield_dir) > 0.4:
+				raw *= SHIELD_BLOCK
+				_say("Blocked!", Color(0.75, 0.85, 1.0))
+				Fx.burst(global_position + shield_dir * (radius + 6.0), Color(0.85, 0.9, 1.0), 14.0, 0.2)
+		elif ai == "shaman" and state == "channel":
+			_say("Interrupted!", Color(1.0, 0.85, 0.45))
+			heal_cd = 4.0
+			_enter("recover")
+	return super(raw, attack_element, crit_chance, knock, crit_mult)
+
+
+## Burrower: digs in, tunnels under you (can't be hit), and bursts out of a
+## red circle.
+func _ai_burrower(_delta: float) -> void:
+	velocity = Vector2.ZERO
+	match state:
+		"idle":
+			_walk_to_target(speed * 0.8)
+			if target != null and _dist_to_target() > 70.0 and _try_attack(2.6):
+				_enter("dig")
+		"dig":
+			if state_time >= 0.35:
+				buried = true
+				_buried_layer = collision_layer
+				collision_layer = 0
+				Fx.burst(global_position, Color(0.55, 0.42, 0.3), 26.0, 0.3)
+				_enter("under")
+		"under":
+			invuln = 0.2
+			if target != null and is_instance_valid(target):
+				var to: Vector2 = target.global_position - global_position
+				if to.length() > 12.0:
+					velocity = to.normalized() * speed * 2.0
+			if state_time >= 1.4 or target == null or _dist_to_target() < 16.0:
+				Fx.telegraph_circle(global_position, 62.0, 0.6, atk * 1.5, element, "player_side", self)
+				_enter("rise")
+		"rise":
+			invuln = 0.2
+			if state_time >= 0.6:
+				_surface()
+				attack_cd = 2.8
+				_enter("recover")
+		"recover":
+			if buried:
+				_surface()
+			if state_time >= 1.2:
+				_enter("idle")
+		_:
+			if buried:
+				_surface()
+
+
+func _surface() -> void:
+	buried = false
+	invuln = 0.0
+	collision_layer = _buried_layer if _buried_layer != 0 else 4
+	Fx.shake(2.0)
+	Fx.burst(global_position, Color(0.55, 0.42, 0.3), 46.0, 0.35)
+
+
+## Shaman: keeps back, chants to heal every hurt monster nearby, and throws
+## small blasts in between. Hitting it mid-chant stops the heal.
+func _ai_shaman(delta: float) -> void:
+	velocity = Vector2.ZERO
+	heal_cd -= delta
+	match state:
+		"idle":
+			if target == null:
+				_walk_to_target(speed)
+				return
+			_keep_distance(240.0, 0.4)
+			if heal_cd <= 0.0 and _hurt_ally_near():
+				heal_cd = 6.0
+				_enter("channel")
+				return
+			if _dist_to_target() < 340.0 and _try_attack(1.0):
+				Fx.telegraph_circle(_aim_point(0.9, 0.0), 50.0, 0.9, atk, element, "player_side", self)
+				_enter("windup")
+		"channel":
+			if state_time >= 1.1:
+				for n in get_tree().get_nodes_in_group("enemies"):
+					var m := n as Monster
+					if m == null or m.is_dead or m is Rival or m.global_position.distance_to(global_position) > SHAMAN_RANGE:
+						continue
+					var amount := m.max_hp * SHAMAN_HEAL * (0.5 if m == self else 1.0)
+					amount = minf(amount, m.max_hp - m.hp)
+					if amount >= 1.0:
+						m.hp += amount
+						Fx.text(m.global_position + Vector2(0.0, -m.radius * 2.0 - 14.0), "+%d" % int(amount), Color(0.5, 1.0, 0.55), 13)
+						Fx.burst(m.global_position, Color(0.5, 1.0, 0.55), 22.0, 0.3)
+				_enter("recover")
+		"windup":
+			if state_time >= 0.9:
+				attack_cd = 2.8
+				_enter("recover")
+		"recover":
+			if state_time >= 0.5:
+				_enter("idle")
+
+
+func _hurt_ally_near() -> bool:
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var m := n as Monster
+		if m == null or m.is_dead or m is Rival:
+			continue
+		if m.hp < m.max_hp * 0.75 and m.global_position.distance_to(global_position) <= SHAMAN_RANGE:
+			return true
+	return false
+
+
+## For ranged styles: hold about `want` px from the target, drifting sideways.
+func _keep_distance(want: float, drift: float) -> void:
+	var to: Vector2 = target.global_position - global_position
+	var gap := to.length() - want
+	velocity = to.normalized() * clampf(gap * 2.0, -speed * 1.1, speed) + to.normalized().orthogonal() * speed * drift
+
+
+## Shield-bearer: turns its shield to face you (slowly, so you can get round
+## it) and bashes. The shield is down for a moment after each bash.
+func _ai_shield(delta: float) -> void:
+	velocity = Vector2.ZERO
+	if target != null and is_instance_valid(target) and state != "recover":
+		var want: Vector2 = (target.global_position - global_position).normalized()
+		shield_dir = shield_dir.rotated(clampf(shield_dir.angle_to(want), -2.2 * delta, 2.2 * delta))
+	match state:
+		"idle":
+			_walk_to_target(speed * 0.85)
+			if target != null and _dist_to_target() < 62.0 + radius and _try_attack(1.0):
+				aim_dir = shield_dir
+				Fx.telegraph_line(global_position - aim_dir * 8.0, aim_dir, 95.0, 56.0, 0.7, atk * 1.4, element, "player_side", self)
+				_enter("windup")
+		"windup":
+			if state_time >= 0.7:
+				Fx.shake(2.0)
+				attack_cd = 2.2
+				_enter("recover")
+		"recover":
+			if state_time >= 0.9:
+				_enter("idle")
+
+
+## Bomber: rushes in and lights its fuse (a big red circle), then blows up.
+## Killed early, it still bursts (a smaller circle where it fell).
+func _ai_bomber(_delta: float) -> void:
+	velocity = Vector2.ZERO
+	match state:
+		"idle":
+			if target == null:
+				_walk_to_target(speed)
+				return
+			if waiting:
+				velocity = _hold_off_velocity(speed)
+			else:
+				velocity = (target.global_position - global_position).normalized() * speed * 1.15
+			if _dist_to_target() < 52.0 + radius and _try_attack(1.2):
+				var t := Fx.telegraph_circle(global_position, 88.0, 0.9, atk * 2.2, element, "player_side", null)
+				t.cancel_with_source = false
+				_enter("fuse")
+		"fuse":
+			if state_time >= 0.9:
+				exploded = true
+				Fx.shake(4.0)
+				Fx.burst(global_position, Color(1.0, 0.6, 0.25), 90.0, 0.45)
+				hp = 0.0
+				die()
+
+
+## Summoner: keeps back and calls familiars (up to 3 at a time). They vanish
+## when it falls.
+func _ai_summoner(delta: float) -> void:
+	velocity = Vector2.ZERO
+	summon_cd -= delta
+	familiars = familiars.filter(func(f): return is_instance_valid(f) and not (f as Monster).is_dead)
+	match state:
+		"idle":
+			if target == null:
+				_walk_to_target(speed)
+				return
+			_keep_distance(260.0, 0.35)
+			if summon_cd <= 0.0 and familiars.size() < MAX_FAMILIARS:
+				summon_cd = 7.0
+				_enter("channel")
+				return
+			if _dist_to_target() < 340.0 and _try_attack(1.0):
+				Fx.telegraph_circle(_aim_point(0.9, 0.0), 48.0, 0.9, atk * 0.9, element, "player_side", self)
+				_enter("windup")
+		"channel":
+			if state_time >= 1.0:
+				for i in mini(2, MAX_FAMILIARS - familiars.size()):
+					_summon_familiar(i)
+				_enter("recover")
+		"windup":
+			if state_time >= 0.9:
+				attack_cd = 3.0
+				_enter("recover")
+		"recover":
+			if state_time >= 0.5:
+				_enter("idle")
+
+
+func _summon_familiar(i: int) -> void:
+	var f := Monster.new()
+	var off := Vector2.from_angle(randf() * TAU + float(i) * PI) * (radius + 34.0)
+	f.setup("mochi_bit", global_position + off, maxi(1, level - 2))
+	if power != 1.0:
+		f.apply_power(power)
+	f.max_hp *= 0.6
+	f.hp = f.max_hp
+	f.apply_variant({"name": "Familiar", "color": body_color.lightened(0.25), "element": element})
+	f.respawns = false
+	f.provoked = true
+	f.aggressive = true
+	f.drop_scale = 0.15
+	f.xp_bonus = 0.3
+	f.set_meta("summoned", true)
+	Fx.add_entity(f)
+	Fx.burst(f.position, body_color.lightened(0.3), 26.0, 0.3)
+	familiars.append(f)
+
+
+## Sniper: keeps far away, shows a long red aiming line, then fires one fast,
+## hard shot along it. Backs off when you get close.
+func _ai_sniper(_delta: float) -> void:
+	velocity = Vector2.ZERO
+	match state:
+		"idle":
+			if target == null:
+				_walk_to_target(speed)
+				return
+			_keep_distance(360.0, 0.25)
+			var d := _dist_to_target()
+			if d < 520.0 and d > 120.0 and _try_attack(1.5):
+				aim_dir = (_aim_point(1.1, 900.0) - global_position).normalized()
+				var t := Fx.telegraph_line(global_position, aim_dir, 560.0, 8.0, 1.1, 0.0, element, "player_side", self)
+				t.deals_damage = false
+				t.color = Color(1.0, 0.15, 0.15)
+				_enter("windup")
+		"windup":
+			if state_time >= 1.1:
+				var p := Projectile.new()
+				p.position = global_position + aim_dir * radius
+				p.vel = aim_dir * 900.0
+				p.life = 0.65
+				p.radius = 6.0
+				p.damage = atk * 2.0
+				p.element = element
+				p.color = Color(1.0, 0.35, 0.3)
+				Fx.add_entity(p)
+				attack_cd = 3.2
+				_enter("recover")
+		"recover":
+			if state_time >= 0.6:
+				_enter("idle")
+
+
+## What the styles add to a monster's drawing.
+func _draw_style() -> void:
+	match ai:
+		"shield":
+			var a := shield_dir.angle()
+			var down := state == "recover"
+			var col := Color(0.78, 0.82, 0.9, 0.55 if down else 1.0)
+			var r := radius + 7.0
+			draw_arc(Vector2(0.0, -radius * 0.6), r, a - 0.85, a + 0.85, 14, Color(0.15, 0.15, 0.2, col.a), 8.0, true)
+			draw_arc(Vector2(0.0, -radius * 0.6), r, a - 0.8, a + 0.8, 14, col, 5.0, true)
+		"shaman":
+			if state == "channel":
+				var p := clampf(state_time / 1.1, 0.0, 1.0)
+				draw_arc(Vector2(0.0, -radius * 0.6), radius + 10.0 + 8.0 * sin(anim * 10.0), 0.0, TAU, 28, Color(0.5, 1.0, 0.55, 0.8), 3.0, true)
+				draw_arc(Vector2.ZERO, SHAMAN_RANGE * p, 0.0, TAU, 48, Color(0.5, 1.0, 0.55, 0.35 * (1.0 - p) + 0.1), 2.0, true)
+		"summoner":
+			if state == "channel":
+				var spin := anim * 4.0
+				for k in 3:
+					draw_arc(Vector2(0.0, 6.0), radius + 14.0, spin + k * TAU / 3.0, spin + k * TAU / 3.0 + 1.2, 10, Color(0.75, 0.5, 1.0, 0.85), 3.0, true)
+		"bomber":
+			if state == "fuse":
+				var blink := 0.5 + 0.5 * sin(state_time * 40.0)
+				draw_circle(Vector2(0.0, -radius * 0.6), radius * 1.05, Color(1.0, 0.25, 0.15, 0.25 + 0.35 * blink))
+				draw_circle(Vector2(0.0, -radius * 2.0 - 4.0), 3.5, Color(1.0, 0.9, 0.4, blink))
+		"sniper":
+			if state == "windup":
+				draw_circle(aim_dir * (radius + 4.0) + Vector2(0.0, -radius * 0.6), 3.0, Color(1.0, 0.2, 0.2, 0.9))
+
+
 # ---------------------------------------------------------------- death
 
 func _on_death() -> void:
@@ -617,9 +969,20 @@ func _on_death() -> void:
 	for entry in info["loot"]:
 		if randf() < float(entry[1]) * drop_scale:
 			LootDrop.spawn(global_position, "item", str(entry[0]), 1)
+	# A bomber that falls before its fuse runs out still bursts.
+	if ai == "bomber" and not exploded and state != "fuse":
+		var t := Fx.telegraph_circle(global_position, 60.0, 0.5, atk * 1.2, element, "player_side", null)
+		t.cancel_with_source = false
+	# A summoner's familiars go with it.
+	for f in familiars:
+		if is_instance_valid(f) and not (f as Monster).is_dead:
+			Fx.burst((f as Monster).global_position, (f as Monster).body_color, 24.0, 0.3)
+			(f as Monster).queue_free()
 	var frag := str(info.get("fragment", kind))
-	Game.add_fragment(frag)
-	Fx.text(global_position + Vector2(0.0, -52.0), "+1 %s fragment" % str(Data.monster(frag).get("name", display_name)), Color(0.82, 0.72, 1.0), 13)
+	# Familiars give no fragments (or summoners would be endless farms).
+	if not has_meta("summoned"):
+		Game.add_fragment(frag)
+		Fx.text(global_position + Vector2(0.0, -52.0), "+1 %s fragment" % str(Data.monster(frag).get("name", display_name)), Color(0.82, 0.72, 1.0), 13)
 	var split := str(info.get("splits_into", ""))
 	if split != "":
 		for i in 2:
@@ -684,6 +1047,12 @@ func draw_berserk_aura() -> void:
 
 
 func _draw() -> void:
+	if buried:
+		# Just a moving mound of earth while it tunnels.
+		var w := radius * 1.3 + sin(anim * 14.0) * 1.5
+		DrawUtil.ellipse(self, Vector2(0.0, 6.0), w, radius * 0.55, Color(0.42, 0.32, 0.22))
+		DrawUtil.ellipse(self, Vector2(-3.0, 3.0), w * 0.5, radius * 0.25, Color(0.55, 0.43, 0.3))
+		return
 	var c := DrawUtil.tint(body_color, flash)
 	if berserk:
 		c = DrawUtil.tint(body_color.lerp(Color(1.0, 0.4, 0.35), 0.35), flash)
@@ -692,6 +1061,7 @@ func _draw() -> void:
 		MonsterLook.draw(self, c, info["parts"])
 	else:
 		_draw_by_kind(c)
+	_draw_style()
 	draw_status_effects()
 	if alert_time > 0.0:
 		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 16.0), "!", 20, Color(1.0, 0.85, 0.3))
