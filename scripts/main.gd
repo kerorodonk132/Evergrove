@@ -1406,7 +1406,7 @@ func _town_tour() -> void:
 	cam.zoom = Vector2(z, z)
 	cam.position = rect.get_center() - player.global_position
 	cap.text = "%s from above  (%d x %d)" % [map.display_name, int(rect.size.x), int(rect.size.y)]
-	await _wait(4.0)
+	await _wait(5.0)
 	cam.position = Vector2.ZERO
 	cam.zoom = Vector2(1.6, 1.6)
 	player.set_camera_limits(rect)
@@ -1433,7 +1433,7 @@ func _town_tour() -> void:
 		Game.touch_move = Vector2.ZERO
 		# Pause to look around at each named place (not at turning points).
 		if str(stop[1]) != "":
-			await _wait(1.2)
+			await _wait(2.2)
 	print("TOWN TOUR DONE")
 	get_tree().quit(0)
 

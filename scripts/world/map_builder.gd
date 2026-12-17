@@ -74,7 +74,7 @@ static func _town() -> GameMap:
 	m.ground.add_path(PackedVector2Array([Vector2(1010.0, 470.0), Vector2(1020.0, 395.0)]), 36.0, DIRT)
 	m.ground.add_path(PackedVector2Array([Vector2(500.0, 580.0), Vector2(330.0, 765.0), Vector2(165.0, 890.0)]), 44.0, DIRT)
 	m.ground.add_path(PackedVector2Array([Vector2(620.0, 640.0), Vector2(620.0, 840.0)]), 50.0, DIRT)
-	m.ground.add_path(PackedVector2Array([Vector2(740.0, 580.0), Vector2(985.0, 775.0), Vector2(1120.0, 890.0)]), 44.0, DIRT)
+	m.ground.add_path(PackedVector2Array([Vector2(740.0, 580.0), Vector2(960.0, 760.0), Vector2(1120.0, 890.0)]), 44.0, DIRT)
 	m.ground.add_plaza(Vector2(620.0, 470.0), 175.0, STONE)
 	m.ground.scatter_decor(rng, 260, FLOWERS)
 
@@ -93,9 +93,9 @@ static func _town() -> GameMap:
 	m.add_prop("barrel", Vector2(778.0, 786.0))
 	m.add_prop("crates", Vector2(800.0, 750.0))
 	# Gaspar's forge.
-	m.add_prop("forge", Vector2(960.0, 690.0))
-	m.add_prop("anvil", Vector2(1050.0, 715.0))
-	m.add_prop("rack", Vector2(870.0, 660.0))
+	m.add_prop("forge", Vector2(920.0, 670.0))
+	m.add_prop("anvil", Vector2(1010.0, 690.0))
+	m.add_prop("rack", Vector2(830.0, 640.0))
 	# Odo's notice board, by the road out.
 	m.add_prop("board", Vector2(1010.0, 360.0))
 	m.add_prop("sign", Vector2(1110.0, 420.0))
@@ -112,7 +112,7 @@ static func _town() -> GameMap:
 	var elder := m.add_npc("elder", "Elder Mira", Vector2(560.0, 300.0), Color(0.62, 0.45, 0.78), Color(0.92, 0.92, 0.95))
 	elder.has_news = not Game.quest_done
 	m.add_npc("merchant", "Pim the Merchant", Vector2(560.0, 805.0), Color(0.95, 0.65, 0.3), Color(0.35, 0.22, 0.15))
-	m.add_npc("smith", "Gaspar the Smith", Vector2(1000.0, 760.0), Color(0.55, 0.42, 0.35), Color(0.2, 0.2, 0.2))
+	m.add_npc("smith", "Gaspar the Smith", Vector2(965.0, 740.0), Color(0.55, 0.42, 0.35), Color(0.2, 0.2, 0.2))
 	var statue := m.add_npc("statue", "Statue of Beginnings", Vector2(620.0, 223.0), Color.WHITE, Color.WHITE)
 	statue.hide_body = true
 	m.add_npc("guild", "Guild Master Lio", Vector2(330.0, 290.0), Color(0.3, 0.3, 0.38), Color(0.85, 0.85, 0.9))
@@ -142,7 +142,7 @@ static func _town() -> GameMap:
 	for at in [Vector2(400.0, 370.0), Vector2(780.0, 640.0), Vector2(220.0, 610.0), Vector2(1100.0, 600.0)]:
 		_critter(m, "butterfly", at, Rect2())
 	var amb := TownAmbience.new()
-	amb.forge_pos = Vector2(960.0, 690.0)
+	amb.forge_pos = Vector2(920.0, 670.0)
 	m.add_child(amb)
 
 	m.spawns = {
@@ -160,7 +160,7 @@ static func _town() -> GameMap:
 		[Vector2(175.0, 530.0), "West road"], [Vector2(150.0, 470.0), "The tower gate and Vex"], [Vector2(330.0, 335.0), "Lio's guild hall"],
 		[Vector2(560.0, 345.0), "Elder Mira"], [Vector2(620.0, 270.0), "Statue of Beginnings"], [Vector2(900.0, 320.0), "A cottage (and its cat)"],
 		[Vector2(1010.0, 420.0), "Odo's notice board"], [Vector2(1130.0, 500.0), "Road to Mochi Meadow"], [Vector2(1110.0, 640.0), ""],
-		[Vector2(1100.0, 760.0), ""], [Vector2(990.0, 790.0), "Gaspar's forge"], [Vector2(700.0, 560.0), "The plaza"],
+		[Vector2(1100.0, 760.0), ""], [Vector2(965.0, 785.0), "Gaspar's forge"], [Vector2(700.0, 560.0), "The plaza"],
 	]
 	return m
 

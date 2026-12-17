@@ -411,11 +411,11 @@ func _draw_town_piece() -> void:
 				draw_rect(Rect2(npos.x, npos.y + flutter * 0.3, 18.0, 16.0 + flutter), o, false, 1.0)
 				draw_circle(npos + Vector2(9.0, 1.0), 1.6, Color(0.85, 0.2, 0.2))
 			# A wanted poster with a mochi on it.
-			draw_rect(Rect2(-46.0, -112.0, 26.0, 30.0), Color(0.98, 0.9, 0.7))
-			draw_rect(Rect2(-46.0, -112.0, 26.0, 30.0), Color(0.75, 0.2, 0.2), false, 2.0)
-			DrawUtil.ellipse(self, Vector2(-33.0, -94.0), 8.0, 6.0, Color(0.56, 0.86, 0.45))
-			draw_circle(Vector2(-36.0, -95.0), 1.3, o)
-			draw_circle(Vector2(-30.0, -95.0), 1.3, o)
+			draw_rect(Rect2(40.0, -62.0, 22.0, 28.0), Color(0.98, 0.9, 0.7))
+			draw_rect(Rect2(40.0, -62.0, 22.0, 28.0), Color(0.75, 0.2, 0.2), false, 2.0)
+			DrawUtil.ellipse(self, Vector2(51.0, -46.0), 7.0, 5.0, Color(0.56, 0.86, 0.45))
+			draw_circle(Vector2(48.5, -47.0), 1.2, o)
+			draw_circle(Vector2(53.5, -47.0), 1.2, o)
 		"forge":
 			DrawUtil.shadow(self, Vector2(0.0, 2.0), 66.0)
 			draw_rect(Rect2(-55.0, -70.0, 110.0, 70.0), Color(0.55, 0.52, 0.52))
