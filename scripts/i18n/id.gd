@@ -774,4 +774,10 @@ const TEXT := {
 	"%s goes berserk! Faster, tougher and hitting harder.": "%s mengamuk! Lebih cepat, lebih kuat, dan pukulannya lebih keras.",
 	"BERSERK!": "MENGAMUK!",
 	"Come to me!": "Datanglah padaku!",
+	"Burrowers dig under you: when the red circle shows up, step out of it.": "Burrower menggali di bawahmu: saat lingkaran merah muncul, keluar dari situ.",
+	"Shamans heal the monsters around them. Hit one while it chants to stop the heal.": "Shaman menyembuhkan monster di sekitarnya. Pukul saat ia merapal untuk menggagalkan penyembuhannya.",
+	"Shield-bearers block hits from the front. Roll behind them, or strike right after their bash.": "Pembawa perisai menahan serangan dari depan. Berguling ke belakangnya, atau serang tepat setelah hantaman perisainya.",
+	"Bombers blow up! Back off when the fuse is lit, and don't stand next to one when it falls.": "Bomber bisa meledak! Mundur saat sumbunya menyala, dan jangan berdiri di dekatnya saat ia tumbang.",
+	"Summoners call familiars. Take the summoner down and its familiars vanish.": "Summoner memanggil familiar. Kalahkan summoner-nya dan familiar-nya ikut lenyap.",
+	"Snipers aim a long red line first: step sideways before they fire.": "Sniper membidik dengan garis merah panjang dulu: melangkah ke samping sebelum ia menembak.",
 }
