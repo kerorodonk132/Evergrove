@@ -92,38 +92,44 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	# Drawn without a transform and with like shapes together: a transform
+	# change or a switch between lines and fills each costs a draw call.
 	var k := 0.78 if kid else 1.0
+	var f := _face
 	var moving := velocity.length() > 1.0
 	var bob := absf(sin(anim * 9.0)) * -2.5 * k if moving else sin(anim * 2.0) * 0.8
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(_face * k, k))
-	DrawUtil.shadow(self, Vector2(0.0, 12.0), 11.0)
-	if moving:
-		var step := sin(anim * 9.0) * 3.0
-		draw_line(Vector2(-4.0, 6.0), Vector2(-4.0 + step, 12.0), DrawUtil.OUTLINE, 3.0)
-		draw_line(Vector2(4.0, 6.0), Vector2(4.0 - step, 12.0), DrawUtil.OUTLINE, 3.0)
-	DrawUtil.ellipse_outlined(self, Vector2(0.0, 2.0 + bob), 10.0, 10.0, body_color)
-	var head := Vector2(0.0, -12.0 + bob)
-	DrawUtil.circle_outlined(self, head, 9.0, Color(1.0, 0.86, 0.72))
+	var o := DrawUtil.OUTLINE
+	DrawUtil.shadow(self, Vector2(0.0, 12.0 * k), 11.0 * k)
+	var step := sin(anim * 9.0) * 3.0 * k if moving else 0.0
+	draw_circle(Vector2(-4.0 * k + step, 11.0 * k), 2.6 * k, o)
+	draw_circle(Vector2(4.0 * k - step, 11.0 * k), 2.6 * k, o)
+	var body_c := Vector2(0.0, (2.0 + bob) * k)
+	var head := Vector2(0.0, (-12.0 + bob) * k)
+	var hr := 9.0 * k
+	var body_pts := DrawUtil.ellipse_points(body_c, 10.0 * k, 10.0 * k, 20)
+	draw_colored_polygon(body_pts, body_color)
+	body_pts.append(body_pts[0])
+	draw_polyline(body_pts, o, 2.0, true)
+	draw_circle(head, hr, Color(1.0, 0.86, 0.72))
 	var pts := PackedVector2Array()
 	for i in 13:
 		var a := PI + PI * float(i) / 12.0
-		pts.append(head + Vector2(cos(a), sin(a)) * 9.8)
-	pts.append(head + Vector2(5.0, -3.0))
-	pts.append(head + Vector2(-5.0, -3.0))
+		pts.append(head + Vector2(cos(a), sin(a)) * (hr + 0.8))
+	pts.append(head + Vector2(5.0, -3.0) * k)
+	pts.append(head + Vector2(-5.0, -3.0) * k)
 	draw_colored_polygon(pts, hair_color)
-	draw_arc(head, 9.8, PI, TAU, 16, DrawUtil.OUTLINE, 2.0, true)
-	DrawUtil.ellipse(self, head + Vector2(1.0, 1.0), 1.4, 2.1, DrawUtil.OUTLINE)
-	DrawUtil.ellipse(self, head + Vector2(6.0, 1.0), 1.4, 2.1, DrawUtil.OUTLINE)
+	DrawUtil.ellipse(self, head + Vector2(1.0 * f, 1.0) * k, 1.4 * k, 2.1 * k, o)
+	DrawUtil.ellipse(self, head + Vector2(6.0 * f, 1.0) * k, 1.4 * k, 2.1 * k, o)
+	draw_arc(head, hr + 0.8, 0.0, TAU, 24, o, 2.0, true)
 	match hat:
 		"straw":
-			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -7.0), 15.0, 4.0, Color(0.95, 0.85, 0.5))
-			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -11.0), 7.0, 5.0, Color(0.95, 0.85, 0.5))
+			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -7.0) * k, 15.0 * k, 4.0 * k, Color(0.95, 0.85, 0.5))
+			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -11.0) * k, 7.0 * k, 5.0 * k, Color(0.95, 0.85, 0.5))
 		"kerchief":
-			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -6.0), 10.5, 5.5, Color(0.85, 0.35, 0.4))
+			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -6.0) * k, 10.5 * k, 5.5 * k, Color(0.85, 0.35, 0.4))
 		"cap":
-			DrawUtil.ellipse_outlined(self, head + Vector2(-1.0, -8.0), 9.0, 4.5, Color(0.3, 0.45, 0.7))
-			DrawUtil.ellipse(self, head + Vector2(8.0, -6.0), 6.0, 2.0, Color(0.3, 0.45, 0.7))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			DrawUtil.ellipse_outlined(self, head + Vector2(-1.0 * f, -8.0) * k, 9.0 * k, 4.5 * k, Color(0.3, 0.45, 0.7))
+			DrawUtil.ellipse(self, head + Vector2(8.0 * f, -6.0) * k, 6.0 * k, 2.0 * k, Color(0.3, 0.45, 0.7))
 	if _say_time > 0.0:
 		# A little speech bubble.
 		var a2 := clampf(_say_time / 0.4, 0.0, 1.0)

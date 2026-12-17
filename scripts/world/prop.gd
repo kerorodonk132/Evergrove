@@ -496,23 +496,30 @@ func _draw_house() -> void:
 	var o := DrawUtil.OUTLINE
 	var wall := Color(0.96, 0.9, 0.78)
 	var roof := Color(0.82, 0.38, 0.32).lerp(Color(0.35, 0.5, 0.8), seed_value)
+	# Like shapes are drawn together (fills, then outlines) so the house costs
+	# a few draw calls instead of a dozen and a half.
+	var body := Rect2(-95.0 * s, -110.0 * s, 190.0 * s, 110.0 * s)
+	var chim := Rect2(40.0 * s, -184.0 * s, 20.0 * s, 40.0 * s)
+	var door := Rect2(-18.0 * s, -52.0 * s, 36.0 * s, 52.0 * s)
+	var wins := [Rect2(-62.0 * s, -84.0 * s, 26.0 * s, 24.0 * s), Rect2(46.0 * s, -84.0 * s, 26.0 * s, 24.0 * s)]
 	DrawUtil.shadow(self, Vector2(0.0, 2.0), 105.0 * s)
-	draw_rect(Rect2(-95.0 * s, -110.0 * s, 190.0 * s, 110.0 * s), wall)
-	draw_rect(Rect2(-95.0 * s, -110.0 * s, 190.0 * s, 110.0 * s), o, false, 2.0)
+	draw_rect(body, wall)
+	draw_rect(chim, Color(0.62, 0.45, 0.38))
+	draw_rect(body, o, false, 2.0)
+	draw_rect(chim, o, false, 2.0)
 	var roof_pts := PackedVector2Array([
 		Vector2(-110.0, -104.0) * s, Vector2(-70.0, -170.0) * s, Vector2(70.0, -170.0) * s, Vector2(110.0, -104.0) * s,
 	])
-	# Chimney, with smoke while someone's home.
-	draw_rect(Rect2(40.0 * s, -184.0 * s, 20.0 * s, 40.0 * s), Color(0.62, 0.45, 0.38))
-	draw_rect(Rect2(40.0 * s, -184.0 * s, 20.0 * s, 40.0 * s), o, false, 2.0)
 	draw_colored_polygon(roof_pts, roof)
 	roof_pts.append(roof_pts[0])
 	draw_polyline(roof_pts, o, 2.5, true)
+	draw_rect(door, Color(0.55, 0.36, 0.22))
+	for w in wins:
+		draw_rect(w, Color(0.55, 0.8, 1.0))
+	draw_rect(door, o, false, 2.0)
+	for w in wins:
+		draw_rect(w, o, false, 2.0)
+		var wr: Rect2 = w
+		draw_line(Vector2(wr.position.x + 13.0 * s, wr.position.y), Vector2(wr.position.x + 13.0 * s, wr.end.y), o, 1.5)
+	# Smoke while someone's home.
 	_draw_smoke(Vector2(50.0, -188.0) * s, float(Time.get_ticks_msec()) * 0.001, Color(0.85, 0.85, 0.88))
-	draw_rect(Rect2(-18.0 * s, -52.0 * s, 36.0 * s, 52.0 * s), Color(0.55, 0.36, 0.22))
-	draw_rect(Rect2(-18.0 * s, -52.0 * s, 36.0 * s, 52.0 * s), o, false, 2.0)
-	for wx in [-62.0, 46.0]:
-		var x: float = wx
-		draw_rect(Rect2(x * s, -84.0 * s, 26.0 * s, 24.0 * s), Color(0.55, 0.8, 1.0))
-		draw_rect(Rect2(x * s, -84.0 * s, 26.0 * s, 24.0 * s), o, false, 2.0)
-		draw_line(Vector2(x + 13.0, -84.0) * s, Vector2(x + 13.0, -60.0) * s, o, 1.5)
