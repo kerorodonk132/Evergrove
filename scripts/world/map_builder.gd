@@ -108,6 +108,12 @@ static func _town() -> GameMap:
 	m.add_npc("keeper", "Nether Keeper Vex", Vector2(190.0, 470.0), Color(0.4, 0.25, 0.55), Color(0.85, 0.3, 0.45))
 	if Game.boss_kills > 0:
 		m.add_portal(Vector2(70.0, 560.0), "tower", "start", "Nether Tower  (Floor %d)" % Game.tower_floor)
+	m.tour = [
+		[Vector2(500.0, 790.0), "Pim's stall"], [Vector2(380.0, 665.0), "Hana the Cook"], [Vector2(320.0, 560.0), "West road"],
+		[Vector2(150.0, 560.0), "The tower gate and Vex"], [Vector2(320.0, 400.0), "A house"], [Vector2(640.0, 460.0), "Elder Mira"],
+		[Vector2(750.0, 310.0), "Statue of Beginnings"], [Vector2(1120.0, 500.0), "Guild Master Lio"], [Vector2(1260.0, 700.0), "Bounty Clerk Odo"],
+		[Vector2(1370.0, 620.0), "Road to Mochi Meadow"], [Vector2(980.0, 790.0), "Gaspar the Smith"], [Vector2(750.0, 720.0), "The plaza"],
+	]
 	m.spawns = {
 		"default": Vector2(750.0, 720.0),
 		"start": Vector2(750.0, 720.0),

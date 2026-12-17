@@ -172,6 +172,11 @@ func get_spawn(id: String) -> Vector2:
 	return bounds.get_center()
 
 
+## A walk past everything worth seeing: [position, caption] (the town only;
+## used by the --town-tour recording).
+var tour: Array = []
+
+
 func add_prop(kind: String, pos: Vector2, size: float = 1.0) -> Prop:
 	var p := Prop.new()
 	p.kind = kind

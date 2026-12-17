@@ -112,6 +112,8 @@ func _ready() -> void:
 		_smoke_test()
 	elif "--bench" in OS.get_cmdline_user_args():
 		_bench()
+	elif "--town-tour" in OS.get_cmdline_user_args():
+		_town_tour()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -1363,6 +1365,74 @@ func _banner_sim() -> void:
 
 # Run with:  godot --path . -- --bench
 # Stands in each busy map for a few seconds and prints frame times.
+## Records the town (see .github/workflows/town-tour.yml): the whole map from
+## above, then a walk past every place in GameMap.tour at normal zoom.
+func _town_tour() -> void:
+	Game.delete_save()
+	Game.new_game()
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.demo_end_shown = true
+	Game.quest_done = true
+	Game.boss_kills = 1
+	Game.change_job("swordsman")
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	await change_map("town", "start")
+	dialog.close()
+	hud.visible = false
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var cap := Label.new()
+	cap.position = Vector2(24.0, 660.0)
+	cap.add_theme_font_size_override("font_size", 28)
+	cap.add_theme_color_override("font_outline_color", Color.BLACK)
+	cap.add_theme_constant_override("outline_size", 8)
+	layer.add_child(cap)
+	# The whole town from above.
+	var cam: Camera2D = player.camera
+	var rect: Rect2 = map.bounds
+	var z := minf(1280.0 / rect.size.x, 720.0 / rect.size.y) * 0.98
+	cam.position_smoothing_enabled = false
+	cam.limit_left = -100000
+	cam.limit_top = -100000
+	cam.limit_right = 100000
+	cam.limit_bottom = 100000
+	cam.zoom = Vector2(z, z)
+	cam.position = rect.get_center() - player.global_position
+	cap.text = "%s from above  (%d x %d)" % [map.display_name, int(rect.size.x), int(rect.size.y)]
+	await _wait(4.0)
+	cam.position = Vector2.ZERO
+	cam.zoom = Vector2(1.6, 1.6)
+	player.set_camera_limits(rect)
+	cam.position_smoothing_enabled = true
+	# A walk past every place, pausing at each.
+	for stop in map.tour:
+		var to: Vector2 = stop[0]
+		cap.text = str(stop[1])
+		var last := player.global_position
+		var still := 0.0
+		var t := 0.0
+		while player.global_position.distance_to(to) > 14.0 and t < 14.0:
+			Game.touch_move = (to - player.global_position).normalized()
+			await get_tree().physics_frame
+			t += 1.0 / 60.0
+			still += 1.0 / 60.0
+			if still >= 1.0:
+				if player.global_position.distance_to(last) < 10.0:
+					# Stuck on something: hop a little closer.
+					player.global_position += (to - player.global_position).normalized() * 24.0
+				last = player.global_position
+				still = 0.0
+		Game.touch_move = Vector2.ZERO
+		await _wait(1.0)
+	print("TOWN TOUR DONE")
+	get_tree().quit(0)
+
+
 func _bench() -> void:
 	Game.demo = false
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
