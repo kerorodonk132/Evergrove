@@ -1389,6 +1389,10 @@ func _banner_sim() -> void:
 			Ghost.hp_share = float(str(a).substr(9))
 		elif str(a).begins_with("ghost_atk="):
 			Ghost.atk_scale = float(str(a).substr(10))
+		elif str(a).begins_with("hooded_hp="):
+			HoodedFigure.hp_share = float(str(a).substr(10))
+		elif str(a).begins_with("hooded_atk="):
+			HoodedFigure.atk_scale = float(str(a).substr(11))
 		elif str(a).begins_with("thief_hp="):
 			Data.JOBS["thief"]["hp_mult"] = float(str(a).substr(9))
 		elif str(a).begins_with("fb_hp="):
@@ -1401,7 +1405,7 @@ func _banner_sim() -> void:
 			# The tower as it was before its own fighting styles (to compare).
 			Bestiary.use_styles = false
 			Bestiary.register(Data.MONSTERS)
-	if "wall" in OS.get_cmdline_user_args() or "ghost" in OS.get_cmdline_user_args():
+	if "wall" in OS.get_cmdline_user_args() or "ghost" in OS.get_cmdline_user_args() or "hooded" in OS.get_cmdline_user_args():
 		var from := 55
 		var to := 150
 		var count := 4
@@ -1416,7 +1420,9 @@ func _banner_sim() -> void:
 				to = int(arg.substr(3))
 			elif arg.begins_with("count="):
 				count = int(arg.substr(6))
-		if "ghost" in OS.get_cmdline_user_args():
+		if "hooded" in OS.get_cmdline_user_args():
+			sim.run_hooded(jobs, from, to, count, step)
+		elif "ghost" in OS.get_cmdline_user_args():
 			sim.run_ghost(jobs, from, to, count, step)
 		else:
 			sim.run_wall(jobs, from, to, count, step)

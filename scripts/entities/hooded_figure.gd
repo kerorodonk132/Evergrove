@@ -189,7 +189,7 @@ func on_potion(drinker: Entity) -> void:
 	if t != null:
 		t.color = Color(0.6, 0.45, 0.95)
 		t.stun_secs = 0.5
-	_say("I was waiting for that.")
+	_speak("I was waiting for that.")
 
 
 ## The "rolls" answer: he strikes where your roll ends, just after it.
@@ -203,10 +203,10 @@ func on_player_roll(p: Player, land: Vector2) -> void:
 	if t != null:
 		t.color = Color(0.6, 0.45, 0.95)
 	if randf() < 0.35:
-		_say("Predictable.")
+		_speak("Predictable.")
 
 
-func _say(text: String) -> void:
+func _speak(text: String) -> void:
 	Fx.text(global_position + Vector2(0.0, -56.0), text, Color(0.78, 0.82, 1.0), 15)
 
 
@@ -217,7 +217,7 @@ func _greet_tick(delta: float) -> void:
 		if not _player_target() or _dist_to_target() > 520.0:
 			return
 		_greeted = true
-		_say("You again.")
+		_speak("You again.")
 		if _hints.is_empty():
 			Game.toast.emit("The hooded figure is watching how you fight.", Color(0.78, 0.75, 0.95))
 		_hint_cd = 0.8
@@ -421,7 +421,7 @@ func _vanish() -> void:
 func _driven_off() -> void:
 	if _left:
 		return
-	_say("Not yet.")
+	_speak("Not yet.")
 	Sfx.play("fanfare")
 	Game.gain_xp(maxi(1, int(float(xp_reward) * xp_bonus)))
 	if randf() < CARD_CHANCE:
@@ -460,7 +460,7 @@ func spare(p: Player) -> bool:
 	Game.hp = 1.0
 	p.invuln = 3.0
 	Game.hooded["spared"] = int(Game.hooded.get("spared", 0)) + 1
-	_say("Not yet. Climb.")
+	_speak("Not yet. Climb.")
 	Game.toast.emit("The hooded figure takes %d gold and leaves you standing." % taken, Color(1.0, 0.6, 0.55))
 	Game.save_game()
 	Game.changed.emit()

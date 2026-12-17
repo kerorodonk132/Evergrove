@@ -180,6 +180,36 @@ func run_ghost(jobs: Array, from: int, to: int, count: int, step: int = 10) -> v
 	get_tree().quit(0)
 
 
+## "hooded": a good player against the hooded figure on floors from..to,
+## `count` fights each, alone and with 2 companions in turn. Each job keeps
+## its journal from fight to fight (only the character is reset), so the
+## first fights meet him with no answers and later ones with the answers that
+## job's habits earn, as a real climb would.
+var hooded_test := false
+var _hooded: HoodedFigure = null
+var _spared0 := 0
+
+
+func run_hooded(jobs: Array, from: int, to: int, count: int, step: int = 25) -> void:
+	hooded_test = true
+	for j in jobs:
+		var journal := {}
+		for f in range(from, to + 1, step):
+			for i in count:
+				var mode := "solo" if i % 2 == 0 else "party"
+				style = "good"
+				rng.seed = hash([str(j), f, i, "hooded"])
+				_keep_journal = journal
+				await _fight(str(j), f, mode)
+				journal = Game.journal.duplicate(true)
+	print("BANNERSIM DONE")
+	get_tree().quit(0)
+
+
+var _keep_journal := {}
+var _answers: Array = []
+
+
 ## "fieldboss": a typical character for each floor in FB_FLOORS (its level
 ## and planned gear) against each field boss, `count` fights per boss: good and
 ## casual players, alone and with 2 companions, in turn. The field's other
@@ -293,6 +323,9 @@ func _setup(job: String, f: int, mode: String) -> void:
 		Game.party = pool
 	Game.tower_floor = f
 	Game.tower_route = 1
+	if hooded_test:
+		Game.journal = _keep_journal.duplicate(true)
+		Game.rebirth_active = true
 	var d := Game.derived()
 	Game.hp = d["max_hp"]
 	Game.sp = d["max_sp"]
@@ -330,6 +363,17 @@ func _fight(job: String, f: int, mode: String) -> void:
 		main.map.cleared = true
 		await get_tree().physics_frame
 		_ghost = main.map.spawn_ghost({"life": 1, "floor": f, "job": job, "level": Game.level, "gold": 0})
+	if hooded_test:
+		# Only him: clear the floor, then he turns up a little way off.
+		for n in get_tree().get_nodes_in_group("enemies"):
+			(n as Node).queue_free()
+		Game.rivals.clear()
+		main.map.cleared = true
+		await get_tree().physics_frame
+		_hooded = main.map.spawn_hooded()
+		_hooded.global_position = main.player.global_position + Vector2(0.0, -380.0)
+		_spared0 = int(Game.hooded.get("spared", 0))
+		_answers = _hooded.counters.duplicate()
 	var p: Player = main.player
 	p.hp = p.max_hp
 	p.sp = p.max_sp
@@ -437,10 +481,17 @@ func _fight(job: String, f: int, mode: String) -> void:
 			if _ghost == null or not is_instance_valid(_ghost) or _ghost.is_dead:
 				result = "won"
 				break
+		elif hooded_test:
+			if int(Game.hooded.get("spared", 0)) > _spared0:
+				result = "spared"
+				break
+			if _hooded == null or not is_instance_valid(_hooded) or _hooded.is_dead:
+				result = "won"
+				break
 		elif banner and Game.rivals_alive() == 0 or not banner and main.map.cleared:
 			result = "won"
 			break
-		if t >= (FB_TIME_CAP if field_test != "" else time_cap if banner or ghost_test else FLOOR_TIME_CAP):
+		if t >= (FB_TIME_CAP if field_test != "" else time_cap if banner or ghost_test or hooded_test else FLOOR_TIME_CAP):
 			break
 	Game.touch_move = Vector2.ZERO
 	var spots := {}
@@ -468,13 +519,23 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var ghost_left := 0.0
 	if ghost_test and _ghost != null and is_instance_valid(_ghost) and not _ghost.is_dead:
 		ghost_left = snappedf(_ghost.hp / _ghost.max_hp, 0.01)
+	var hooded_info := {}
+	if hooded_test:
+		var sc := Journal.scores()
+		for k in sc.keys():
+			sc[k] = snappedf(float(sc[k]), 0.01)
+		hooded_info = {"answers": _answers, "scores": sc,
+			"left_hp": snappedf(_hooded.hp / _hooded.max_hp, 0.01) if _hooded != null and is_instance_valid(_hooded) and not _hooded.is_dead else 0.0,
+			"he_dodged": Rival.dodges}
+		if _hooded != null and is_instance_valid(_hooded):
+			_hooded.queue_free()
 	var boss_left := 0.0
 	var boss_hp := _boss_hp
 	if field_test != "" and _boss != null and is_instance_valid(_boss):
 		if not _boss.is_dead:
 			boss_left = snappedf(_boss.hp / _boss.max_hp, 0.01)
 	var line := {
-		"ghost_left": ghost_left, "boss": field_test, "boss_left": boss_left, "boss_first": snappedf(boss_first, 0.1), "boss_hp": int(boss_hp), "player_hp": int(p.max_hp) if is_instance_valid(p) else 0,
+		"ghost_left": ghost_left, "hooded": hooded_info, "boss": field_test, "boss_left": boss_left, "boss_first": snappedf(boss_first, 0.1), "boss_hp": int(boss_hp), "player_hp": int(p.max_hp) if is_instance_valid(p) else 0,
 		"ilse_down": snappedf(ilse_down, 0.1), "dodges": Rival.dodges, "wren_blind": snappedf(Rival.blind_time, 0.1),
 		"alone": snappedf(alone_time, 0.1), "tactics": tactic_time, "exits": exits, "change": main.last_change, "roles": per_role, "spots": spots, "stuck": stuck,
 		"job": job, "floor": f, "mode": mode, "style": style, "result": result, "gear": "items",
