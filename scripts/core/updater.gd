@@ -82,6 +82,7 @@ static func can_self_update() -> bool:
 
 func check() -> void:
 	local_build = read_local_build()
+	_clear_leftovers()
 	if Edition.FULL or local_build <= 0 or platform_asset() == "" or OS.has_feature("web"):
 		return
 	_http = HTTPRequest.new()
@@ -201,6 +202,16 @@ func _unpack(zip_path: String, out_dir: String) -> String:
 			found = true
 	z.close()
 	return "" if found else "the zip has no %s" % _main_file()
+
+
+## Removes the downloaded zip and unpacked files from an earlier update, which
+## are already installed (or no longer wanted) by the time the game starts again.
+func _clear_leftovers() -> void:
+	var base := ProjectSettings.globalize_path(DIR)
+	if not DirAccess.dir_exists_absolute(base):
+		return
+	DirAccess.remove_absolute(base.path_join("update.zip"))
+	_wipe(base.path_join("new"))
 
 
 func _wipe(dir: String) -> void:
