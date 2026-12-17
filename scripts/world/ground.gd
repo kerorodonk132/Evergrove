@@ -3,6 +3,7 @@ extends Node2D
 ## Draws the floor of a map: base colour, paths, plazas and small decorations.
 ## The hundreds of grass tufts, flowers and patches are baked into BakedMesh
 ## chunks, so each chunk is one draw call and chunks off screen are skipped.
+## Paths and plazas are baked too (one draw call for all of them).
 
 ## Size of one decoration chunk, in pixels.
 const CHUNK := 512.0
@@ -31,6 +32,7 @@ func _bake() -> void:
 	base.add_rect(bounds.grow(400.0), base_color.darkened(0.35))
 	base.add_rect(bounds, base_color)
 	add_child(base)
+	_bake_roads()
 	var under := {}
 	var over := {}
 	for d in decos:
@@ -52,6 +54,36 @@ func _bake() -> void:
 				var a := TAU * float(i) / 5.0
 				f.add_ellipse(pos + Vector2.from_angle(a) * 2.6 * sz, 2.0 * sz, 2.0 * sz, col, 8)
 			f.add_ellipse(pos, 1.6 * sz, 1.6 * sz, Color(1.0, 0.92, 0.4), 8)
+
+
+## Paths (a darker edge, then the path, round at every bend) and plazas
+## (a rim, the stone, three faint rings), all in one mesh.
+func _bake_roads() -> void:
+	if paths.is_empty() and plazas.is_empty():
+		return
+	var m := BakedMesh.new()
+	m.name = "Roads"
+	m.z_index = 0
+	for p in paths:
+		var pts: PackedVector2Array = p[0]
+		var w: float = p[1]
+		var c: Color = p[2]
+		for layer in [[w + 8.0, c.darkened(0.12)], [w, c]]:
+			var lw: float = layer[0]
+			var lc: Color = layer[1]
+			for i in range(pts.size() - 1):
+				m.add_line(pts[i], pts[i + 1], lw, lc)
+			for pt in pts:
+				m.add_ellipse(pt, lw * 0.5, lw * 0.5, lc, 24)
+	for pl in plazas:
+		var center: Vector2 = pl[0]
+		var r: float = pl[1]
+		var pc: Color = pl[2]
+		m.add_ellipse(center, r + 6.0, r + 6.0, pc.darkened(0.15), 72)
+		m.add_ellipse(center, r, r, pc, 72)
+		for i in 3:
+			m.add_ring(center, r * (0.35 + 0.22 * float(i)), 2.0, pc.darkened(0.07), 64)
+	add_child(m)
 
 
 func _chunk(layer: Dictionary, key: Vector2i, z: int) -> BakedMesh:
@@ -85,24 +117,3 @@ func scatter_decor(rng: RandomNumberGenerator, count: int, flower_colors: Array)
 			decos.append(["flower", pos, rng.randf_range(0.8, 1.2), fc])
 		else:
 			decos.append(["patch", pos, rng.randf_range(20.0, 60.0), base_color.lightened(0.06)])
-
-
-func _draw() -> void:
-	for p in paths:
-		var pts: PackedVector2Array = p[0]
-		var w: float = p[1]
-		var c: Color = p[2]
-		draw_polyline(pts, c.darkened(0.12), w + 8.0, true)
-		for pt in pts:
-			draw_circle(pt, (w + 8.0) * 0.5, c.darkened(0.12))
-		draw_polyline(pts, c, w, true)
-		for pt in pts:
-			draw_circle(pt, w * 0.5, c)
-	for pl in plazas:
-		var center: Vector2 = pl[0]
-		var r: float = pl[1]
-		var pc: Color = pl[2]
-		draw_circle(center, r + 6.0, pc.darkened(0.15))
-		draw_circle(center, r, pc)
-		for i in 3:
-			draw_arc(center, r * (0.35 + 0.22 * float(i)), 0.0, TAU, 48, pc.darkened(0.07), 2.0, true)

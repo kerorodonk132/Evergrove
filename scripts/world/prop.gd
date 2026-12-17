@@ -336,21 +336,25 @@ func _draw_town_piece() -> void:
 			draw_polyline(shield, o, 2.0, true)
 			draw_line(Vector2(0.0, -112.0), Vector2(0.0, -78.0), Color(0.95, 0.85, 0.4), 3.0)
 			draw_line(Vector2(-8.0, -104.0), Vector2(8.0, -104.0), Color(0.95, 0.85, 0.4), 3.0)
-			for wx in [-88.0, 62.0]:
-				var x: float = wx
-				draw_rect(Rect2(x, -96.0, 26.0, 30.0), Color(0.55, 0.8, 1.0))
-				draw_rect(Rect2(x, -96.0, 26.0, 30.0), o, false, 2.0)
-			# A flag on each side, swaying.
+			draw_rect(Rect2(-88.0, -96.0, 26.0, 30.0), Color(0.55, 0.8, 1.0))
+			draw_rect(Rect2(62.0, -96.0, 26.0, 30.0), Color(0.55, 0.8, 1.0))
+			draw_rect(Rect2(-88.0, -96.0, 26.0, 30.0), o, false, 2.0)
+			draw_rect(Rect2(62.0, -96.0, 26.0, 30.0), o, false, 2.0)
+			# A flag on each side, swaying (poles, then cloth, then edges).
+			var flags: Array = []
 			for side in [-1.0, 1.0]:
 				var px: float = 128.0 * side
 				draw_line(Vector2(px, 0.0), Vector2(px, -150.0), o, 5.0)
 				draw_line(Vector2(px, 0.0), Vector2(px, -150.0), Color(0.45, 0.38, 0.32), 3.0)
 				var wave := sin(t * 2.6 + side) * 4.0
-				var flag := PackedVector2Array([Vector2(px, -148.0), Vector2(px + 34.0 * side, -142.0 + wave), Vector2(px + 34.0 * side, -112.0 + wave), Vector2(px, -116.0)])
-				draw_colored_polygon(flag, Color(0.25, 0.4, 0.8))
-				flag.append(flag[0])
-				draw_polyline(flag, o, 2.0, true)
-				draw_circle(Vector2(px + 16.0 * side, -130.0 + wave * 0.5), 5.0, Color(0.95, 0.85, 0.4))
+				flags.append([PackedVector2Array([Vector2(px, -148.0), Vector2(px + 34.0 * side, -142.0 + wave), Vector2(px + 34.0 * side, -112.0 + wave), Vector2(px, -116.0)]), Vector2(px + 16.0 * side, -130.0 + wave * 0.5)])
+			for f in flags:
+				draw_colored_polygon(f[0], Color(0.25, 0.4, 0.8))
+				draw_circle(f[1], 5.0, Color(0.95, 0.85, 0.4))
+			for f in flags:
+				var edge: PackedVector2Array = (f[0] as PackedVector2Array).duplicate()
+				edge.append(edge[0])
+				draw_polyline(edge, o, 2.0, true)
 		"dummy":
 			var lean := sin(t * 1.3 + seed_value * 5.0) * 0.06
 			DrawUtil.shadow(self, Vector2(0.0, 4.0), 14.0)
@@ -374,7 +378,9 @@ func _draw_town_piece() -> void:
 			for k in 4:
 				var hx := -60.0 + 38.0 * float(k)
 				draw_line(Vector2(hx, -112.0), Vector2(hx, -92.0), Color(0.4, 0.3, 0.2), 1.5)
-				draw_circle(Vector2(hx, -90.0 + sin(t * 1.5 + float(k)) * 1.2), 5.0, Color(0.4, 0.65, 0.3) if k % 2 == 0 else Color(0.85, 0.75, 0.35))
+			for k in 4:
+				var hx2 := -60.0 + 38.0 * float(k)
+				draw_circle(Vector2(hx2, -90.0 + sin(t * 1.5 + float(k)) * 1.2), 5.0, Color(0.4, 0.65, 0.3) if k % 2 == 0 else Color(0.85, 0.75, 0.35))
 			for k in 6:
 				var col := Color(0.95, 0.55, 0.25) if k % 2 == 0 else Color(1.0, 0.95, 0.88)
 				draw_rect(Rect2(-92.0 + float(k) * 30.7, -132.0, 30.7, 20.0), col)
@@ -404,12 +410,19 @@ func _draw_town_piece() -> void:
 			roof.append(roof[0])
 			draw_polyline(roof, o, 2.0, true)
 			var notes := [Vector2(-34.0, -72.0), Vector2(-10.0, -70.0), Vector2(14.0, -73.0), Vector2(-24.0, -52.0), Vector2(2.0, -50.0), Vector2(26.0, -52.0)]
+			# Papers, then their edges, then the pins: like shapes drawn together
+			# batch into fewer draw calls.
+			var rects: Array = []
 			for k in notes.size():
 				var npos: Vector2 = notes[k]
 				var flutter := sin(t * 3.0 + float(k) * 1.7) * 1.2
-				draw_rect(Rect2(npos.x, npos.y + flutter * 0.3, 18.0, 16.0 + flutter), Color(0.98, 0.95, 0.86))
-				draw_rect(Rect2(npos.x, npos.y + flutter * 0.3, 18.0, 16.0 + flutter), o, false, 1.0)
-				draw_circle(npos + Vector2(9.0, 1.0), 1.6, Color(0.85, 0.2, 0.2))
+				rects.append(Rect2(npos.x, npos.y + flutter * 0.3, 18.0, 16.0 + flutter))
+			for r in rects:
+				draw_rect(r, Color(0.98, 0.95, 0.86))
+			for r in rects:
+				draw_rect(r, o, false, 1.0)
+			for k in notes.size():
+				draw_circle((notes[k] as Vector2) + Vector2(9.0, 1.0), 1.6, Color(0.85, 0.2, 0.2))
 			# A wanted poster with a mochi on it.
 			draw_rect(Rect2(40.0, -62.0, 22.0, 28.0), Color(0.98, 0.9, 0.7))
 			draw_rect(Rect2(40.0, -62.0, 22.0, 28.0), Color(0.75, 0.2, 0.2), false, 2.0)
@@ -473,7 +486,9 @@ func _draw_town_piece() -> void:
 			draw_rect(Rect2(-46.0, -66.0, 92.0, 16.0), o, false, 2.0)
 			var fruit := [Color(0.95, 0.75, 0.2), Color(0.9, 0.3, 0.25), Color(0.6, 0.35, 0.65), Color(0.55, 0.8, 0.3)]
 			for i in 6:
-				DrawUtil.circle_outlined(self, Vector2(-28.0 + 11.0 * float(i), -44.0 - float(i % 2) * 4.0), 5.5, fruit[i % fruit.size()])
+				draw_circle(Vector2(-28.0 + 11.0 * float(i), -44.0 - float(i % 2) * 4.0), 5.5, fruit[i % fruit.size()])
+			for i in 6:
+				draw_arc(Vector2(-28.0 + 11.0 * float(i), -44.0 - float(i % 2) * 4.0), 5.5, 0.0, TAU, 16, o, 2.0, true)
 
 
 func _draw_house() -> void:

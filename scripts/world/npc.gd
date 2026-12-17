@@ -10,6 +10,9 @@ var highlight := false
 var anim := 0.0
 var has_news := false
 var hide_body := false
+## Names show when you're this close (each label costs two draw calls, and a
+## busy town has a dozen people in view).
+const NAME_RANGE := 260.0
 
 
 func _ready() -> void:
@@ -29,9 +32,15 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _player_near() -> bool:
+	var p := get_tree().get_first_node_in_group("player") as Node2D
+	return p == null or p.global_position.distance_to(global_position) < NAME_RANGE
+
+
 func _draw() -> void:
 	if hide_body:
-		DrawUtil.label(self, Vector2(0.0, -96.0), display_name, 12, Color(1.0, 0.95, 0.75))
+		if highlight or _player_near():
+			DrawUtil.label(self, Vector2(0.0, -96.0), display_name, 12, Color(1.0, 0.95, 0.75))
 		if highlight:
 			var p := "Tap TALK" if Game.use_touch else "[E] Look"
 			DrawUtil.label(self, Vector2(0.0, 30.0), p, 12, Color(1.0, 1.0, 1.0))
@@ -51,7 +60,8 @@ func _draw() -> void:
 	draw_arc(head, 10.3, PI, TAU, 16, DrawUtil.OUTLINE, 2.0, true)
 	DrawUtil.ellipse(self, head + Vector2(-3.4, 1.0), 1.5, 2.3, DrawUtil.OUTLINE)
 	DrawUtil.ellipse(self, head + Vector2(3.4, 1.0), 1.5, 2.3, DrawUtil.OUTLINE)
-	DrawUtil.label(self, Vector2(0.0, -30.0), display_name, 12, Color(1.0, 0.95, 0.75))
+	if highlight or _player_near():
+		DrawUtil.label(self, Vector2(0.0, -30.0), display_name, 12, Color(1.0, 0.95, 0.75))
 	if has_news:
 		var y := -48.0 + sin(anim * 4.0) * 2.0
 		DrawUtil.label(self, Vector2(0.0, y), "!", 22, Color(1.0, 0.85, 0.3))

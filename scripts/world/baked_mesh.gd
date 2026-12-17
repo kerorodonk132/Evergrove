@@ -21,6 +21,17 @@ func add_ellipse(center: Vector2, rx: float, ry: float, color: Color, segments: 
 		indices.append(base + i + 1)
 
 
+## A ring (circle outline) of the given width.
+func add_ring(center: Vector2, r: float, width: float, color: Color, segments: int = 48) -> void:
+	for i in segments:
+		var a0 := TAU * float(i) / float(segments)
+		var a1 := TAU * float(i + 1) / float(segments)
+		var d0 := Vector2(cos(a0), sin(a0))
+		var d1 := Vector2(cos(a1), sin(a1))
+		var h := width * 0.5
+		_add_quad(center + d0 * (r - h), center + d1 * (r - h), center + d1 * (r + h), center + d0 * (r + h), color)
+
+
 func add_line(from: Vector2, to: Vector2, width: float, color: Color) -> void:
 	var side := (to - from).orthogonal().normalized() * width * 0.5
 	_add_quad(from + side, to + side, to - side, from - side, color)
