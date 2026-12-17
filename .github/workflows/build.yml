@@ -192,6 +192,41 @@ jobs:
   # Android APK, built in its own job so a problem here never blocks the PC builds.
   # Signed with tools/test-signing.keystore: a TEST key (password "android"), fine for
   # playing and sharing, but make a private release key before publishing on Google Play.
+  # The self-updater on a real Windows machine: this build's Windows game
+  # downloads the latest published release, swaps itself out and restarts.
+  windows-update-test:
+    needs: export
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: thistlewake-windows
+          path: wintest
+      - name: Self-update test (Windows)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          URL=$(gh api "repos/$REPO/releases/latest" --jq '.assets[] | select(.name=="Thistlewake-windows.zip") | .browser_download_url' || true)
+          if [ -z "$URL" ]; then echo "::warning::No published Windows build to update to; skipping."; exit 0; fi
+          BEFORE=$(md5sum wintest/Thistlewake.exe | cut -d' ' -f1)
+          timeout 240 ./wintest/Thistlewake.console.exe --headless -- --update-selftest "url=$URL" 2>&1 | tee selftest.log || true
+          DONE="$APPDATA/Godot/app_userdata/Thistlewake Demo/update/applied.txt"
+          for i in $(seq 1 90); do
+            [ -f "$DONE" ] && break
+            sleep 1
+          done
+          sleep 3
+          AFTER=$(md5sum wintest/Thistlewake.exe | cut -d' ' -f1)
+          ls -la wintest "$APPDATA/Godot/app_userdata/Thistlewake Demo/update" || true
+          grep -q "UPDATE SELFTEST download true" selftest.log || { echo "::error::The update didn't download and unpack on Windows."; exit 1; }
+          [ -f "$DONE" ] || { echo "::error::The Windows update script didn't run."; exit 1; }
+          [ "$BEFORE" != "$AFTER" ] || { echo "::error::The Windows game wasn't replaced."; exit 1; }
+          echo "Windows self-update OK: replaced."
+
   android:
     needs: full-draft
     if: ${{ !failure() && !cancelled() }}
@@ -283,7 +318,7 @@ jobs:
   # The game checks the latest release at start and offers the download.
   # Players can only download it while the repository is public.
   release:
-    needs: [export, android]
+    needs: [export, android, windows-update-test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

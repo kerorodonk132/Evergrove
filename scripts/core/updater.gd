@@ -223,6 +223,8 @@ func install_and_restart() -> void:
 	var game_dir := exe.get_base_dir()
 	var new_dir := ProjectSettings.globalize_path(DIR.path_join("new"))
 	var log_path := ProjectSettings.globalize_path(DIR.path_join("restart.log"))
+	# The script notes when it has copied the files (for the build's test).
+	var done_path := ProjectSettings.globalize_path(DIR.path_join("applied.txt"))
 	var pid := OS.get_process_id()
 	var args := " ".join(restart_args)
 	if OS.has_feature("windows"):
@@ -236,8 +238,9 @@ func install_and_restart() -> void:
 			"tasklist /FI \"PID eq %d\" 2>NUL | find \"%d\" >NUL" % [pid, pid],
 			# (ping, not timeout: timeout refuses to run without a console)
 			"if not errorlevel 1 (ping -n 2 127.0.0.1 >NUL & goto wait)",
-			"xcopy \"%s\\*\" \"%s\" /E /Y /Q /I >NUL" % [w_new, w_game],
+			"xcopy \"%s\\*\" \"%s\" /E /Y /Q /I /C >NUL" % [w_new, w_game],
 			"if /I not \"%s\"==\"%s\\%s\" copy /Y \"%s\\%s\" \"%s\" >NUL" % [w_exe, w_game, _main_file(), w_new, _main_file(), w_exe],
+			"echo applied> \"%s\"" % done_path.replace("/", "\\"),
 			"start \"\" \"%s\" %s" % [w_exe, args],
 		])
 		var f := FileAccess.open(bat, FileAccess.WRITE)
@@ -252,6 +255,7 @@ func install_and_restart() -> void:
 			"cp -rf '%s'/. '%s'/" % [new_dir, game_dir],
 			"[ '%s' != '%s/%s' ] && cp -f '%s/%s' '%s'" % [exe, game_dir, _main_file(), new_dir, _main_file(), exe],
 			"chmod +x '%s'" % exe,
+			"echo applied > '%s'" % done_path,
 			"'%s' %s > '%s' 2>&1 &" % [exe, args, log_path],
 		])
 		var f := FileAccess.open(sh, FileAccess.WRITE)
