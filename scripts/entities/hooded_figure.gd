@@ -501,8 +501,9 @@ func _draw() -> void:
 	var hood := PackedVector2Array()
 	for i in 17:
 		var a := PI * 0.85 + PI * 1.3 * float(i) / 16.0
-		hood.append(head + Vector2(cos(a) * 11.5, sin(a) * 12.5))
-	hood.append(head + Vector2(0.0, -15.5))
+		# Rounded, with a slight point at the top.
+		var peak := 3.5 * pow(maxf(0.0, -sin(a)), 8.0)
+		hood.append(head + Vector2(cos(a) * 11.5, sin(a) * 12.5 - peak))
 	draw_colored_polygon(hood, c.lightened(0.06))
 	var hood_edge := hood.duplicate()
 	hood_edge.append(hood[0])
