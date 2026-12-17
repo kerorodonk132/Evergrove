@@ -41,7 +41,7 @@ jobs:
             printf '%s\n' "$NOTES"
           } > notes.txt
           gh release create "full-build-$BUILD" --draft --repo "$REPO" \
-            --title "Thistlewake v0.15.0 FULL (build $BUILD)" --notes-file notes.txt
+            --title "Thistlewake v0.16.0 FULL (build $BUILD)" --notes-file notes.txt
           # Keep only the 3 newest full-game drafts.
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
             -q '.[] | select(.isDraft) | .tagName' | grep '^full-build-' | sort -t- -k3 -n -r | tail -n +4 | \
@@ -90,7 +90,7 @@ jobs:
           timeout 60 ./build/linux/Thistlewake.x86_64 --headless -- --edition-check 2>&1 | tee edition.log || true
           grep -q "EDITION demo top floor 50" edition.log || { echo "::error::The demo export isn't the demo."; exit 1; }
           timeout 60 ./build/linux/Thistlewake.x86_64 --headless -- --audio-check 2>&1 | tee audio.log || true
-          grep -q "AUDIO CHECK 20/20" audio.log || { echo "::error::The exported game is missing audio files."; exit 1; }
+          awk '/AUDIO CHECK/ { split($3, n, "/"); if (n[1] == n[2] && n[1] > 0) ok = 1 } END { exit !ok }' audio.log || { echo "::error::The exported game is missing audio files."; exit 1; }
 
       # Plays through the whole demo without a screen and fails on any script error.
       - name: Smoke test
@@ -213,7 +213,7 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.15.0 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.16.0 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
           mkdir -p build/android full
           touch build/.gdignore full/.gdignore
@@ -285,7 +285,7 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.15.0 (build $BUILD)" --notes-file notes.txt --latest
+            --repo "$REPO" --title "Thistlewake v0.16.0 (build $BUILD)" --notes-file notes.txt --latest
           # Keep only the 5 newest public demo builds (the full-game drafts are
           # trimmed by the full-draft job).
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \

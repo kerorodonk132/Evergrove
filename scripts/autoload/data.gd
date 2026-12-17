@@ -469,15 +469,15 @@ var COMPANIONS := {
 	"brann": {"name": "Brann", "role": "tank", "title": "Shield knight",
 		"desc": "Charges in, and every 8 s shouts \"Over here!\" to pull nearby monsters onto himself.",
 		"hp_mult": 1.3, "def_mult": 1.4, "atk_mult": 0.45, "attack_cd": 1.0, "range": 0.0,
-		"color": Color(0.72, 0.75, 0.82), "accent": Color(0.3, 0.45, 0.85), "npc_pos": Vector2(880.0, 420.0), "hair": Color(0.4, 0.26, 0.16)},
+		"color": Color(0.72, 0.75, 0.82), "accent": Color(0.3, 0.45, 0.85), "npc_pos": Vector2(470.0, 380.0), "hair": Color(0.4, 0.26, 0.16)},
 	"sena": {"name": "Sena", "role": "healer", "title": "Wandering cleric",
 		"desc": "Heals whoever is hurt most (20% of their max HP every 5 s) and throws small holy bolts.",
 		"hp_mult": 0.8, "def_mult": 0.9, "atk_mult": 0.25, "attack_cd": 1.4, "range": 260.0,
-		"color": Color(0.96, 0.94, 0.88), "accent": Color(0.95, 0.75, 0.3), "npc_pos": Vector2(440.0, 470.0), "hair": Color(0.95, 0.85, 0.55)},
+		"color": Color(0.96, 0.94, 0.88), "accent": Color(0.95, 0.75, 0.3), "npc_pos": Vector2(760.0, 340.0), "hair": Color(0.95, 0.85, 0.55)},
 	"kit": {"name": "Kit", "role": "archer", "title": "Forest scout",
 		"desc": "Shoots from a distance and fires a 3-arrow volley every 10 s.",
 		"hp_mult": 0.75, "def_mult": 0.8, "atk_mult": 0.6, "attack_cd": 0.9, "range": 320.0,
-		"color": Color(0.45, 0.62, 0.38), "accent": Color(0.55, 0.36, 0.2), "npc_pos": Vector2(860.0, 810.0), "hair": Color(0.55, 0.32, 0.18)},
+		"color": Color(0.45, 0.62, 0.38), "accent": Color(0.55, 0.36, 0.2), "npc_pos": Vector2(880.0, 560.0), "hair": Color(0.55, 0.32, 0.18)},
 }
 const COMPANION_ORDER := ["brann", "sena", "kit"]
 

@@ -43,7 +43,19 @@ func _ready() -> void:
 			rb.size = (Vector2(40.0, 26.0) if kind == "sandstone" else Vector2(58.0, 18.0)) * size
 			cs.shape = rb
 			cs.position = Vector2(0.0, -8.0 * size)
-		"stall", "anvil", "statue", "sign":
+		"guildhall", "kitchen", "forge", "board", "rack", "crates":
+			# The town's work places (see _draw_town_piece).
+			var rt := RectangleShape2D.new()
+			var sz: Vector2 = {"guildhall": Vector2(230.0, 70.0), "kitchen": Vector2(170.0, 50.0), "forge": Vector2(110.0, 50.0),
+				"board": Vector2(90.0, 16.0), "rack": Vector2(50.0, 14.0), "crates": Vector2(34.0, 22.0)}[kind]
+			rt.size = sz * size
+			cs.shape = rt
+			cs.position = Vector2(0.0, -sz.y * 0.5 * size)
+		"dummy", "barrel":
+			var cd := CircleShape2D.new()
+			cd.radius = (10.0 if kind == "dummy" else 11.0) * size
+			cs.shape = cd
+		"stall", "fruitstall", "anvil", "statue", "sign":
 			var r2 := RectangleShape2D.new()
 			r2.size = Vector2(60.0, 26.0) * size
 			if kind == "sign":
@@ -55,7 +67,7 @@ func _ready() -> void:
 			c4.radius = 12.0
 			cs.shape = c4
 	add_child(cs)
-	set_process(kind in ["fountain", "anvil", "lavarock", "banner", "crystal", "cog"])
+	set_process(kind in ["fountain", "anvil", "lavarock", "banner", "crystal", "cog", "house", "guildhall", "kitchen", "forge", "board", "dummy"])
 
 
 func _process(_delta: float) -> void:
@@ -122,6 +134,14 @@ func _draw() -> void:
 			draw_rect(Rect2(-7.0, -60.0, 14.0, 46.0), Color(0.7, 0.7, 0.75))
 			draw_rect(Rect2(-7.0, -60.0, 14.0, 46.0), o, false, 2.0)
 			DrawUtil.circle_outlined(self, Vector2(0.0, -64.0), 11.0, Color(0.55, 0.85, 1.0))
+			# Water arcing out of the top into the basin.
+			for i in 8:
+				var a := TAU * float(i) / 8.0
+				var reach := Vector2(cos(a) * 34.0, sin(a) * 20.0)
+				for k in 4:
+					var u := fposmod(t * 1.4 + float(k) * 0.25 + float(i) * 0.07, 1.0)
+					var pos := Vector2(0.0, -68.0) + reach * u + Vector2(0.0, -26.0 * sin(u * PI) + 54.0 * u * u)
+					draw_circle(pos, 2.2, Color(0.75, 0.92, 1.0, 0.85 * (1.0 - u * 0.5)))
 		"stall":
 			draw_rect(Rect2(-40.0, -40.0, 80.0, 40.0), Color(0.62, 0.42, 0.25))
 			draw_rect(Rect2(-40.0, -40.0, 80.0, 40.0), o, false, 2.0)
@@ -149,6 +169,8 @@ func _draw() -> void:
 			draw_rect(Rect2(-3.0, -26.0, 6.0, 26.0), Color(0.5, 0.33, 0.2))
 			draw_rect(Rect2(-26.0, -44.0, 52.0, 22.0), Color(0.78, 0.6, 0.38))
 			draw_rect(Rect2(-26.0, -44.0, 52.0, 22.0), o, false, 2.0)
+		"guildhall", "kitchen", "forge", "board", "rack", "crates", "dummy", "barrel", "fruitstall":
+			_draw_town_piece()
 		_:
 			_draw_biome_piece()
 
@@ -278,24 +300,226 @@ func _draw_biome_piece() -> void:
 			draw_line(Vector2(10.0, -70.0) * s, Vector2(22.0, -66.0 + wave) * s, Color(0.85, 0.85, 0.88), 2.0)
 
 
+## Little puffs of smoke rising from a chimney top at `top`.
+func _draw_smoke(top: Vector2, t: float, col: Color) -> void:
+	for k in 4:
+		var u := fposmod(t * 0.35 + float(k) * 0.25 + seed_value, 1.0)
+		var pos := top + Vector2(sin(u * 5.0 + seed_value * 9.0) * 8.0 + u * 14.0, -u * 70.0)
+		draw_circle(pos, 5.0 + u * 9.0, Color(col.r, col.g, col.b, 0.5 * (1.0 - u)))
+
+
+## The town's work places: Lio's guild hall, Hana's kitchen, Gaspar's forge,
+## Odo's notice board, and the bits around them.
+func _draw_town_piece() -> void:
+	var o := DrawUtil.OUTLINE
+	var s := size
+	var t := float(Time.get_ticks_msec()) * 0.001
+	match kind:
+		"guildhall":
+			DrawUtil.shadow(self, Vector2(0.0, 2.0), 125.0 * s)
+			var stone := Color(0.72, 0.7, 0.68)
+			draw_rect(Rect2(-115.0, -125.0, 230.0, 125.0), stone)
+			for row in 4:
+				draw_line(Vector2(-115.0, -30.0 * float(row + 1)), Vector2(115.0, -30.0 * float(row + 1)), Color(0.6, 0.58, 0.56), 1.5)
+			draw_rect(Rect2(-115.0, -125.0, 230.0, 125.0), o, false, 2.0)
+			var roof := PackedVector2Array([Vector2(-132.0, -118.0), Vector2(-95.0, -190.0), Vector2(95.0, -190.0), Vector2(132.0, -118.0)])
+			draw_colored_polygon(roof, Color(0.3, 0.36, 0.5))
+			roof.append(roof[0])
+			draw_polyline(roof, o, 2.5, true)
+			# Double door and the guild's crest (sword over shield).
+			draw_rect(Rect2(-26.0, -62.0, 52.0, 62.0), Color(0.45, 0.28, 0.18))
+			draw_line(Vector2(0.0, -62.0), Vector2(0.0, 0.0), o, 2.0)
+			draw_rect(Rect2(-26.0, -62.0, 52.0, 62.0), o, false, 2.0)
+			var shield := PackedVector2Array([Vector2(-14.0, -104.0), Vector2(14.0, -104.0), Vector2(14.0, -88.0), Vector2(0.0, -76.0), Vector2(-14.0, -88.0)])
+			draw_colored_polygon(shield, Color(0.25, 0.4, 0.8))
+			shield.append(shield[0])
+			draw_polyline(shield, o, 2.0, true)
+			draw_line(Vector2(0.0, -112.0), Vector2(0.0, -78.0), Color(0.95, 0.85, 0.4), 3.0)
+			draw_line(Vector2(-8.0, -104.0), Vector2(8.0, -104.0), Color(0.95, 0.85, 0.4), 3.0)
+			draw_rect(Rect2(-88.0, -96.0, 26.0, 30.0), Color(0.55, 0.8, 1.0))
+			draw_rect(Rect2(62.0, -96.0, 26.0, 30.0), Color(0.55, 0.8, 1.0))
+			draw_rect(Rect2(-88.0, -96.0, 26.0, 30.0), o, false, 2.0)
+			draw_rect(Rect2(62.0, -96.0, 26.0, 30.0), o, false, 2.0)
+			# A flag on each side, swaying (poles, then cloth, then edges).
+			var flags: Array = []
+			for side in [-1.0, 1.0]:
+				var px: float = 128.0 * side
+				draw_line(Vector2(px, 0.0), Vector2(px, -150.0), o, 5.0)
+				draw_line(Vector2(px, 0.0), Vector2(px, -150.0), Color(0.45, 0.38, 0.32), 3.0)
+				var wave := sin(t * 2.6 + side) * 4.0
+				flags.append([PackedVector2Array([Vector2(px, -148.0), Vector2(px + 34.0 * side, -142.0 + wave), Vector2(px + 34.0 * side, -112.0 + wave), Vector2(px, -116.0)]), Vector2(px + 16.0 * side, -130.0 + wave * 0.5)])
+			for f in flags:
+				draw_colored_polygon(f[0], Color(0.25, 0.4, 0.8))
+				draw_circle(f[1], 5.0, Color(0.95, 0.85, 0.4))
+			for f in flags:
+				var edge: PackedVector2Array = (f[0] as PackedVector2Array).duplicate()
+				edge.append(edge[0])
+				draw_polyline(edge, o, 2.0, true)
+		"dummy":
+			var lean := sin(t * 1.3 + seed_value * 5.0) * 0.06
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 14.0)
+			draw_set_transform(Vector2.ZERO, lean, Vector2.ONE)
+			draw_line(Vector2(0.0, 2.0), Vector2(0.0, -56.0), o, 6.0)
+			draw_line(Vector2(0.0, 2.0), Vector2(0.0, -56.0), Color(0.5, 0.33, 0.2), 4.0)
+			draw_line(Vector2(-20.0, -38.0), Vector2(20.0, -38.0), o, 6.0)
+			draw_line(Vector2(-20.0, -38.0), Vector2(20.0, -38.0), Color(0.5, 0.33, 0.2), 4.0)
+			DrawUtil.ellipse_outlined(self, Vector2(0.0, -34.0), 13.0, 16.0, Color(0.88, 0.78, 0.45))
+			DrawUtil.circle_outlined(self, Vector2(0.0, -58.0), 10.0, Color(0.9, 0.8, 0.5))
+			draw_line(Vector2(-5.0, -60.0), Vector2(5.0, -54.0), Color(0.7, 0.2, 0.2), 2.0)
+			draw_line(Vector2(5.0, -60.0), Vector2(-5.0, -54.0), Color(0.7, 0.2, 0.2), 2.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"kitchen":
+			DrawUtil.shadow(self, Vector2(0.0, 2.0), 95.0 * s)
+			# Back wall of planks, a striped awning, the counter.
+			draw_rect(Rect2(-85.0, -110.0, 170.0, 80.0), Color(0.62, 0.44, 0.28))
+			for k in 6:
+				draw_line(Vector2(-85.0 + 28.0 * float(k + 1), -110.0), Vector2(-85.0 + 28.0 * float(k + 1), -30.0), Color(0.5, 0.35, 0.22), 1.5)
+			draw_rect(Rect2(-85.0, -110.0, 170.0, 80.0), o, false, 2.0)
+			for k in 4:
+				var hx := -60.0 + 38.0 * float(k)
+				draw_line(Vector2(hx, -112.0), Vector2(hx, -92.0), Color(0.4, 0.3, 0.2), 1.5)
+			for k in 4:
+				var hx2 := -60.0 + 38.0 * float(k)
+				draw_circle(Vector2(hx2, -90.0 + sin(t * 1.5 + float(k)) * 1.2), 5.0, Color(0.4, 0.65, 0.3) if k % 2 == 0 else Color(0.85, 0.75, 0.35))
+			for k in 6:
+				var col := Color(0.95, 0.55, 0.25) if k % 2 == 0 else Color(1.0, 0.95, 0.88)
+				draw_rect(Rect2(-92.0 + float(k) * 30.7, -132.0, 30.7, 20.0), col)
+			draw_rect(Rect2(-92.0, -132.0, 184.0, 20.0), o, false, 2.0)
+			draw_rect(Rect2(-80.0, -34.0, 160.0, 34.0), Color(0.75, 0.56, 0.36))
+			draw_rect(Rect2(-80.0, -34.0, 160.0, 34.0), o, false, 2.0)
+			DrawUtil.ellipse_outlined(self, Vector2(-50.0, -38.0), 14.0, 6.0, Color(0.95, 0.95, 0.92))
+			DrawUtil.circle_outlined(self, Vector2(-20.0, -42.0), 7.0, Color(0.9, 0.35, 0.3))
+			DrawUtil.circle_outlined(self, Vector2(-8.0, -42.0), 7.0, Color(0.55, 0.8, 0.35))
+			# The big pot on its fire, steaming.
+			var glow := 0.6 + 0.4 * sin(t * 9.0 + seed_value * 7.0)
+			draw_circle(Vector2(55.0, -6.0), 14.0, Color(1.0, 0.5, 0.2, 0.35 * glow))
+			draw_circle(Vector2(55.0, -6.0), 6.0, Color(1.0, 0.8, 0.3, glow))
+			DrawUtil.ellipse_outlined(self, Vector2(55.0, -30.0), 26.0, 18.0, Color(0.3, 0.3, 0.34))
+			DrawUtil.ellipse(self, Vector2(55.0, -40.0), 20.0, 6.0, Color(0.85, 0.6, 0.3))
+			_draw_smoke(Vector2(55.0, -46.0), t * 1.6, Color(1.0, 1.0, 1.0))
+		"board":
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), 50.0)
+			for px in [-38.0, 38.0]:
+				var x: float = px
+				draw_rect(Rect2(x - 4.0, -70.0, 8.0, 70.0), Color(0.5, 0.33, 0.2))
+				draw_rect(Rect2(x - 4.0, -70.0, 8.0, 70.0), o, false, 2.0)
+			draw_rect(Rect2(-48.0, -78.0, 96.0, 50.0), Color(0.68, 0.5, 0.32))
+			draw_rect(Rect2(-48.0, -78.0, 96.0, 50.0), o, false, 2.0)
+			var roof := PackedVector2Array([Vector2(-56.0, -78.0), Vector2(0.0, -98.0), Vector2(56.0, -78.0)])
+			draw_colored_polygon(roof, Color(0.55, 0.3, 0.22))
+			roof.append(roof[0])
+			draw_polyline(roof, o, 2.0, true)
+			var notes := [Vector2(-34.0, -72.0), Vector2(-10.0, -70.0), Vector2(14.0, -73.0), Vector2(-24.0, -52.0), Vector2(2.0, -50.0), Vector2(26.0, -52.0)]
+			# Papers, then their edges, then the pins: like shapes drawn together
+			# batch into fewer draw calls.
+			var rects: Array = []
+			for k in notes.size():
+				var npos: Vector2 = notes[k]
+				var flutter := sin(t * 3.0 + float(k) * 1.7) * 1.2
+				rects.append(Rect2(npos.x, npos.y + flutter * 0.3, 18.0, 16.0 + flutter))
+			for r in rects:
+				draw_rect(r, Color(0.98, 0.95, 0.86))
+			for r in rects:
+				draw_rect(r, o, false, 1.0)
+			for k in notes.size():
+				draw_circle((notes[k] as Vector2) + Vector2(9.0, 1.0), 1.6, Color(0.85, 0.2, 0.2))
+			# A wanted poster with a mochi on it.
+			draw_rect(Rect2(40.0, -62.0, 22.0, 28.0), Color(0.98, 0.9, 0.7))
+			draw_rect(Rect2(40.0, -62.0, 22.0, 28.0), Color(0.75, 0.2, 0.2), false, 2.0)
+			DrawUtil.ellipse(self, Vector2(51.0, -46.0), 7.0, 5.0, Color(0.56, 0.86, 0.45))
+			draw_circle(Vector2(48.5, -47.0), 1.2, o)
+			draw_circle(Vector2(53.5, -47.0), 1.2, o)
+		"forge":
+			DrawUtil.shadow(self, Vector2(0.0, 2.0), 66.0)
+			draw_rect(Rect2(-55.0, -70.0, 110.0, 70.0), Color(0.55, 0.52, 0.52))
+			for row in 3:
+				draw_line(Vector2(-55.0, -18.0 * float(row + 1)), Vector2(55.0, -18.0 * float(row + 1)), Color(0.45, 0.43, 0.43), 1.5)
+			draw_rect(Rect2(-55.0, -70.0, 110.0, 70.0), o, false, 2.0)
+			draw_rect(Rect2(10.0, -150.0, 30.0, 82.0), Color(0.5, 0.47, 0.47))
+			draw_rect(Rect2(10.0, -150.0, 30.0, 82.0), o, false, 2.0)
+			var flick := 0.7 + 0.3 * sin(t * 13.0) * sin(t * 7.3)
+			draw_rect(Rect2(-40.0, -46.0, 50.0, 34.0), Color(0.15, 0.1, 0.1))
+			draw_circle(Vector2(-15.0, -26.0), 24.0, Color(1.0, 0.45, 0.15, 0.3 * flick))
+			draw_circle(Vector2(-15.0, -22.0), 12.0, Color(1.0, 0.6, 0.2, 0.8 * flick))
+			draw_circle(Vector2(-15.0, -20.0), 6.0, Color(1.0, 0.9, 0.5, flick))
+			draw_rect(Rect2(-40.0, -46.0, 50.0, 34.0), o, false, 2.0)
+			for k in 5:
+				var u := fposmod(t * 0.9 + float(k) * 0.2, 1.0)
+				var sp := Vector2(-15.0 + sin(float(k) * 2.3 + u * 4.0) * 16.0, -44.0 - u * 40.0)
+				draw_circle(sp, 1.8, Color(1.0, 0.75, 0.3, 1.0 - u))
+			_draw_smoke(Vector2(25.0, -152.0), t, Color(0.55, 0.55, 0.58))
+		"rack":
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), 30.0)
+			draw_rect(Rect2(-25.0, -40.0, 50.0, 6.0), Color(0.5, 0.33, 0.2))
+			draw_rect(Rect2(-25.0, -12.0, 50.0, 6.0), Color(0.5, 0.33, 0.2))
+			for px in [-22.0, 22.0]:
+				draw_rect(Rect2(float(px) - 3.0, -46.0, 6.0, 46.0), Color(0.45, 0.3, 0.18))
+			draw_line(Vector2(-12.0, -2.0), Vector2(-12.0, -58.0), o, 5.0)
+			draw_line(Vector2(-12.0, -2.0), Vector2(-12.0, -58.0), Color(0.8, 0.82, 0.88), 3.0)
+			draw_line(Vector2(-18.0, -14.0), Vector2(-6.0, -14.0), Color(0.6, 0.45, 0.2), 3.0)
+			draw_line(Vector2(2.0, -2.0), Vector2(2.0, -54.0), Color(0.45, 0.3, 0.18), 3.0)
+			draw_colored_polygon(PackedVector2Array([Vector2(2.0, -54.0), Vector2(14.0, -60.0), Vector2(14.0, -44.0)]), Color(0.75, 0.77, 0.82))
+			draw_line(Vector2(16.0, -2.0), Vector2(16.0, -62.0), Color(0.45, 0.3, 0.18), 2.5)
+			draw_colored_polygon(PackedVector2Array([Vector2(12.0, -60.0), Vector2(16.0, -72.0), Vector2(20.0, -60.0)]), Color(0.8, 0.82, 0.88))
+		"crates":
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), 22.0)
+			draw_rect(Rect2(-18.0, -24.0, 22.0, 22.0), Color(0.72, 0.52, 0.3))
+			draw_rect(Rect2(-18.0, -24.0, 22.0, 22.0), o, false, 2.0)
+			draw_rect(Rect2(2.0, -20.0, 18.0, 18.0), Color(0.66, 0.47, 0.27))
+			draw_rect(Rect2(2.0, -20.0, 18.0, 18.0), o, false, 2.0)
+			draw_rect(Rect2(-10.0, -42.0, 18.0, 18.0), Color(0.7, 0.5, 0.29))
+			draw_rect(Rect2(-10.0, -42.0, 18.0, 18.0), o, false, 2.0)
+			for c in [Vector2(-12.0, -26.0), Vector2(-6.0, -27.0), Vector2(0.0, -26.0)]:
+				draw_circle(c, 3.5, Color(0.55, 0.8, 0.3) if c.x < -8.0 else Color(0.95, 0.5, 0.25))
+		"barrel":
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), 14.0)
+			DrawUtil.ellipse_outlined(self, Vector2(0.0, -14.0), 12.0, 16.0, Color(0.6, 0.4, 0.24))
+			draw_line(Vector2(-12.0, -20.0), Vector2(12.0, -20.0), Color(0.35, 0.35, 0.38), 2.0)
+			draw_line(Vector2(-12.0, -8.0), Vector2(12.0, -8.0), Color(0.35, 0.35, 0.38), 2.0)
+			DrawUtil.ellipse_outlined(self, Vector2(0.0, -29.0), 10.0, 3.5, Color(0.5, 0.33, 0.2))
+		"fruitstall":
+			draw_rect(Rect2(-40.0, -40.0, 80.0, 40.0), Color(0.62, 0.42, 0.25))
+			draw_rect(Rect2(-40.0, -40.0, 80.0, 40.0), o, false, 2.0)
+			for i in 4:
+				var col := Color(0.4, 0.7, 0.35) if i % 2 == 0 else Color(1.0, 0.95, 0.9)
+				draw_rect(Rect2(-46.0 + float(i) * 23.0, -66.0, 23.0, 16.0), col)
+			draw_rect(Rect2(-46.0, -66.0, 92.0, 16.0), o, false, 2.0)
+			var fruit := [Color(0.95, 0.75, 0.2), Color(0.9, 0.3, 0.25), Color(0.6, 0.35, 0.65), Color(0.55, 0.8, 0.3)]
+			for i in 6:
+				draw_circle(Vector2(-28.0 + 11.0 * float(i), -44.0 - float(i % 2) * 4.0), 5.5, fruit[i % fruit.size()])
+			for i in 6:
+				draw_arc(Vector2(-28.0 + 11.0 * float(i), -44.0 - float(i % 2) * 4.0), 5.5, 0.0, TAU, 16, o, 2.0, true)
+
+
 func _draw_house() -> void:
 	var s := size
 	var o := DrawUtil.OUTLINE
 	var wall := Color(0.96, 0.9, 0.78)
 	var roof := Color(0.82, 0.38, 0.32).lerp(Color(0.35, 0.5, 0.8), seed_value)
+	# Like shapes are drawn together (fills, then outlines) so the house costs
+	# a few draw calls instead of a dozen and a half.
+	var body := Rect2(-95.0 * s, -110.0 * s, 190.0 * s, 110.0 * s)
+	var chim := Rect2(40.0 * s, -184.0 * s, 20.0 * s, 40.0 * s)
+	var door := Rect2(-18.0 * s, -52.0 * s, 36.0 * s, 52.0 * s)
+	var wins := [Rect2(-62.0 * s, -84.0 * s, 26.0 * s, 24.0 * s), Rect2(46.0 * s, -84.0 * s, 26.0 * s, 24.0 * s)]
 	DrawUtil.shadow(self, Vector2(0.0, 2.0), 105.0 * s)
-	draw_rect(Rect2(-95.0 * s, -110.0 * s, 190.0 * s, 110.0 * s), wall)
-	draw_rect(Rect2(-95.0 * s, -110.0 * s, 190.0 * s, 110.0 * s), o, false, 2.0)
+	draw_rect(body, wall)
+	draw_rect(chim, Color(0.62, 0.45, 0.38))
+	draw_rect(body, o, false, 2.0)
+	draw_rect(chim, o, false, 2.0)
 	var roof_pts := PackedVector2Array([
 		Vector2(-110.0, -104.0) * s, Vector2(-70.0, -170.0) * s, Vector2(70.0, -170.0) * s, Vector2(110.0, -104.0) * s,
 	])
 	draw_colored_polygon(roof_pts, roof)
 	roof_pts.append(roof_pts[0])
 	draw_polyline(roof_pts, o, 2.5, true)
-	draw_rect(Rect2(-18.0 * s, -52.0 * s, 36.0 * s, 52.0 * s), Color(0.55, 0.36, 0.22))
-	draw_rect(Rect2(-18.0 * s, -52.0 * s, 36.0 * s, 52.0 * s), o, false, 2.0)
-	for wx in [-62.0, 46.0]:
-		var x: float = wx
-		draw_rect(Rect2(x * s, -84.0 * s, 26.0 * s, 24.0 * s), Color(0.55, 0.8, 1.0))
-		draw_rect(Rect2(x * s, -84.0 * s, 26.0 * s, 24.0 * s), o, false, 2.0)
-		draw_line(Vector2(x + 13.0, -84.0) * s, Vector2(x + 13.0, -60.0) * s, o, 1.5)
+	draw_rect(door, Color(0.55, 0.36, 0.22))
+	for w in wins:
+		draw_rect(w, Color(0.55, 0.8, 1.0))
+	draw_rect(door, o, false, 2.0)
+	for w in wins:
+		draw_rect(w, o, false, 2.0)
+		var wr: Rect2 = w
+		draw_line(Vector2(wr.position.x + 13.0 * s, wr.position.y), Vector2(wr.position.x + 13.0 * s, wr.end.y), o, 1.5)
+	# Smoke while someone's home.
+	_draw_smoke(Vector2(50.0, -188.0) * s, float(Time.get_ticks_msec()) * 0.001, Color(0.85, 0.85, 0.88))

@@ -7,6 +7,7 @@ const RATE := 22050
 const SOUNDS := [
 	"hit", "crit", "hurt", "pop", "dodge", "swing", "magic", "bow", "heal",
 	"levelup", "potion", "coin", "pickup", "portal", "click", "fanfare", "down",
+	"chirp", "cluck", "flutter", "clink",
 ]
 const TRACKS := ["town", "field", "battle"]
 const SFX_DB := -5.0
