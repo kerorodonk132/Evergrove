@@ -371,6 +371,41 @@ def music():
     return {"town": town, "field": field, "battle": battle}
 
 
+# ------------------------------------------------------------------ town ambience
+def ambient():
+    """Town life: birds, chickens, wings, Gaspar's hammer. Uses its own random
+    numbers so adding these didn't change any older sound."""
+    arng = np.random.default_rng(31)
+    def anoise(n):
+        return arng.uniform(-1, 1, n)
+    out = {}
+    # Birdsong: three quick rising-then-falling whistles.
+    parts = []
+    for f0, f1, d in [(2600, 3400, 0.07), (3000, 2400, 0.06), (2800, 3800, 0.09)]:
+        n = int(d * SR)
+        parts.append(sine(sweep(f0, f1, n, 0.8), n) * np.sin(np.linspace(0, np.pi, n)) ** 1.5)
+        parts.append(np.zeros(int(0.035 * SR)))
+    out["chirp"] = (fade(np.concatenate(parts)), 0.35)
+    # A chicken: two short reedy "bwok"s.
+    parts = []
+    for f, d in [(520, 0.09), (440, 0.14)]:
+        n = int(d * SR)
+        tone = pulse(sweep(f * 1.2, f, n, 0.6), n, 0.3) * 0.6 + lowpass(anoise(n), 1800) * 0.25
+        parts.append(lowpass(tone, 2400) * env_exp(n, d * 0.5))
+        parts.append(np.zeros(int(0.05 * SR)))
+    out["cluck"] = (fade(np.concatenate(parts)), 0.45)
+    # Wings: a burst of soft flaps.
+    n = int(0.45 * SR)
+    flaps = (np.sin(np.linspace(0, 12 * np.pi, n)) > 0.2).astype(float) * np.exp(-np.linspace(0, 4, n))
+    out["flutter"] = (fade(lowpass(anoise(n), 1400) * flaps), 0.4)
+    # Hammer on anvil: a bright ringing clink.
+    n = int(0.5 * SR)
+    ring = (sine(1760, n) * 0.5 + sine(2637, n) * 0.35 + sine(3951, n) * 0.2) * env_exp(n, 0.09)
+    tick = highpass(anoise(n), 2500) * env_exp(n, 0.006) * 0.6
+    out["clink"] = (fade(mix(ring, tick)), 0.5)
+    return out
+
+
 if __name__ == "__main__":
     total = 0.0
     for name, (sig, peak) in sfx().items():
@@ -380,3 +415,6 @@ if __name__ == "__main__":
     for name, sig in music().items():
         secs = save(name, sig, 0.7, trim=False)
         print(f"music {name:8} {secs:5.2f}s")
+    for name, (sig, peak) in ambient().items():
+        secs = save(name, sig, peak)
+        print(f"town  {name:8} {secs:5.2f}s")

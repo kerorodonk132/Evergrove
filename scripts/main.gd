@@ -588,8 +588,10 @@ func _prologue() -> void:
 	touch.visible = false
 	player.process_mode = Node.PROCESS_MODE_DISABLED
 	var roles := ["leader", "swordsman", "mage", "priest"]
-	var marks := [Vector2(560.0, 700.0), Vector2(615.0, 650.0), Vector2(520.0, 765.0), Vector2(470.0, 680.0)]
-	var gate := Vector2(70.0, 560.0)
+	# They walk in from the tower gate and stop around you.
+	var start: Vector2 = map.spawns.get("start", Vector2(620.0, 590.0))
+	var marks := [start + Vector2(-190.0, -20.0), start + Vector2(-135.0, -70.0), start + Vector2(-230.0, 45.0), start + Vector2(-280.0, -40.0)]
+	var gate: Vector2 = map.spawns.get("gate", Vector2(60.0, 470.0))
 	var total := Rival.share_total(roles)
 	var actors: Array = []
 	for i in roles.size():
@@ -1412,7 +1414,8 @@ func _town_tour() -> void:
 	# A walk past every place, pausing at each.
 	for stop in map.tour:
 		var to: Vector2 = stop[0]
-		cap.text = str(stop[1])
+		if str(stop[1]) != "":
+			cap.text = str(stop[1])
 		var last: Vector2 = player.global_position
 		var still := 0.0
 		var t := 0.0
@@ -1428,7 +1431,9 @@ func _town_tour() -> void:
 				last = player.global_position
 				still = 0.0
 		Game.touch_move = Vector2.ZERO
-		await _wait(1.0)
+		# Pause to look around at each named place (not at turning points).
+		if str(stop[1]) != "":
+			await _wait(1.2)
 	print("TOWN TOUR DONE")
 	get_tree().quit(0)
 
@@ -1649,6 +1654,90 @@ func _smoke_rebirth() -> void:
 	close_menu()
 	print("SMOKE: torn page picked up ", Game.pages_found == 1, " (still lying there: ", page_drop != null, ") read ", page_titles.has("A torn page · 1 of 10"), " found ", Game.pages_found, " climbed ", Game.floors_climbed)
 	story_in_tests = false
+
+
+## The town: every NPC and both gates can be walked to from the start, and
+## the townsfolk and animals are about and react to you.
+func _smoke_town_layout() -> void:
+	Game.boss_kills = maxi(1, Game.boss_kills)
+	await change_map("town", "start")
+	dialog.close()
+	await get_tree().physics_frame
+	var space := map.get_world_2d().direct_space_state
+	var shape := CircleShape2D.new()
+	shape.radius = 10.5
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = shape
+	q.collision_mask = 1
+	var step := 12.0
+	var rect: Rect2 = map.bounds
+	var cols := int(rect.size.x / step)
+	var rows := int(rect.size.y / step)
+	var start: Vector2 = map.spawns["start"]
+	var seen := {}
+	var todo: Array = [Vector2i(int(start.x / step), int(start.y / step))]
+	seen[todo[0]] = true
+	var reach: Array = []
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		reach.append(Vector2(float(c.x) * step, float(c.y) * step))
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if n.x < 1 or n.y < 1 or n.x >= cols or n.y >= rows or seen.has(n):
+				continue
+			seen[n] = true
+			q.transform = Transform2D(0.0, Vector2(float(n.x) * step, float(n.y) * step))
+			if space.intersect_shape(q, 1).is_empty():
+				todo.append(n)
+	var npc_ok := 0
+	var npc_n := 0
+	var stuck: Array = []
+	for n in get_tree().get_nodes_in_group("interactable"):
+		var nd := n as Node2D
+		if nd == null:
+			continue
+		npc_n += 1
+		if _smoke_near(reach, nd.global_position, 52.0):
+			npc_ok += 1
+		else:
+			stuck.append(str(nd.get("npc_id")))
+	var gates_ok := 0
+	var gates_n := 0
+	for n in map.ground_fx.get_children():
+		if n is Portal:
+			gates_n += 1
+			if _smoke_near(reach, (n as Portal).global_position, 30.0):
+				gates_ok += 1
+	var folk := 0
+	var animals := 0
+	for n in map.entities.get_children():
+		if n is Villager:
+			folk += 1
+		elif n is Critter:
+			animals += 1
+	print("SMOKE: town ", int(rect.size.x), "x", int(rect.size.y), " reachable ", reach.size(), " cells, npcs ", npc_ok, "/", npc_n, " gates ", gates_ok, "/", gates_n, " cut off ", stuck, " townsfolk ", folk, " animals ", animals)
+	# Walk up to a bird and a chicken.
+	var bird: Critter = null
+	var hen: Critter = null
+	for n in map.entities.get_children():
+		var cr := n as Critter
+		if cr != null and cr.kind == "bird" and bird == null:
+			bird = cr
+		if cr != null and cr.kind == "chicken" and hen == null:
+			hen = cr
+	player.global_position = bird.global_position + Vector2(40.0, 30.0)
+	await _wait(0.3)
+	var flew := bird.state == "fly"
+	player.global_position = hen.global_position + Vector2(30.0, 0.0)
+	await _wait(0.2)
+	print("SMOKE: town life bird flew ", flew, " chicken ran ", hen.state == "flee")
+
+
+func _smoke_near(points: Array, at: Vector2, within: float) -> bool:
+	for p in points:
+		if (p as Vector2).distance_to(at) <= within:
+			return true
+	return false
 
 
 ## The tower's fighting styles, one monster at a time against the hero.
@@ -2669,6 +2758,7 @@ func _smoke_test() -> void:
 	await _smoke_story()
 	_smoke_language()
 	await _smoke_rebirth()
+	await _smoke_town_layout()
 	await _smoke_town_life()
 	await _smoke_styles()
 	print("SMOKE TEST OK")
