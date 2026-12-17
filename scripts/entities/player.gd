@@ -222,6 +222,10 @@ func _tick_timers(delta: float) -> void:
 
 
 func _handle_actions(move: Vector2) -> void:
+	# The press that just closed a menu or dialog (A or B on a controller)
+	# isn't also a roll, an attack or a chat.
+	if Game.main != null and Game.main.ui_just_closed():
+		return
 	if Input.is_action_just_pressed("dodge"):
 		_try_roll(move)
 		return

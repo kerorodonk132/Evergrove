@@ -87,6 +87,18 @@ func _fit(option_count: int) -> void:
 	opts_scroll.scroll_vertical = 0
 
 
+## B on a controller: if there's just one choice, take it. Returns true if so.
+func press_only_choice() -> bool:
+	var enabled: Array = []
+	for b in options_box.get_children():
+		if b is Button and not (b as Button).disabled:
+			enabled.append(b)
+	if enabled.size() != 1:
+		return false
+	(enabled[0] as Button).pressed.emit()
+	return true
+
+
 func close() -> void:
 	if not is_open:
 		return

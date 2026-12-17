@@ -42,7 +42,7 @@ func _draw() -> void:
 		if highlight or _player_near():
 			DrawUtil.label(self, Vector2(0.0, -96.0), display_name, 12, Color(1.0, 0.95, 0.75))
 		if highlight:
-			var p := "Tap TALK" if Game.use_touch else "[E] Look"
+			var p := "Tap TALK" if Game.use_touch and not Game.pad_active else "[%s] Look" % Game.glyph("interact")
 			DrawUtil.label(self, Vector2(0.0, 30.0), p, 12, Color(1.0, 1.0, 1.0))
 		return
 	var bob := sin(anim * 2.0) * 1.0
@@ -67,5 +67,5 @@ func _draw() -> void:
 		DrawUtil.label(self, Vector2(0.0, y), "!", 22, Color(1.0, 0.85, 0.3))
 	if highlight:
 		draw_arc(Vector2(0.0, 13.0), 20.0, 0.0, TAU, 32, Color(1.0, 0.95, 0.5, 0.8), 2.0, true)
-		var prompt := "Tap TALK" if Game.use_touch else "[E] Talk"
+		var prompt := "Tap TALK" if Game.use_touch and not Game.pad_active else "[%s] Talk" % Game.glyph("interact")
 		DrawUtil.label(self, Vector2(0.0, 40.0), prompt, 12, Color(1.0, 1.0, 1.0))
