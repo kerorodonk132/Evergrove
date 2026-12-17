@@ -1457,6 +1457,8 @@ func _bench() -> void:
 			player.position = at
 		await _wait(2.0)
 		await _bench_sample("%s @ %d,%d" % [spot[0], int(at.x), int(at.y)])
+		if str(spot[0]) == "town":
+			await _bench_town_breakdown()
 	# The heaviest scenes: a busy tower floor (weather, 12 monsters, biome
 	# props) and an Ashen Banner fight at the top, with companions.
 	Game.level = 480
@@ -1496,6 +1498,32 @@ func _bench_breakdown() -> void:
 			(n as CanvasItem).visible = false
 		await _wait(0.5)
 		await _bench_sample("  without %s (%d)" % [part, nodes.size()], 3.0)
+		for n in nodes:
+			if is_instance_valid(n):
+				(n as Node).process_mode = Node.PROCESS_MODE_INHERIT
+				(n as CanvasItem).visible = true
+		await _wait(0.5)
+
+
+## The town's cost, part by part (as _bench_breakdown).
+func _bench_town_breakdown() -> void:
+	var parts := {"townsfolk": [], "animals": [], "npcs": [], "animated props": [], "still props": [], "ground": [map.ground], "hud": [hud]}
+	for n in map.entities.get_children():
+		if n is Villager:
+			parts["townsfolk"].append(n)
+		elif n is Critter:
+			parts["animals"].append(n)
+		elif n is Npc:
+			parts["npcs"].append(n)
+		elif n is Prop:
+			parts["animated props" if (n as Prop).is_processing() else "still props"].append(n)
+	for part in parts:
+		var nodes: Array = parts[part]
+		for n in nodes:
+			(n as Node).process_mode = Node.PROCESS_MODE_DISABLED
+			(n as CanvasItem).visible = false
+		await _wait(0.5)
+		await _bench_sample("  town without %s (%d)" % [part, nodes.size()], 3.0)
 		for n in nodes:
 			if is_instance_valid(n):
 				(n as Node).process_mode = Node.PROCESS_MODE_INHERIT
