@@ -793,4 +793,8 @@ const TEXT := {
 	"Bet I can catch a chicken!": "Aku pasti bisa menangkap ayam!",
 	"When I grow up I'll climb the tower!": "Kalau sudah besar, aku mau mendaki menara!",
 	"Tag! You're it!": "Kena! Kamu yang jaga!",
+	"About & licenses": "Tentang & lisensi",
+	"© 2026 kerorodonk132. All rights reserved.": "© 2026 kerorodonk132. Hak cipta dilindungi.",
+	"This game and its code, art, sound, music and text belong to kerorodonk132. You may play it for free. You may not sell it, re-upload it, share copies of it, or reuse any part of it without written permission.": "Game ini beserta kode, gambar, suara, musik, dan teksnya adalah milik kerorodonk132. Kamu boleh memainkannya gratis. Kamu tidak boleh menjualnya, mengunggahnya ulang, membagikan salinannya, atau memakai bagian mana pun darinya tanpa izin tertulis.",
+	"Made with Godot Engine.": "Dibuat dengan Godot Engine.",
 }

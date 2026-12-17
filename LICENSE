@@ -1,0 +1,36 @@
+Thistlewake
+Copyright (c) 2026 kerorodonk132. All rights reserved.
+
+This repository and everything in it - the game's source code, art, sound,
+music, story and other text, and every build made from them (together, "the
+Game") - are the property of kerorodonk132 and are protected by copyright.
+
+No licence is granted except as written below.
+
+You MAY:
+  - read the source code here on GitHub;
+  - download and play builds of the Game that kerorodonk132 publishes, for
+    your own personal, non-commercial use.
+
+You MAY NOT, without kerorodonk132's prior written permission:
+  - sell, rent, sublicense or otherwise charge money for the Game or any part
+    of it, or include it in anything that is sold;
+  - redistribute the Game or any part of it, including uploading it or
+    copies of it to any store, website or service (for example itch.io,
+    Google Play, Steam or game portals);
+  - publish modified versions of the Game or works based on it;
+  - use the Game's code, art, sound, music or text in other projects;
+  - remove or change this notice or any copyright notice in the Game.
+
+Forking this repository on GitHub is allowed only to the extent GitHub's Terms
+of Service require for public repositories; a fork gives no other rights.
+
+Third-party software keeps its own licence. The Game is made with Godot
+Engine (MIT licence, https://godotengine.org/license), which includes
+third-party components under their own licences; the Game shows these notices
+in "About & licenses" on the title screen.
+
+THE GAME IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+For permission to use the Game in any way not allowed above, contact
+kerorodonk132 through https://github.com/kerorodonk132.
