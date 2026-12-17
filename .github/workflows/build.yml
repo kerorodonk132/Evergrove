@@ -41,7 +41,7 @@ jobs:
             printf '%s\n' "$NOTES"
           } > notes.txt
           gh release create "full-build-$BUILD" --draft --repo "$REPO" \
-            --title "Thistlewake v0.17.0 FULL (build $BUILD)" --notes-file notes.txt
+            --title "Thistlewake v0.18.0 FULL (build $BUILD)" --notes-file notes.txt
           # Keep only the 3 newest full-game drafts.
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
             -q '.[] | select(.isDraft) | .tagName' | grep '^full-build-' | sort -t- -k3 -n -r | tail -n +4 | \
@@ -82,6 +82,33 @@ jobs:
           ./godot --headless --export-release "Windows Desktop" build/windows/Thistlewake.exe
           ./godot --headless --export-release "Linux" build/linux/Thistlewake.x86_64
           ./godot --headless --export-release "Web" build/web/index.html
+
+      # The self-updater, end to end on Linux: a copy of this build downloads the
+      # latest published release, swaps itself out and restarts as that version.
+      - name: Self-update test
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          URL=$(gh api "repos/$REPO/releases/latest" --jq '.assets[] | select(.name=="Thistlewake-linux.zip") | .browser_download_url' || true)
+          if [ -z "$URL" ]; then echo "::warning::No published Linux build to update to; skipping."; exit 0; fi
+          rm -rf /tmp/selftest && mkdir -p /tmp/selftest
+          cp build/linux/Thistlewake.x86_64 /tmp/selftest/
+          chmod +x /tmp/selftest/Thistlewake.x86_64
+          BEFORE=$(md5sum /tmp/selftest/Thistlewake.x86_64 | cut -d' ' -f1)
+          timeout 240 /tmp/selftest/Thistlewake.x86_64 --headless -- --update-selftest "url=$URL" 2>&1 | tee selftest.log || true
+          LOG=""
+          for i in $(seq 1 90); do
+            LOG=$(find ~/.local/share -path "*update/restart.log" 2>/dev/null | head -1)
+            if [ -n "$LOG" ] && grep -q "EDITION" "$LOG"; then break; fi
+            sleep 1
+          done
+          AFTER=$(md5sum /tmp/selftest/Thistlewake.x86_64 | cut -d' ' -f1)
+          echo "restart log: $LOG"; [ -n "$LOG" ] && cat "$LOG"
+          grep -q "UPDATE SELFTEST download true" selftest.log || { echo "::error::The update didn't download and unpack."; exit 1; }
+          [ "$BEFORE" != "$AFTER" ] || { echo "::error::The game wasn't replaced."; exit 1; }
+          grep -q "EDITION demo" "$LOG" || { echo "::error::The updated game didn't start."; exit 1; }
+          echo "Self-update OK: replaced and restarted."
 
       # Makes sure the exported game (not just the project) contains all the audio.
       - name: Check exported audio
@@ -165,6 +192,46 @@ jobs:
   # Android APK, built in its own job so a problem here never blocks the PC builds.
   # Signed with tools/test-signing.keystore: a TEST key (password "android"), fine for
   # playing and sharing, but make a private release key before publishing on Google Play.
+  # The self-updater on a real Windows machine: this build's Windows game
+  # downloads the latest published release, swaps itself out and restarts.
+  windows-update-test:
+    needs: export
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: thistlewake-windows
+          path: wintest
+      - name: Self-update test (Windows)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          URL=$(gh api "repos/$REPO/releases/latest" --jq '.assets[] | select(.name=="Thistlewake-windows.zip") | .browser_download_url' || true)
+          if [ -z "$URL" ]; then echo "::warning::No published Windows build to update to; skipping."; exit 0; fi
+          BEFORE=$(md5sum wintest/Thistlewake.exe | cut -d' ' -f1)
+          # The release export has no console wrapper, so read the game's own log files.
+          DATA="$(cygpath "$APPDATA")/Godot/app_userdata/Thistlewake Demo"
+          timeout 240 ./wintest/Thistlewake.exe --headless -- --update-selftest "url=$URL" || true
+          DONE="$DATA/update/applied.txt"
+          for i in $(seq 1 90); do
+            [ -f "$DONE" ] && break
+            sleep 1
+          done
+          sleep 8
+          AFTER=$(md5sum wintest/Thistlewake.exe | cut -d' ' -f1)
+          cat "$DATA"/logs/*.log > selftest.log 2>/dev/null || true
+          grep -h "UPDATE SELFTEST\|EDITION\|ERROR" selftest.log || true
+          ls -la wintest "$DATA/update" || true
+          grep -q "UPDATE SELFTEST download true" selftest.log || { echo "::error::The update didn't download and unpack on Windows."; exit 1; }
+          [ -f "$DONE" ] || { echo "::error::The Windows update script didn't run."; exit 1; }
+          [ "$BEFORE" != "$AFTER" ] || { echo "::error::The Windows game wasn't replaced."; exit 1; }
+          grep -q "EDITION demo" selftest.log && echo "The updated game restarted." || echo "::warning::Couldn't confirm the restart from the logs."
+          echo "Windows self-update OK: replaced."
+
   android:
     needs: full-draft
     if: ${{ !failure() && !cancelled() }}
@@ -213,7 +280,7 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.17.0 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.18.0 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
           mkdir -p build/android full
           touch build/.gdignore full/.gdignore
@@ -256,7 +323,7 @@ jobs:
   # The game checks the latest release at start and offers the download.
   # Players can only download it while the repository is public.
   release:
-    needs: [export, android]
+    needs: [export, android, windows-update-test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -285,7 +352,7 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.17.0 (build $BUILD)" --notes-file notes.txt --latest
+            --repo "$REPO" --title "Thistlewake v0.18.0 (build $BUILD)" --notes-file notes.txt --latest
           # Keep only the 5 newest public demo builds (the full-game drafts are
           # trimmed by the full-draft job).
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \

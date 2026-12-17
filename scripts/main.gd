@@ -94,8 +94,12 @@ func _ready() -> void:
 	if not test_run:
 		var updater := Updater.new()
 		add_child(updater)
+		title.updater = updater
 		updater.update_found.connect(title.show_update)
 		updater.check()
+	if "--update-selftest" in OS.get_cmdline_user_args():
+		_update_selftest()
+		return
 	if "--edition-check" in OS.get_cmdline_user_args():
 		# Used by the build to make sure each export is the version it should be.
 		print("EDITION %s top floor %d" % ["demo" if Game.demo else "full", GameMap.top_floor()])
@@ -1512,6 +1516,27 @@ func _smoke_pad(button: int) -> void:
 func _smoke_about() -> void:
 	var t := About.text()
 	print("SMOKE: about owner ", t.contains(About.OWNER), " godot ", t.contains("Godot Engine contributors"), " freetype ", t.contains("FreeType"), " length ", t.length())
+
+
+## The build's end-to-end test of self-updating (Linux): download the zip at
+## url=..., unpack it, then hand over and restart the new game with
+## --edition-check (its output goes to user://update/restart.log).
+func _update_selftest() -> void:
+	var upd := Updater.new()
+	add_child(upd)
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("url="):
+			upd.download_url = str(a).substr(4)
+	upd.latest_build = 1
+	upd.restart_args = PackedStringArray(["--headless", "--", "--edition-check"])
+	print("UPDATE SELFTEST can update itself ", Updater.can_self_update(), " from ", upd.download_url)
+	upd.start_download()
+	var res: Array = await upd.download_finished
+	print("UPDATE SELFTEST download ", res[0], " ", res[1])
+	if bool(res[0]):
+		upd.install_and_restart()
+	else:
+		get_tree().quit(1)
 
 
 ## Who owns the game, and the licences of the engine it's made with.
