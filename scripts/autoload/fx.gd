@@ -8,6 +8,10 @@ var ground_fx = null
 var top_fx = null
 ## The current map's squad director (see Squad), or null.
 var squad: Squad = null
+## Whatever's attack is landing right now (set by Telegraph while it hits),
+## so the player can tell the hooded figure's blows apart (HoodedFigure.spare).
+var hitter = null
+var _area_frame := -1
 var _hitstop := false
 
 
@@ -116,8 +120,39 @@ func burst(pos: Vector2, color: Color, radius: float = 30.0, duration: float = 0
 	add_top(b)
 
 
+## Everyone an attack aimed at [param group] can hit. The hooded figure
+## fights everyone: monsters' and the Banner's attacks hit him too, and his
+## own attacks hit everyone but him.
+func victims(tree: SceneTree, group: String, source) -> Array:
+	var list: Array = tree.get_nodes_in_group(group)
+	var h := HoodedFigure.active
+	if h == null or h.is_dead:
+		return list
+	if source != null and is_instance_valid(source) and source == h:
+		list = tree.get_nodes_in_group("player_side")
+		for n in tree.get_nodes_in_group("enemies"):
+			if n != h:
+				list.append(n)
+	elif group == "player_side":
+		list.append(h)
+	return list
+
+
+## One of your area skills (only counted once per frame: Thunderstorm's
+## strikes are one cast).
+func _note_player_area(target_group: String, source) -> void:
+	if target_group != "enemies" or (source != null and not (source is Player)):
+		return
+	var f := Engine.get_physics_frames()
+	if f == _area_frame:
+		return
+	_area_frame = f
+	Journal.note_area()
+
+
 func telegraph_circle(pos: Vector2, radius: float, duration: float, damage: float,
 		element: String, target_group: String, source) -> Telegraph:
+	_note_player_area(target_group, source)
 	var t := Telegraph.new()
 	t.shape = "circle"
 	t.radius = radius
@@ -133,6 +168,7 @@ func telegraph_circle(pos: Vector2, radius: float, duration: float, damage: floa
 
 func telegraph_line(origin: Vector2, dir: Vector2, length: float, width: float, duration: float,
 		damage: float, element: String, target_group: String, source) -> Telegraph:
+	_note_player_area(target_group, source)
 	var t := Telegraph.new()
 	t.shape = "line"
 	t.dir = dir.normalized()

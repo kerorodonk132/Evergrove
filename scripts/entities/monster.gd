@@ -242,6 +242,15 @@ func taunt(by: Entity, seconds: float) -> void:
 	alert_time = 0.5
 
 
+## Everything this monster fights: you and your side, and the hooded figure
+## when he's on the floor (he fights everyone, and everyone fights him).
+func foes() -> Array:
+	var list: Array = get_tree().get_nodes_in_group("player_side")
+	if HoodedFigure.active != null and HoodedFigure.active != self and not HoodedFigure.active.is_dead:
+		list.append(HoodedFigure.active)
+	return list
+
+
 func _pick_target() -> void:
 	if taunt_time > 0.0 and taunt_by != null and is_instance_valid(taunt_by) and not taunt_by.is_dead:
 		target = taunt_by
@@ -251,7 +260,7 @@ func _pick_target() -> void:
 	var sight := _sight()
 	var best = null
 	var best_d := sight
-	for n in get_tree().get_nodes_in_group("player_side"):
+	for n in foes():
 		var e := n as Entity
 		if e == null or e.is_dead or e.stealth > 0.0:
 			continue
@@ -546,7 +555,7 @@ func _ai_charger(_delta: float) -> void:
 		"dash":
 			velocity = aim_dir * 520.0
 			if not dash_hit:
-				for n in get_tree().get_nodes_in_group("player_side"):
+				for n in foes():
 					var e := n as Entity
 					if e == null or e.is_dead or e.invuln > 0.0:
 						continue

@@ -129,6 +129,12 @@ var ghost := {}
 var floors_climbed := 0
 ## Torn pages of the hooded figure's journal picked up so far (Story.PAGES).
 var pages_found := 0
+## His notes on how you fight (see Journal). Kept through rebirth.
+var journal := {}
+## Your meetings with him (see HoodedFigure): met, driven (off), spared (he
+## let you live), beaten (for real, past floor 200) and wait (floors before
+## he may turn up again).
+var hooded := {}
 
 # ---- Life outside the tower (all kept through rebirth unless noted) -------
 ## Bounty board (see Bounties). Marks are the board's own currency.
@@ -269,6 +275,8 @@ func new_game() -> void:
 	ghost = {}
 	floors_climbed = 0
 	pages_found = 0
+	journal = {}
+	hooded = {}
 	marks = 0
 	bounty_offers = []
 	bounties = []
@@ -351,6 +359,7 @@ func save_game() -> void:
 		"rebirth_active": rebirth_active, "rebirths": rebirths, "rebirth_bonus": rebirth_bonus,
 		"record_floor": record_floor, "ghost": ghost,
 		"floors_climbed": floors_climbed, "pages_found": pages_found,
+		"journal": journal, "hooded": hooded,
 		"marks": marks, "bounty_offers": bounty_offers, "bounties": bounties, "bounty_day": bounty_day,
 		"bounty_rerolls": bounty_rerolls, "bounty_week": bounty_week, "bounty_week_done": bounty_week_done,
 		"bounties_done": bounties_done, "recipes": recipes, "meal": meal, "pets": pets, "pet": pet,
@@ -559,6 +568,10 @@ func load_game() -> bool:
 	field_bosses_beaten = int(data.get("field_bosses_beaten", 0))
 	var gh = data.get("ghost", {})
 	ghost = (gh as Dictionary).duplicate() if typeof(gh) == TYPE_DICTIONARY else {}
+	var jn = data.get("journal", {})
+	journal = (jn as Dictionary).duplicate(true) if typeof(jn) == TYPE_DICTIONARY else {}
+	var hd = data.get("hooded", {})
+	hooded = (hd as Dictionary).duplicate() if typeof(hd) == TYPE_DICTIONARY else {}
 	# Saves from before rebirth existed that already climbed past floor 50.
 	rebirth_active = bool(data.get("rebirth_active", tower_best > GameMap.POWER_FROM))
 	# A save from beyond the demo's last floor goes back to it.

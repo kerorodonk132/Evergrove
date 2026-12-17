@@ -59,15 +59,20 @@ func contains(point: Vector2, extra: float) -> bool:
 
 
 func _apply() -> void:
-	for n in get_tree().get_nodes_in_group(target_group):
+	var yours := target_group == "enemies" and (source == null or source is Player)
+	for n in Fx.victims(get_tree(), target_group, source):
 		var e := n as Entity
-		if e == null or e.is_dead or e.invuln > 0.0:
+		if e == null or e.is_dead or e.invuln > 0.0 or e == source:
 			continue
 		if contains(e.global_position, e.radius * 0.6):
 			var push := e.global_position - global_position
 			if shape == "line":
 				push = dir
+			if yours:
+				Journal.note_hit(element)
+			Fx.hitter = source
 			e.receive_hit(damage, element, 0.0, push.normalized() * knock)
+			Fx.hitter = null
 			if poison_ticks > 0:
 				e.apply_poison(damage * 0.25, poison_ticks)
 			if stun_secs > 0.0:
