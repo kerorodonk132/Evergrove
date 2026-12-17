@@ -84,7 +84,8 @@ var _update_tip: Label = null
 
 ## Called by the Updater when GitHub has a newer build than this one.
 ## Windows / Linux: it downloads by itself (unless auto-update is off) and
-## then offers "Restart to update". Android: the button opens the download.
+## then offers "Restart to update". Android: tap to download, then "Install
+## update" opens Android's installer.
 func show_update(build: int, url: String, notes: String) -> void:
 	_update_url = url
 	_update_build = build
@@ -107,7 +108,9 @@ func show_update(build: int, url: String, notes: String) -> void:
 	if self_update:
 		updater.download_progress.connect(_on_update_progress)
 		updater.download_finished.connect(_on_update_downloaded)
-		if Settings.auto_update:
+		updater.install_step.connect(_on_install_step)
+		# On Android the player starts the download (it's big, and may be on mobile data).
+		if Settings.auto_update and not OS.has_feature("android"):
 			updater.start_download()
 	_show_update_state()
 
@@ -122,8 +125,14 @@ func _show_update_state() -> void:
 	elif updater.state == "downloading":
 		_update_btn.text = "Downloading update (build %d)..." % _update_build
 		_update_btn.disabled = true
+	elif updater.state == "ready" and OS.has_feature("android"):
+		_update_btn.text = "Install update (build %d)" % _update_build
 	elif updater.state == "ready":
 		_update_btn.text = "Restart to update (build %d)" % _update_build
+	elif OS.has_feature("android") and updater.download_size > 0:
+		_update_btn.text = "Update available (build %d, %d MB): Download" % [_update_build, maxi(1, roundi(updater.download_size / 1048576.0))]
+	elif OS.has_feature("android"):
+		_update_btn.text = "Update available (build %d): Download" % _update_build
 	else:
 		_update_btn.text = "Update available (build %d): Install" % _update_build
 
@@ -139,9 +148,30 @@ func _on_update_downloaded(ok: bool, _reason: String) -> void:
 		_update_tip.text = "The update couldn't download by itself. Press the button to get it in your browser."
 
 
+func _on_install_step(step: String) -> void:
+	_show_update_state()
+	if _update_tip == null:
+		return
+	match step:
+		"permission":
+			_update_tip.text = "Android needs your OK first: turn on \"Allow from this source\" for Thistlewake, then come back."
+		"installer":
+			_update_tip.text = "Tap Update in Android's installer. Your save is kept."
+		"blocked":
+			_update_tip.text = "Installs from Thistlewake are still off. Tap Install to try again."
+		"failed":
+			_update_tip.text = "Android's installer wouldn't open. Press the button to get the update in your browser."
+			updater.state = "failed"
+			_show_update_state()
+
+
 func _on_update() -> void:
 	var self_update := updater != null and Updater.can_self_update()
-	if self_update and updater.state == "ready":
+	if self_update and updater.state == "ready" and OS.has_feature("android"):
+		if Game.main != null:
+			Game.main._clear_run_flag()
+		updater.install_android()
+	elif self_update and updater.state == "ready":
 		if Game.main != null:
 			Game.main._clear_run_flag()
 		updater.install_and_restart()

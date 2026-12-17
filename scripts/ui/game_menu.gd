@@ -495,7 +495,7 @@ func _build_settings() -> void:
 	g.add_child(Ui.button("Tutorial hints: %s" % ("On" if Settings.hints else "Off"), _toggle_hints, 210.0, 15))
 	g.add_child(Ui.button("Replay tutorial", _replay_tutorial, 170.0, 15))
 	g.add_child(Ui.button("FPS: %s" % ("On" if Settings.show_fps else "Off"), _toggle_fps, 120.0, 15))
-	if Updater.can_self_update():
+	if Updater.can_self_update() and not OS.has_feature("android"):
 		var au := _row()
 		au.add_child(_fixed("", 170.0, 15))
 		au.add_child(Ui.button("Auto-update: %s" % ("On" if Settings.auto_update else "Off"), _toggle_auto_update, 210.0, 15))

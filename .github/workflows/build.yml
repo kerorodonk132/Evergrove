@@ -287,6 +287,11 @@ jobs:
           ./godot --headless --export-release "Android" build/android/Thistlewake.apk
           ls -la build/android
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs build/android/Thistlewake.apk
+          # The in-game updater needs the install permission and Godot's file provider.
+          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          "$AAPT2" dump permissions build/android/Thistlewake.apk | tee perms.txt
+          grep -q "android.permission.REQUEST_INSTALL_PACKAGES" perms.txt || { echo "::error::The demo APK can't ask to install updates."; exit 1; }
+          "$AAPT2" dump xmltree --file AndroidManifest.xml build/android/Thistlewake.apk | grep -q "com.kerorodonk132.thistlewake.fileprovider" || { echo "::error::The APK has no file provider for the installer."; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -312,10 +317,13 @@ jobs:
           sed -i 's/^const FULL := false/const FULL := true/' scripts/core/edition.gd
           grep -q "^const FULL := true" scripts/core/edition.gd
           sed -i 's/^version\/name="\(.*\) (build/version\/name="\1 full (build/' export_presets.cfg
+          # The full game doesn't update itself (and Google Play doesn't allow it), so no install permission.
+          sed -i 's/^permissions\/custom_permissions=.*/permissions\/custom_permissions=PackedStringArray()/' export_presets.cfg
           grep -n "^version/name" export_presets.cfg
           mkdir -p full
           ./godot --headless --export-release "Android" full/Thistlewake-full.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify full/Thistlewake-full.apk
+          if "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump permissions full/Thistlewake-full.apk | grep -q REQUEST_INSTALL_PACKAGES; then echo "::error::The full APK still has the install permission."; exit 1; fi
           gh release upload "full-build-$BUILD" full/Thistlewake-full.apk --repo "$REPO" --clobber
           git checkout scripts/core/edition.gd export_presets.cfg
 
