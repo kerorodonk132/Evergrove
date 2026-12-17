@@ -94,7 +94,9 @@ func _draw() -> void:
 	if hint_time > 0.0:
 		var a2 := clampf(hint_time / 2.0, 0.0, 1.0)
 		var hint := "Move: WASD   Attack: J / click   Roll: Space   Skills: U, I   Potion: Q   Talk: E   Menu: Tab"
-		if Game.use_touch:
+		if Game.pad_active:
+			hint = "Move: %s   Attack: %s   Roll: %s   Skills: %s, %s   Potion: %s   Talk: %s   Menu: %s" % [Game.glyph("move"), Game.glyph("attack"), Game.glyph("dodge"), Game.glyph("skill_1"), Game.glyph("skill_2"), Game.glyph("potion"), Game.glyph("interact"), Game.glyph("menu")]
+		elif Game.use_touch:
 			hint = "Left side: move.  Buttons: attack, roll, skills, potion, talk.  MENU for stats and cards."
 		_text(Vector2(0.0, size.y - 24.0), hint, 15, Color(1.0, 1.0, 1.0, a2), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
@@ -128,17 +130,17 @@ func _draw_status(player) -> void:
 func _draw_skills(player) -> void:
 	var ids: Array = player.skill_ids()
 	var slots := [
-		["J", "Attack", ""],
-		["Space", "Roll", ""],
+		[Game.glyph("attack"), "Attack", ""],
+		[Game.glyph("dodge"), "Roll", ""],
 	]
-	var keys := ["U", "I"]
+	var keys := [Game.glyph("skill_1"), Game.glyph("skill_2")]
 	for i in mini(2, ids.size()):
 		var sid := str(ids[i])
 		if sid == "" or not Data.SKILLS.has(sid):
 			slots.append([keys[i], "(empty)", ""])
 		else:
 			slots.append([keys[i], Game.skill_label(sid), sid])
-	slots.append(["Q", "Potion x%d" % Game.item_count("red_potion"), ""])
+	slots.append([Game.glyph("potion"), "Potion x%d" % Game.item_count("red_potion"), ""])
 	var w := 104.0
 	var h := 58.0
 	var gap := 8.0

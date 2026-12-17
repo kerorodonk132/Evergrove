@@ -464,6 +464,14 @@ func _close_detail() -> void:
 	_queue_rebuild()
 
 
+## Closes the item card, if one is open (B on a controller).
+func back() -> bool:
+	if sel == "":
+		return false
+	_close_detail()
+	return true
+
+
 # ---------------------------------------------------------------- the detail card
 
 func _build_detail() -> void:

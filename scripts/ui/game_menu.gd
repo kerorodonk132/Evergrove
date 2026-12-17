@@ -87,6 +87,32 @@ func _set_tab(t: String) -> void:
 	rebuild()
 
 
+## LB / RB on a controller: the tab to the left or right (skipping locked ones).
+func cycle_tab(dir: int) -> void:
+	var shown: Array = []
+	for b in tabs_row.get_children():
+		if (b as Control).visible:
+			shown.append(b)
+	if shown.is_empty():
+		return
+	var at := 0
+	for i in shown.size():
+		if str((shown[i] as Node).get_meta("tab", "")) == tab:
+			at = i
+	var next: Button = shown[posmod(at + dir, shown.size())]
+	_set_tab(str(next.get_meta("tab", "")))
+	next.grab_focus.call_deferred()
+
+
+## B on a controller inside the menu: close an open item card first.
+## Returns false when there's nothing to back out of (the menu then closes).
+func back() -> bool:
+	for c in content.get_children():
+		if c is GearScreen and (c as GearScreen).back():
+			return true
+	return false
+
+
 func _on_save() -> void:
 	Game.save_game()
 	Game.toast.emit("Game saved.", Ui.GOOD)
@@ -427,7 +453,8 @@ func _clear_title() -> void:
 func _build_help() -> void:
 	var lines := [
 		["Keyboard", "Move WASD or arrows · Attack J or left click · Roll Space · Skill 1 U or right click · Skill 2 I · Potion Q · Talk E · Menu Tab"],
-		["Gamepad", "Move left stick · Attack X · Roll A · Skill 1 Y · Skill 2 RB · Potion LB · Talk B · Menu Start"],
+		["Controller", "Move: left stick or D-pad · Attack X · Roll A · Skill 1 Y · Skill 2 RB · Potion LB · Talk B · Menu Start (PlayStation: Square, Cross, Triangle, R1, L1, Circle, Options)"],
+		["Controller menus", "D-pad or left stick: move between buttons · A: choose · B: back (or close the menu) · LB / RB: switch tabs. If the controller disconnects, the game pauses."],
 		["Touch", "Drag on the left half to move. Buttons on the right for attack, roll, skills, potion and talk."],
 		["Jobs", "Swordsman, Mage, Archer, Acolyte and Thief. Each job levels up on its own and earns a skill point every job level (Skills tab). Base level and stats are shared."],
 		["Dodging", "Red circles and lines show where an attack will land. Roll through them: rolling makes you briefly immune."],

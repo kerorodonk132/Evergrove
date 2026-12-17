@@ -1676,6 +1676,36 @@ func craft(id: String) -> String:
 
 # ---------------------------------------------------------------- input
 
+## A controller is what the player last used (Main sets this): button hints
+## show controller buttons, and the touch buttons hide.
+var pad_active := false
+## Which labels the controller's buttons have: "xbox", "playstation" or "nintendo".
+var pad_style := "xbox"
+## What each action's button is called, for hints ("Press %s").
+const GLYPHS := {
+	"keys": {"attack": "J", "dodge": "Space", "skill_1": "U", "skill_2": "I", "potion": "Q", "interact": "E", "menu": "Tab", "back": "Esc", "move": "WASD"},
+	"xbox": {"attack": "X", "dodge": "A", "skill_1": "Y", "skill_2": "RB", "potion": "LB", "interact": "B", "menu": "Start", "back": "B", "move": "Left stick"},
+	"playstation": {"attack": "Square", "dodge": "Cross", "skill_1": "Triangle", "skill_2": "R1", "potion": "L1", "interact": "Circle", "menu": "Options", "back": "Circle", "move": "Left stick"},
+	"nintendo": {"attack": "Y", "dodge": "B", "skill_1": "X", "skill_2": "R", "potion": "L", "interact": "A", "menu": "+", "back": "A", "move": "Left stick"},
+}
+
+
+func glyph(action: String) -> String:
+	var names: Dictionary = GLYPHS[pad_style] if pad_active else GLYPHS["keys"]
+	return str(names.get(action, action))
+
+
+## Works out the button labels from the controller's name.
+func pad_style_from(device: int) -> void:
+	var n := Input.get_joy_name(device).to_lower()
+	if n.contains("ps3") or n.contains("ps4") or n.contains("ps5") or n.contains("dualshock") or n.contains("dualsense") or n.contains("sony") or n.contains("playstation"):
+		pad_style = "playstation"
+	elif n.contains("nintendo") or n.contains("switch") or n.contains("pro controller") or n.contains("joy-con"):
+		pad_style = "nintendo"
+	else:
+		pad_style = "xbox"
+
+
 func _setup_input() -> void:
 	_add_keys("move_left", [KEY_A, KEY_LEFT])
 	_add_keys("move_right", [KEY_D, KEY_RIGHT])
@@ -1706,6 +1736,19 @@ func _setup_input() -> void:
 	_add_button("menu", JOY_BUTTON_START)
 	_add_keys("toggle_touch", [KEY_F2])
 	_add_keys("toggle_fps", [KEY_F3])
+	# Menus with a controller: A confirms, B goes back, the D-pad and left
+	# stick move between buttons. (Godot has most of these already; adding
+	# them here makes sure.)
+	_add_button("ui_accept", JOY_BUTTON_A)
+	_add_button("ui_cancel", JOY_BUTTON_B)
+	_add_button("ui_left", JOY_BUTTON_DPAD_LEFT)
+	_add_button("ui_right", JOY_BUTTON_DPAD_RIGHT)
+	_add_button("ui_up", JOY_BUTTON_DPAD_UP)
+	_add_button("ui_down", JOY_BUTTON_DPAD_DOWN)
+	_add_axis("ui_left", JOY_AXIS_LEFT_X, -1.0)
+	_add_axis("ui_right", JOY_AXIS_LEFT_X, 1.0)
+	_add_axis("ui_up", JOY_AXIS_LEFT_Y, -1.0)
+	_add_axis("ui_down", JOY_AXIS_LEFT_Y, 1.0)
 	# Mouse buttons only on desktop; on phones a tap also sends a mouse click.
 	if not use_touch:
 		_add_mouse("attack", MOUSE_BUTTON_LEFT)
@@ -1729,7 +1772,8 @@ func _add_button(action: String, button: int) -> void:
 	_ensure_action(action)
 	var ev := InputEventJoypadButton.new()
 	ev.button_index = button
-	InputMap.action_add_event(action, ev)
+	if not InputMap.action_has_event(action, ev):
+		InputMap.action_add_event(action, ev)
 
 
 func _add_axis(action: String, axis: int, value: float) -> void:
@@ -1737,7 +1781,8 @@ func _add_axis(action: String, axis: int, value: float) -> void:
 	var ev := InputEventJoypadMotion.new()
 	ev.axis = axis
 	ev.axis_value = value
-	InputMap.action_add_event(action, ev)
+	if not InputMap.action_has_event(action, ev):
+		InputMap.action_add_event(action, ev)
 
 
 func _add_mouse(action: String, button: int) -> void:

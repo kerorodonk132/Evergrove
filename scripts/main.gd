@@ -51,6 +51,7 @@ func _ready() -> void:
 	add_to_group("main")
 	Game.main = self
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Input.joy_connection_changed.connect(_on_joy_connection)
 	randomize()
 
 	world_root = Node2D.new()
@@ -133,7 +134,7 @@ func _process(delta: float) -> void:
 		Settings.save_settings()
 	if Input.is_action_just_pressed("toggle_touch"):
 		Game.use_touch = not Game.use_touch
-		touch.visible = Game.use_touch and not get_tree().paused
+		touch.visible = Game.use_touch and not get_tree().paused and not Game.pad_active
 	if Input.is_action_just_pressed("menu"):
 		if dialog.is_open:
 			dialog.close()
@@ -191,7 +192,7 @@ func _update_tutorial() -> void:
 		step = Game.tutorial_step
 	var t: Array = TUTORIAL[step]
 	hud.tutorial_label = "Tutorial %d/%d" % [step + 1, TUTORIAL.size()]
-	hud.tutorial_text = str(t[1]) if Game.use_touch else str(t[0])
+	hud.tutorial_text = _pad_tutorial(step) if Game.pad_active else (str(t[1]) if Game.use_touch and not Game.pad_active else str(t[0]))
 	touch.highlight = str(t[2])
 
 
@@ -382,7 +383,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	Game.current_map = map_id
 	Game.save_game()
 	hud.visible = true
-	touch.visible = Game.use_touch
+	touch.visible = Game.use_touch and not Game.pad_active
 	hud.show_map_name(map.display_name)
 	spawn_pet()
 	if _story_on():
@@ -639,7 +640,7 @@ func _prologue() -> void:
 	Game.changed.emit()
 	player.process_mode = Node.PROCESS_MODE_INHERIT
 	cutscene = false
-	touch.visible = Game.use_touch
+	touch.visible = Game.use_touch and not Game.pad_active
 	Game.save_game()
 	_job_dialog(true)
 
@@ -764,6 +765,93 @@ func on_boss_defeated() -> void:
 	])
 
 
+# ---------------------------------------------------------------- controller
+
+## The tutorial's steps with the controller's buttons (see TUTORIAL).
+func _pad_tutorial(step: int) -> String:
+	match step:
+		0:
+			return Lang.t("Move with the left stick or the D-pad.")
+		1:
+			return Lang.t("Attack: press %s.") % Game.glyph("attack")
+		2:
+			return Lang.t("Dodge roll: %s. You can't be hurt mid-roll, so roll through red shapes!") % Game.glyph("dodge")
+		3:
+			return Lang.t("Use your skill: press %s.") % Game.glyph("skill_1")
+		4:
+			return Lang.t("Open the menu: press %s.") % Game.glyph("menu")
+		5:
+			return Lang.t("Spend points in the Status and Skills tabs (%s / %s switch tabs), then press %s to close the menu.") % [Game.glyph("potion"), Game.glyph("skill_2"), Game.glyph("back")]
+		6:
+			return Lang.t("Talk to Elder Mira (the ! above her): walk up and press %s.") % Game.glyph("interact")
+	return ""
+
+
+## The physics frame a menu or dialog last closed: the button press that
+## closed it shouldn't also roll, attack or talk (see ui_just_closed).
+var _ui_closed_frame := -100
+
+
+func ui_just_closed() -> bool:
+	return Engine.get_physics_frames() - _ui_closed_frame <= 2
+
+
+## Notices whether a controller, the keyboard and mouse, or the touch screen
+## is in use (for the button hints and the touch buttons), and gives the
+## controller its menu buttons: B goes back, LB / RB switch menu tabs.
+func _input(event: InputEvent) -> void:
+	var pad := false
+	if event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed:
+		pad = true
+	elif event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.5:
+		pad = true
+	if pad:
+		if not Game.pad_active:
+			Game.pad_style_from(event.device)
+			_set_pad_active(true)
+	elif Game.pad_active and (event is InputEventKey or event is InputEventScreenTouch or (event is InputEventMouseButton and not Game.use_touch)):
+		if event.is_pressed():
+			_set_pad_active(false)
+	if event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed:
+		var b := (event as InputEventJoypadButton).button_index
+		if b == JOY_BUTTON_B and _pad_back():
+			get_viewport().set_input_as_handled()
+		elif menu.is_open and not dialog.is_open and (b == JOY_BUTTON_LEFT_SHOULDER or b == JOY_BUTTON_RIGHT_SHOULDER):
+			menu.cycle_tab(-1 if b == JOY_BUTTON_LEFT_SHOULDER else 1)
+			get_viewport().set_input_as_handled()
+
+
+func _set_pad_active(on: bool) -> void:
+	Game.pad_active = on
+	if on:
+		touch.release_all()
+		touch.visible = false
+	else:
+		touch.visible = Game.use_touch and not on_title and not cutscene and not get_tree().paused
+	touch.queue_redraw()
+	hud.queue_redraw()
+
+
+## B on a controller: back out of whatever is open. Returns true if it did.
+func _pad_back() -> bool:
+	if dialog.is_open:
+		# Only a dialog with a single choice (OK, Close, Next...) closes on B;
+		# choices that matter need A.
+		return dialog.press_only_choice()
+	if menu.is_open:
+		if not menu.back():
+			close_menu()
+		return true
+	return false
+
+
+## A controller unplugged (or its battery died) mid-game: pause on the menu.
+func _on_joy_connection(_device: int, connected: bool) -> void:
+	if not connected and Game.pad_active and not on_title and not menu.is_open and not dialog.is_open and not cutscene and not changing:
+		open_menu()
+		Game.toast.emit("Controller disconnected. The game is paused.", Ui.BAD)
+
+
 # ---------------------------------------------------------------- menus
 
 func open_menu() -> void:
@@ -778,9 +866,10 @@ func open_menu() -> void:
 
 func close_menu() -> void:
 	menu.close()
+	_ui_closed_frame = Engine.get_physics_frames()
 	if not dialog.is_open:
 		get_tree().paused = false
-		touch.visible = Game.use_touch and not on_title
+		touch.visible = Game.use_touch and not on_title and not Game.pad_active
 
 
 func open_dialog(title_text: String, body: String, options: Array) -> void:
@@ -792,9 +881,10 @@ func open_dialog(title_text: String, body: String, options: Array) -> void:
 
 
 func _on_dialog_closed() -> void:
+	_ui_closed_frame = Engine.get_physics_frames()
 	if not menu.is_open:
 		get_tree().paused = false
-		touch.visible = Game.use_touch and not on_title and not cutscene
+		touch.visible = Game.use_touch and not on_title and not cutscene and not Game.pad_active
 
 
 func _update_quest() -> void:
@@ -1368,6 +1458,57 @@ func _banner_sim() -> void:
 
 # Run with:  godot --path . -- --bench
 # Stands in each busy map for a few seconds and prints frame times.
+## A controller: hints switch to its buttons, B backs out of menus and
+## single-choice dialogs, LB / RB switch tabs, and a key press switches back.
+func _smoke_controller() -> void:
+	if on_title:
+		await _start(false)
+	await get_tree().process_frame
+	_smoke_pad(JOY_BUTTON_DPAD_UP)
+	await get_tree().process_frame
+	var pad_on := Game.pad_active
+	var touch_hidden := not touch.visible
+	var talk := Game.glyph("interact")
+	open_menu()
+	await get_tree().process_frame
+	var tab0 := menu.tab
+	_smoke_pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await get_tree().process_frame
+	var tab1 := menu.tab
+	_smoke_pad(JOY_BUTTON_B)
+	await get_tree().process_frame
+	var menu_closed := not menu.is_open and not get_tree().paused
+	var guarded := ui_just_closed()
+	open_dialog("Test", "One choice.", [{"text": "OK"}])
+	_smoke_pad(JOY_BUTTON_B)
+	await get_tree().process_frame
+	var one_closed := not dialog.is_open
+	open_dialog("Test", "Two choices.", [{"text": "Yes"}, {"text": "No"}])
+	_smoke_pad(JOY_BUTTON_B)
+	await get_tree().process_frame
+	var two_kept := dialog.is_open
+	dialog.close()
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_W
+	key.pressed = true
+	Input.parse_input_event(key)
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	await get_tree().process_frame
+	print("SMOKE: controller on ", pad_on, " touch hidden ", touch_hidden, " talk button ", talk, " tabs ", tab0, "->", tab1, " B closed menu ", menu_closed, " guard ", guarded, " B closed OK ", one_closed, " B kept a real choice ", two_kept, " keys back ", not Game.pad_active, " ", Game.glyph("interact"))
+
+
+func _smoke_pad(button: int) -> void:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	var up := ev.duplicate() as InputEventJoypadButton
+	up.pressed = false
+	Input.parse_input_event(up)
+
+
 func _smoke_about() -> void:
 	var t := About.text()
 	print("SMOKE: about owner ", t.contains(About.OWNER), " godot ", t.contains("Godot Engine contributors"), " freetype ", t.contains("FreeType"), " length ", t.length())
@@ -2800,6 +2941,7 @@ func _smoke_test() -> void:
 	_smoke_language()
 	await _smoke_rebirth()
 	_smoke_about()
+	await _smoke_controller()
 	await _smoke_town_layout()
 	await _smoke_town_life()
 	await _smoke_styles()
