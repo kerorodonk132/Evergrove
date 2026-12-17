@@ -14,8 +14,15 @@ extends Node
 ## user://update/new; "Restart to update" then hands over to a tiny script
 ## that waits for the game to close, copies the new files over the old ones
 ## and starts the game again. Saves live in user://, so they're untouched.
-## Android can't install updates by itself (only Google Play can), so there
-## the button opens the APK download in the browser, as before.
+##
+## On Android the player taps to download the new APK (it's big, and they may
+## be on mobile data) into user://update. "Install update" then hands it to
+## Android's own installer through Godot's file provider (OS.shell_open), and
+## the player taps Update there. The first time, Android asks them to allow
+## "Install unknown apps" for the game: OS.request_permission opens that
+## setting, and when they come back the installer opens by itself. The new APK
+## is signed with the same key, so it installs over this one and keeps the save.
+## (Apps from Google Play may not do this: a Play version must drop it.)
 ## The full game never checks: its builds are private drafts the public
 ## GitHub API can't see (and the latest public release is the demo).
 
@@ -23,6 +30,10 @@ signal update_found(build: int, url: String, notes: String)
 signal download_progress(frac: float)
 ## ok: the new version is unpacked and ready (install_and_restart), or why not.
 signal download_finished(ok: bool, reason: String)
+## Android install steps: "permission" (sent to the Install unknown apps
+## setting), "installer" (Android's installer is open), "blocked" (came back
+## without allowing installs) or "failed" (the installer wouldn't open).
+signal install_step(step: String)
 
 const DIR := "user://update"
 ## "idle", "downloading", "ready" or "failed".
@@ -43,7 +54,13 @@ const ASSETS := {
 var local_build := 0
 var latest_build := 0
 var download_url := ""
+## Size of this platform's download in bytes (from GitHub), 0 if unknown.
+var download_size := 0
 var _http: HTTPRequest
+var _awaiting_permission := false
+const APK := "user://update/Thistlewake.apk"
+const APK_BUILD := "user://update/apk_build.txt"
+const INSTALL_PERMISSION := "android.permission.REQUEST_INSTALL_PACKAGES"
 
 
 static func read_local_build() -> int:
@@ -62,13 +79,18 @@ static func platform_asset() -> String:
 	return ""
 
 
-## Whether this copy can update itself: a Windows or Linux demo build in a
-## folder it may write to (not, say, Program Files).
+## Whether this copy can update itself: an Android demo, or a Windows or
+## Linux demo in a folder it may write to (not, say, Program Files).
 static func can_self_update() -> bool:
 	if _can_self != -1:
 		return _can_self == 1
 	_can_self = 0
-	if Edition.FULL or OS.has_feature("editor") or not (OS.has_feature("windows") or OS.has_feature("linuxbsd")):
+	if Edition.FULL or OS.has_feature("editor"):
+		return false
+	if OS.has_feature("android"):
+		_can_self = 1
+		return true
+	if not (OS.has_feature("windows") or OS.has_feature("linuxbsd")):
 		return false
 	var probe := OS.get_executable_path().get_base_dir().path_join(".thistlewake_write_test")
 	var f := FileAccess.open(probe, FileAccess.WRITE)
@@ -117,9 +139,13 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 		for a in assets:
 			if typeof(a) == TYPE_DICTIONARY and str(a.get("name", "")) == want:
 				url = str(a.get("browser_download_url", url))
+				download_size = int(a.get("size", 0))
 	var notes := str(data.get("body", "")).strip_edges().split("\n")[0].left(90)
 	latest_build = newest
 	download_url = url
+	# Already downloaded this APK last time (but didn't install it): no need to fetch it again.
+	if OS.has_feature("android") and _saved_apk_build() == newest:
+		state = "ready"
 	update_found.emit(newest, url, notes)
 
 
@@ -133,7 +159,7 @@ func start_download() -> void:
 	state = "downloading"
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_dl = HTTPRequest.new()
-	_dl.download_file = DIR.path_join("update.zip")
+	_dl.download_file = APK + ".part" if OS.has_feature("android") else DIR.path_join("update.zip")
 	_dl.use_threads = true
 	_dl.max_redirects = 8
 	add_child(_dl)
@@ -160,6 +186,9 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_fail("download failed (%d, %d)" % [result, code])
 		return
+	if OS.has_feature("android"):
+		_finish_apk()
+		return
 	var why := _unpack(DIR.path_join("update.zip"), DIR.path_join("new"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(DIR.path_join("update.zip")))
 	if why != "":
@@ -167,6 +196,89 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 		return
 	state = "ready"
 	download_finished.emit(true, "")
+
+
+## The APK arrived as Thistlewake.apk.part: check it's really an APK (a zip),
+## then give it its proper name.
+func _finish_apk() -> void:
+	var part := ProjectSettings.globalize_path(APK + ".part")
+	var f := FileAccess.open(part, FileAccess.READ)
+	var head := PackedByteArray()
+	if f != null:
+		head = f.get_buffer(2)
+		f.close()
+	if head.size() < 2 or head[0] != 0x50 or head[1] != 0x4B:
+		DirAccess.remove_absolute(part)
+		_fail("the download isn't an APK")
+		return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(APK))
+	if DirAccess.rename_absolute(part, ProjectSettings.globalize_path(APK)) != OK:
+		_fail("couldn't save the APK")
+		return
+	var b := FileAccess.open(APK_BUILD, FileAccess.WRITE)
+	if b != null:
+		b.store_string(str(latest_build))
+		b.close()
+	state = "ready"
+	download_finished.emit(true, "")
+
+
+func _saved_apk_build() -> int:
+	if not FileAccess.file_exists(APK) or not FileAccess.file_exists(APK_BUILD):
+		return 0
+	return FileAccess.get_file_as_string(APK_BUILD).strip_edges().to_int()
+
+
+## Android: opens Android's installer on the downloaded APK. The first time,
+## Android has to be told the game may install apps: that sends the player to
+## the setting, and the installer opens when they come back (_notification).
+func install_android() -> void:
+	if state != "ready":
+		return
+	if not OS.request_permission(INSTALL_PERMISSION):
+		_awaiting_permission = true
+		install_step.emit("permission")
+		return
+	_open_installer()
+
+
+func _open_installer() -> void:
+	if OS.shell_open(ProjectSettings.globalize_path(APK)) == OK:
+		install_step.emit("installer")
+	else:
+		install_step.emit("failed")
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_APPLICATION_RESUMED or not _awaiting_permission:
+		return
+	_awaiting_permission = false
+	match _android_can_install():
+		1:
+			_open_installer()
+		0:
+			install_step.emit("blocked")
+		_:
+			# Can't tell: let the player tap Install again (that checks properly).
+			install_step.emit("blocked")
+
+
+## 1 if Android lets this game install apps, 0 if not, -1 if it can't be told.
+## (Asks Android directly, so it never opens the setting.)
+static func _android_can_install() -> int:
+	if not Engine.has_singleton("AndroidRuntime"):
+		return -1
+	var runtime = Engine.get_singleton("AndroidRuntime")
+	var activity = runtime.getActivity()
+	if activity == null:
+		return -1
+	var manager = activity.getPackageManager()
+	if manager == null:
+		return -1
+	var allowed = manager.canRequestPackageInstalls()
+	if typeof(allowed) != TYPE_BOOL:
+		return -1
+	return 1 if allowed else 0
 
 
 func _fail(reason: String) -> void:
@@ -211,7 +323,12 @@ func _clear_leftovers() -> void:
 	if not DirAccess.dir_exists_absolute(base):
 		return
 	DirAccess.remove_absolute(base.path_join("update.zip"))
+	DirAccess.remove_absolute(base.path_join("Thistlewake.apk.part"))
 	_wipe(base.path_join("new"))
+	# An APK for this build or older has been installed (or is out of date).
+	if FileAccess.file_exists(APK) and _saved_apk_build() <= local_build:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(APK))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(APK_BUILD))
 
 
 func _wipe(dir: String) -> void:

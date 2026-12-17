@@ -820,4 +820,10 @@ const TEXT := {
 	"The update couldn't download by itself. Press the button to get it in your browser.": "Pembaruan tidak bisa diunduh otomatis. Tekan tombolnya untuk mengunduh lewat browser.",
 	"Auto-update: %s": "Pembaruan otomatis: %s",
 	"New versions download by themselves and install when you restart.": "Versi baru terunduh sendiri dan terpasang saat kamu memulai ulang.",
+	"Install update (build %d)": "Pasang pembaruan (build %d)",
+	"Update available (build %d, %d MB): Download": "Pembaruan tersedia (build %d, %d MB): Unduh",
+	"Android needs your OK first: turn on \"Allow from this source\" for Thistlewake, then come back.": "Android perlu izinmu dulu: nyalakan \"Izinkan dari sumber ini\" untuk Thistlewake, lalu kembali ke sini.",
+	"Tap Update in Android's installer. Your save is kept.": "Ketuk Update/Perbarui di penginstal Android. Save-mu tetap aman.",
+	"Installs from Thistlewake are still off. Tap Install to try again.": "Pemasangan dari Thistlewake masih belum diizinkan. Ketuk Pasang untuk mencoba lagi.",
+	"Android's installer wouldn't open. Press the button to get the update in your browser.": "Penginstal Android tidak bisa dibuka. Tekan tombolnya untuk mengunduh pembaruan lewat browser.",
 }

@@ -41,7 +41,7 @@ jobs:
             printf '%s\n' "$NOTES"
           } > notes.txt
           gh release create "full-build-$BUILD" --draft --repo "$REPO" \
-            --title "Thistlewake v0.18.0 FULL (build $BUILD)" --notes-file notes.txt
+            --title "Thistlewake v0.18.1 FULL (build $BUILD)" --notes-file notes.txt
           # Keep only the 3 newest full-game drafts.
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
             -q '.[] | select(.isDraft) | .tagName' | grep '^full-build-' | sort -t- -k3 -n -r | tail -n +4 | \
@@ -280,13 +280,18 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.18.0 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.18.1 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
           mkdir -p build/android full
           touch build/.gdignore full/.gdignore
           ./godot --headless --export-release "Android" build/android/Thistlewake.apk
           ls -la build/android
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs build/android/Thistlewake.apk
+          # The in-game updater needs the install permission and Godot's file provider.
+          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          "$AAPT2" dump permissions build/android/Thistlewake.apk | tee perms.txt
+          grep -q "android.permission.REQUEST_INSTALL_PACKAGES" perms.txt || { echo "::error::The demo APK can't ask to install updates."; exit 1; }
+          "$AAPT2" dump xmltree --file AndroidManifest.xml build/android/Thistlewake.apk | grep -q "com.kerorodonk132.thistlewake.fileprovider" || { echo "::error::The APK has no file provider for the installer."; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -312,10 +317,13 @@ jobs:
           sed -i 's/^const FULL := false/const FULL := true/' scripts/core/edition.gd
           grep -q "^const FULL := true" scripts/core/edition.gd
           sed -i 's/^version\/name="\(.*\) (build/version\/name="\1 full (build/' export_presets.cfg
+          # The full game doesn't update itself (and Google Play doesn't allow it), so no install permission.
+          sed -i 's/^permissions\/custom_permissions=.*/permissions\/custom_permissions=PackedStringArray()/' export_presets.cfg
           grep -n "^version/name" export_presets.cfg
           mkdir -p full
           ./godot --headless --export-release "Android" full/Thistlewake-full.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify full/Thistlewake-full.apk
+          if "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump permissions full/Thistlewake-full.apk | grep -q REQUEST_INSTALL_PACKAGES; then echo "::error::The full APK still has the install permission."; exit 1; fi
           gh release upload "full-build-$BUILD" full/Thistlewake-full.apk --repo "$REPO" --clobber
           git checkout scripts/core/edition.gd export_presets.cfg
 
@@ -352,7 +360,7 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.18.0 (build $BUILD)" --notes-file notes.txt --latest
+            --repo "$REPO" --title "Thistlewake v0.18.1 (build $BUILD)" --notes-file notes.txt --latest
           # Keep only the 5 newest public demo builds (the full-game drafts are
           # trimmed by the full-draft job).
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
