@@ -82,6 +82,12 @@ func _on_resume() -> void:
 	resume_pressed.emit()
 
 
+func _toggle_auto_update() -> void:
+	Settings.auto_update = not Settings.auto_update
+	Settings.save_settings()
+	rebuild()
+
+
 func _set_tab(t: String) -> void:
 	tab = t
 	rebuild()
@@ -489,6 +495,11 @@ func _build_settings() -> void:
 	g.add_child(Ui.button("Tutorial hints: %s" % ("On" if Settings.hints else "Off"), _toggle_hints, 210.0, 15))
 	g.add_child(Ui.button("Replay tutorial", _replay_tutorial, 170.0, 15))
 	g.add_child(Ui.button("FPS: %s" % ("On" if Settings.show_fps else "Off"), _toggle_fps, 120.0, 15))
+	if Updater.can_self_update():
+		var au := _row()
+		au.add_child(_fixed("", 170.0, 15))
+		au.add_child(Ui.button("Auto-update: %s" % ("On" if Settings.auto_update else "Off"), _toggle_auto_update, 210.0, 15))
+		au.add_child(Ui.label("New versions download by themselves and install when you restart.", 13, Ui.MUTED, true))
 	var lg := _row()
 	lg.add_child(_fixed("", 170.0, 15))
 	lg.add_child(Ui.button("Language: %s" % str(Lang.NAMES[Lang.code]), _next_language, 300.0, 15))

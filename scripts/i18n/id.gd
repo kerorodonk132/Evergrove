@@ -812,4 +812,12 @@ const TEXT := {
 	"Move: left stick or D-pad · Attack X · Roll A · Skill 1 Y · Skill 2 RB · Potion LB · Talk B · Menu Start (PlayStation: Square, Cross, Triangle, R1, L1, Circle, Options)": "Gerak: stik kiri atau D-pad · Serang X · Roll A · Skill 1 Y · Skill 2 RB · Potion LB · Bicara B · Menu Start (PlayStation: Square, Cross, Triangle, R1, L1, Circle, Options)",
 	"D-pad or left stick: move between buttons · A: choose · B: back (or close the menu) · LB / RB: switch tabs. If the controller disconnects, the game pauses.": "D-pad atau stik kiri: pindah antar tombol · A: pilih · B: kembali (atau tutup menu) · LB / RB: ganti tab. Kalau controller terputus, game berhenti sejenak.",
 	"Controller disconnected. The game is paused.": "Controller terputus. Game dihentikan sejenak.",
+	"Update available (build %d): Install": "Pembaruan tersedia (build %d): Pasang",
+	"Downloading update (build %d)...": "Mengunduh pembaruan (build %d)...",
+	"Downloading update (build %d)...  %d%%": "Mengunduh pembaruan (build %d)...  %d%%",
+	"Restart to update (build %d)": "Mulai ulang untuk memperbarui (build %d)",
+	"Your save is kept.": "Save-mu tetap aman.",
+	"The update couldn't download by itself. Press the button to get it in your browser.": "Pembaruan tidak bisa diunduh otomatis. Tekan tombolnya untuk mengunduh lewat browser.",
+	"Auto-update: %s": "Pembaruan otomatis: %s",
+	"New versions download by themselves and install when you restart.": "Versi baru terunduh sendiri dan terpasang saat kamu memulai ulang.",
 }

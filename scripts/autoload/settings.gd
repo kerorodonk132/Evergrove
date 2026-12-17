@@ -17,6 +17,8 @@ var touch_opacity := 1.0
 var vibration := true
 var hints := true
 var show_fps := false
+## Windows / Linux: download new versions by itself (installed on restart).
+var auto_update := true
 ## "en", "id"... Empty until the player picks one: then the phone's or PC's
 ## language decides (see Lang).
 var language := ""
@@ -40,6 +42,7 @@ func load_settings() -> void:
 	vibration = bool(cfg.get_value("touch", "vibration", vibration))
 	hints = bool(cfg.get_value("game", "hints", hints))
 	show_fps = bool(cfg.get_value("game", "show_fps", show_fps))
+	auto_update = bool(cfg.get_value("game", "auto_update", auto_update))
 	language = str(cfg.get_value("game", "language", language))
 
 
@@ -54,6 +57,7 @@ func save_settings() -> void:
 	cfg.set_value("touch", "vibration", vibration)
 	cfg.set_value("game", "hints", hints)
 	cfg.set_value("game", "show_fps", show_fps)
+	cfg.set_value("game", "auto_update", auto_update)
 	cfg.set_value("game", "language", language)
 	cfg.save(PATH)
 

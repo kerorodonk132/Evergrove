@@ -76,26 +76,79 @@ func _on_quit() -> void:
 	get_tree().quit()
 
 
+## The Updater (Main sets it): on Windows and Linux it can install updates.
+var updater: Updater = null
+var _update_build := 0
+var _update_tip: Label = null
+
+
 ## Called by the Updater when GitHub has a newer build than this one.
+## Windows / Linux: it downloads by itself (unless auto-update is off) and
+## then offers "Restart to update". Android: the button opens the download.
 func show_update(build: int, url: String, notes: String) -> void:
 	_update_url = url
+	_update_build = build
 	if _update_btn != null:
 		return
-	_update_btn = Ui.button("Update available (build %d): Download" % build, _on_update, 420.0, 18)
+	var self_update := updater != null and Updater.can_self_update()
+	_update_btn = Ui.button("", _on_update, 420.0, 18)
 	_box.add_child(_update_btn)
 	_box.move_child(_update_btn, 1)
 	var tip := "Install it over this version: your save is kept." if OS.has_feature("android") else "Unzip it over this folder: your save is kept."
+	if self_update:
+		tip = "Your save is kept."
 	if notes != "":
 		tip = "New: %s\n%s" % [notes, tip]
-	var l := Ui.label(tip, 13, Ui.MUTED, true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.custom_minimum_size = Vector2(420.0, 0.0)
-	_box.add_child(l)
-	_box.move_child(l, 2)
+	_update_tip = Ui.label(tip, 13, Ui.MUTED, true)
+	_update_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_update_tip.custom_minimum_size = Vector2(420.0, 0.0)
+	_box.add_child(_update_tip)
+	_box.move_child(_update_tip, 2)
+	if self_update:
+		updater.download_progress.connect(_on_update_progress)
+		updater.download_finished.connect(_on_update_downloaded)
+		if Settings.auto_update:
+			updater.start_download()
+	_show_update_state()
+
+
+func _show_update_state() -> void:
+	if _update_btn == null:
+		return
+	var self_update := updater != null and Updater.can_self_update()
+	_update_btn.disabled = false
+	if not self_update or updater.state == "failed":
+		_update_btn.text = "Update available (build %d): Download" % _update_build
+	elif updater.state == "downloading":
+		_update_btn.text = "Downloading update (build %d)..." % _update_build
+		_update_btn.disabled = true
+	elif updater.state == "ready":
+		_update_btn.text = "Restart to update (build %d)" % _update_build
+	else:
+		_update_btn.text = "Update available (build %d): Install" % _update_build
+
+
+func _on_update_progress(frac: float) -> void:
+	if _update_btn != null:
+		_update_btn.text = "Downloading update (build %d)...  %d%%" % [_update_build, int(frac * 100.0)]
+
+
+func _on_update_downloaded(ok: bool, _reason: String) -> void:
+	_show_update_state()
+	if not ok and _update_tip != null:
+		_update_tip.text = "The update couldn't download by itself. Press the button to get it in your browser."
 
 
 func _on_update() -> void:
-	if _update_url != "":
+	var self_update := updater != null and Updater.can_self_update()
+	if self_update and updater.state == "ready":
+		if Game.main != null:
+			Game.main._clear_run_flag()
+		updater.install_and_restart()
+	elif self_update and updater.state == "idle":
+		updater.start_download()
+		_show_update_state()
+	elif _update_url != "":
 		OS.shell_open(_update_url)
 
 
