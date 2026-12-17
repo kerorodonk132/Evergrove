@@ -213,18 +213,23 @@ jobs:
           URL=$(gh api "repos/$REPO/releases/latest" --jq '.assets[] | select(.name=="Thistlewake-windows.zip") | .browser_download_url' || true)
           if [ -z "$URL" ]; then echo "::warning::No published Windows build to update to; skipping."; exit 0; fi
           BEFORE=$(md5sum wintest/Thistlewake.exe | cut -d' ' -f1)
-          timeout 240 ./wintest/Thistlewake.console.exe --headless -- --update-selftest "url=$URL" 2>&1 | tee selftest.log || true
-          DONE="$APPDATA/Godot/app_userdata/Thistlewake Demo/update/applied.txt"
+          # The release export has no console wrapper, so read the game's own log files.
+          DATA="$(cygpath "$APPDATA")/Godot/app_userdata/Thistlewake Demo"
+          timeout 240 ./wintest/Thistlewake.exe --headless -- --update-selftest "url=$URL" || true
+          DONE="$DATA/update/applied.txt"
           for i in $(seq 1 90); do
             [ -f "$DONE" ] && break
             sleep 1
           done
-          sleep 3
+          sleep 8
           AFTER=$(md5sum wintest/Thistlewake.exe | cut -d' ' -f1)
-          ls -la wintest "$APPDATA/Godot/app_userdata/Thistlewake Demo/update" || true
+          cat "$DATA"/logs/*.log > selftest.log 2>/dev/null || true
+          grep -h "UPDATE SELFTEST\|EDITION\|ERROR" selftest.log || true
+          ls -la wintest "$DATA/update" || true
           grep -q "UPDATE SELFTEST download true" selftest.log || { echo "::error::The update didn't download and unpack on Windows."; exit 1; }
           [ -f "$DONE" ] || { echo "::error::The Windows update script didn't run."; exit 1; }
           [ "$BEFORE" != "$AFTER" ] || { echo "::error::The Windows game wasn't replaced."; exit 1; }
+          grep -q "EDITION demo" selftest.log && echo "The updated game restarted." || echo "::warning::Couldn't confirm the restart from the logs."
           echo "Windows self-update OK: replaced."
 
   android:
