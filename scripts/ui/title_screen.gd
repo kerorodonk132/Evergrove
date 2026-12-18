@@ -43,7 +43,7 @@ func _ready() -> void:
 	vb.add_child(_lang_btn)
 	_update_lang_btn()
 	vb.add_child(Ui.button("About & licenses", func(): about_pressed.emit(), 280.0, 16))
-	var note := Ui.label("Free demo  ·  Free forever  ·  Nothing for sale that helps you win", 14, Ui.MUTED)
+	var note := Ui.label("Free demo  ·  Free forever  ·  Nothing for sale that helps you win" if Game.demo else "Free forever  ·  Nothing for sale that helps you win", 14, Ui.MUTED)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(note)
 	var rights := Ui.label(About.COPYRIGHT, 13, Ui.MUTED)
