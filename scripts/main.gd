@@ -128,6 +128,8 @@ func _ready() -> void:
 		_town_tour()
 	elif "--hooded-video" in OS.get_cmdline_user_args():
 		_hooded_video()
+	elif "--soak" in OS.get_cmdline_user_args():
+		_soak()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -1574,6 +1576,78 @@ func show_about() -> void:
 	# The title screen sits above the dialog: bring the dialog forward.
 	dialog.move_to_front()
 	dialog.open(Lang.t("About & licenses"), About.text(), [{"text": Lang.t("Close")}])
+
+
+## A long play session (see .github/workflows/soak.yml), looking for anything
+## that piles up over minutes: the title screen (with About & licenses opened
+## and closed), wandering the town, then tower floors, a Banner floor with the
+## hooded figure on it, and back. A status line every 15 seconds.
+func _soak() -> void:
+	var start := Time.get_ticks_msec()
+	var beat := Timer.new()
+	beat.wait_time = 15.0
+	beat.process_mode = Node.PROCESS_MODE_ALWAYS
+	beat.timeout.connect(func(): print("SOAK t=%d  %s" % [(Time.get_ticks_msec() - start) / 1000, CrashTrail.status(where_now())]))
+	add_child(beat)
+	beat.start()
+	Game.delete_save()
+	Game.new_game()
+	Game.save_game()
+	show_title()
+	await get_tree().create_timer(60.0).timeout
+	show_about()
+	await get_tree().create_timer(3.0).timeout
+	dialog.close()
+	await get_tree().create_timer(90.0).timeout
+	print("SOAK phase town")
+	Game.new_game()
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.quest_done = true
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	await change_map("town", "start")
+	dialog.close()
+	Game.tutorial_step = 99
+	var walk := 0.0
+	var until := Time.get_ticks_msec() + 180000
+	while Time.get_ticks_msec() < until:
+		await get_tree().physics_frame
+		if dialog.is_open:
+			dialog.close()
+		walk -= get_physics_process_delta_time()
+		if walk <= 0.0:
+			walk = 2.0
+			Game.touch_move = Vector2.from_angle(randf() * TAU)
+	Game.touch_move = Vector2.ZERO
+	print("SOAK phase tower")
+	Game.demo = false
+	var sim := BannerSim.new()
+	sim.main = self
+	add_child(sim)
+	until = Time.get_ticks_msec() + 300000
+	var f := 61
+	while Time.get_ticks_msec() < until:
+		await sim._fight("swordsman", f, "solo")
+		f = 61 + (f - 60) % 9
+	print("SOAK phase banner and hooded figure")
+	sim.hooded_test = true
+	sim.three_way = true
+	sim.time_cap = 150.0
+	await sim._fight("thief", 80, "solo")
+	sim.hooded_test = false
+	sim.three_way = false
+	print("SOAK phase back to town")
+	await change_map("town", "default")
+	await get_tree().create_timer(60.0).timeout
+	print("SOAK phase title")
+	show_title()
+	await get_tree().create_timer(45.0).timeout
+	print("SOAK t=%d  %s" % [(Time.get_ticks_msec() - start) / 1000, CrashTrail.status(where_now())])
+	print("SOAK DONE")
+	get_tree().quit(0)
 
 
 ## Records fights with the hooded figure (see .github/workflows/hooded-video.yml).
