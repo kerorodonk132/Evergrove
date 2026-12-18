@@ -80,13 +80,17 @@ const HEARTBEAT := 30.0
 
 
 static func status(where: String) -> String:
-	return "alive: %s | %d fps | nodes %d (orphans %d) | objects %d | mem %.0f MB | video %.0f MB" % [
+	# Memory: the engine's counter (debug builds), or Android's count on phones.
+	var mem := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	if mem <= 0.0:
+		mem = float(android_memory_mb())
+	return "alive: %s | %d fps | nodes %d (orphans %d) | objects %d | mem %.0f MB | video %.0f MB | music %s | sounds %d" % [
 		where, int(Performance.get_monitor(Performance.TIME_FPS)),
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
 		int(Performance.get_monitor(Performance.OBJECT_COUNT)),
-		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
-		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0]
+		mem, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		Sfx.current_track, Sfx.playing_count()]
 
 
 ## Device details for the first line: which phone and graphics chip.
@@ -115,20 +119,26 @@ const EXIT_REASONS := {
 
 
 static func android_exits(count: int = 2) -> String:
-	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):
+	if not OS.has_feature("android"):
 		return ""
+	# Each step says where it stopped, so a report shows why if Android won't tell.
+	if not Engine.has_singleton("AndroidRuntime"):
+		return "Android: (no AndroidRuntime)"
 	var runtime = Engine.get_singleton("AndroidRuntime")
 	var activity = runtime.getActivity()
 	if activity == null:
-		return ""
+		return "Android: (no activity)" + _java_error()
 	var manager = activity.getSystemService("activity")
 	if manager == null:
-		return ""
-	var list = manager.getHistoricalProcessExitReasons(activity.getPackageName(), 0, count)
+		return "Android: (no ActivityManager)" + _java_error()
+	var list = manager.getHistoricalProcessExitReasons(str(activity.getPackageName()), 0, count)
 	if list == null:
-		return ""
+		return "Android: (no exit history)" + _java_error()
+	var n := int(list.size())
+	if n == 0:
+		return "Android: (no closes on record)"
 	var out: Array = []
-	for i in int(list.size()):
+	for i in n:
 		var info = list.get(i)
 		if info == null:
 			continue
@@ -145,6 +155,22 @@ static func android_exits(count: int = 2) -> String:
 			for t in (_anr_lines(trace) if reason == 6 else _crash_libs(trace)):
 				out.append("  " + str(t))
 	return "\n".join(out)
+
+
+static func _java_error() -> String:
+	var e = JavaClassWrapper.get_exception()
+	return " " + str(e) if e != null else ""
+
+
+## The game's memory as Android counts it (PSS), in MB; -1 if unknown. The
+## engine's own memory counter is empty in release builds.
+static func android_memory_mb() -> int:
+	if not OS.has_feature("android"):
+		return -1
+	var dbg = JavaClassWrapper.wrap("android.os.Debug")
+	if dbg == null:
+		return -1
+	return int(dbg.getPss()) / 1024
 
 
 static func _read_trace(info, cap: int) -> PackedByteArray:

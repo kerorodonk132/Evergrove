@@ -8,7 +8,7 @@ name: Soak test
 on:
   workflow_dispatch:
   push:
-    branches: ["fix/android-crash"]
+    branches: ["fix/android-crash", "fix/android-diagnostics"]
 
 env:
   GODOT_VERSION: 4.7.2
@@ -43,9 +43,20 @@ jobs:
           ./godot --headless --path . --quit-after 2 2>&1 | tee load.log || true
           if grep -q "SCRIPT ERROR\|Parse Error" load.log; then echo "::error::A script doesn't load."; exit 1; fi
 
-      - name: Play for 15 minutes
+      - name: A virtual sound card, so the game really mixes audio
         run: |
-          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 \
-            --resolution 1280x720 -- --soak 2>&1 | tee soak.log || true
+          sudo apt-get install -y -qq pulseaudio > /dev/null
+          pulseaudio -D --exit-idle-time=-1 --system=false || true
+          sleep 2
+          pactl load-module module-null-sink sink_name=virtual || true
+          pactl set-default-sink virtual || true
+          pactl info | grep -i "default sink" || true
+
+      - name: Title and town with sound on (where phones crashed)
+        run: |
+          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 \
+            --resolution 1280x720 -- --soak town 2>&1 | tee soak.log; echo "exit code ${PIPESTATUS[0]}"
+          grep -E "SOAK|SCRIPT ERROR|ERROR:|signal|crash|backtrace|\[[0-9]+\]" soak.log | grep -v ALSA | cut -c1-260 | head -80
+          grep -q "SOAK DONE" soak.log || echo "::error::The game did not finish: it crashed or hung."
           grep -E "SOAK|SCRIPT ERROR|ERROR:|BANNERSIM \{" soak.log | cut -c1-260 | head -150
           grep -q "SOAK DONE" soak.log || echo "::error::The soak test did not finish."

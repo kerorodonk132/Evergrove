@@ -513,6 +513,12 @@ func _build_settings() -> void:
 	fl.custom_minimum_size = Vector2(420.0, 0.0)
 	f.add_child(fl)
 	f.add_child(Ui.button("Send feedback", _send_feedback, 200.0, 16))
+	if OS.has_feature("android"):
+		var c := _row()
+		var cl := Ui.label("Did the game close by itself? Android keeps a record of why; this shows it and can send it to the developer.", 14, Ui.MUTED, true)
+		cl.custom_minimum_size = Vector2(420.0, 0.0)
+		c.add_child(cl)
+		c.add_child(Ui.button("Why did it close?", _show_closes, 200.0, 16))
 	content.add_child(Ui.label("Build %d" % Updater.read_local_build() if Updater.read_local_build() > 0 else "Build: made on this PC", 13, Ui.MUTED))
 
 
@@ -632,6 +638,17 @@ func _toggle_fps() -> void:
 	Settings.show_fps = not Settings.show_fps
 	Settings.save_settings()
 	rebuild()
+
+
+func _show_closes() -> void:
+	var info := CrashTrail.android_exits(5)
+	if Game.main == null:
+		return
+	Game.main.close_menu()
+	Game.main.open_dialog("Why the game closed", info if info != "" else Lang.t("Android has no record of the game closing."), [
+		{"text": "Send to the developer", "action": func(): OS.shell_open(Settings.crash_report_link(CrashTrail.previous_tail(20), "", info))},
+		{"text": "Close"},
+	])
 
 
 func _send_feedback() -> void:
