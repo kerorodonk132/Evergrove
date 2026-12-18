@@ -212,6 +212,7 @@ var _keep_journal := {}
 var show_mode := false
 ## Filming a Banner floor with him on it too: all three sides fight.
 var three_way := false
+var last_result := ""
 
 
 ## For the hooded figure's video (.github/workflows/hooded-video.yml): one
@@ -220,6 +221,8 @@ var three_way := false
 func run_hooded_show(fights: Array, caption: Label) -> void:
 	hooded_test = true
 	show_mode = true
+	# Filming: going down ends the clip instead of starting a rebirth.
+	Player.film_no_death = true
 	time_cap = 160.0
 	for fd in fights:
 		var job := str(fd["job"])
@@ -235,8 +238,8 @@ func run_hooded_show(fights: Array, caption: Label) -> void:
 			caption.text = "Floor %d  -  %s  vs  the Ashen Banner  vs  the hooded figure" % [f, str(Data.job(job)["name"])]
 			await _fight(job, f, "solo")
 			var lines: Array = []
-			if main.player == null or not is_instance_valid(main.player) or main.player.is_dead:
-				lines.append("the Banner wins")
+			if last_result == "lost":
+				lines.append("you go down")
 			elif Game.rivals_alive() == 0:
 				lines.append("the Banner is beaten")
 			else:
@@ -468,6 +471,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 		_spared0 = int(Game.hooded.get("spared", 0))
 		_answers = _hooded.answers.duplicate()
 	var p: Player = main.player
+	p.film_down = false
 	p.hp = p.max_hp
 	p.sp = p.max_sp
 	_plans.clear()
@@ -561,7 +565,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 			last_progress = t
 		team_hp = now_hp
 		longest_stall = maxf(longest_stall, t - last_progress)
-		if p.is_dead:
+		if p.is_dead or p.film_down:
 			result = "lost"
 			break
 		if field_test != "":
@@ -594,6 +598,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if t >= (FB_TIME_CAP if field_test != "" else time_cap if banner or ghost_test or hooded_test else FLOOR_TIME_CAP):
 			break
 	Game.touch_move = Vector2.ZERO
+	last_result = result
 	var spots := {}
 	for r in rivals:
 		if is_instance_valid(r) and not (r as Rival).is_dead:

@@ -1,6 +1,6 @@
 name: Hooded figure video
 
-# Records three Banner floors (90, 100, 110) with the hooded figure on them too, with
+# Records three Banner floors (80, 90, 100) with the hooded figure on them too, with
 # Godot's Movie Maker on a software GPU. Runs on pushes to the video branch.
 # The video goes to the "showcase-videos" branch (replaced every run).
 
