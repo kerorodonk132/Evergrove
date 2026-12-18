@@ -854,4 +854,5 @@ const TEXT := {
 	"Hold still.": "Diam di situ.",
 	"Out of breath?": "Kehabisan napas?",
 	"Running?": "Mau lari?",
+	"Next page (%d of %d)": "Halaman berikutnya (%d dari %d)",
 }

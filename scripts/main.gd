@@ -1547,7 +1547,20 @@ func _smoke_pad(button: int) -> void:
 
 func _smoke_about() -> void:
 	var t := About.text()
-	print("SMOKE: about owner ", t.contains(About.OWNER), " godot ", t.contains("Godot Engine contributors"), " freetype ", t.contains("FreeType"), " length ", t.length())
+	var longest := 0
+	for pg in About.pages():
+		longest = maxi(longest, str(pg).length())
+	print("SMOKE: about owner ", t.contains(About.OWNER), " godot ", t.contains("Godot Engine contributors"), " freetype ", t.contains("FreeType"), " length ", t.length(), " pages ", About.pages().size(), " longest page ", longest)
+	# Opening and closing it gives the memory back.
+	var mem0 := Performance.get_monitor(Performance.MEMORY_STATIC)
+	for pg in About.pages().size():
+		show_about(pg)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	dialog.close()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("SMOKE: about memory kept after closing %.1f MB" % ((Performance.get_monitor(Performance.MEMORY_STATIC) - mem0) / 1048576.0))
 
 
 ## The build's end-to-end test of self-updating (Linux): download the zip at
@@ -1572,10 +1585,17 @@ func _update_selftest() -> void:
 
 
 ## Who owns the game, and the licences of the engine it's made with.
-func show_about() -> void:
+func show_about(page: int = 0) -> void:
+	CrashTrail.note("about page %d" % (page + 1))
 	# The title screen sits above the dialog: bring the dialog forward.
 	dialog.move_to_front()
-	dialog.open(Lang.t("About & licenses"), About.text(), [{"text": Lang.t("Close")}])
+	var pages := About.pages()
+	page = clampi(page, 0, pages.size() - 1)
+	var opts: Array = []
+	if page < pages.size() - 1:
+		opts.append({"text": Lang.t("Next page (%d of %d)") % [page + 2, pages.size()], "action": show_about.bind(page + 1)})
+	opts.append({"text": Lang.t("Close")})
+	dialog.open(Lang.t("About & licenses"), str(pages[page]), opts)
 
 
 ## A long play session (see .github/workflows/soak.yml), looking for anything
@@ -3250,7 +3270,7 @@ func _smoke_test() -> void:
 	await _smoke_story()
 	_smoke_language()
 	await _smoke_rebirth()
-	_smoke_about()
+	await _smoke_about()
 	await _smoke_controller()
 	await _smoke_town_layout()
 	await _smoke_town_life()
