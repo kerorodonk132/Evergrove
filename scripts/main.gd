@@ -50,6 +50,10 @@ var _tut_moved := 0.0
 func _ready() -> void:
 	add_to_group("main")
 	Game.main = self
+	# The project is named "Thistlewake Demo" (which also names the save
+	# folder, so it stays); the full game's window just says "Thistlewake".
+	if Edition.FULL:
+		get_window().title = "Thistlewake"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Input.joy_connection_changed.connect(_on_joy_connection)
 	randomize()
@@ -790,7 +794,9 @@ func on_boss_defeated() -> void:
 	Game.demo_end_shown = true
 	Game.save_game()
 	var mins := int(Game.play_time / 60.0)
-	var body := "You beat the King Mochi in %d minutes at level %d.\n\nThe Nether Tower is now open west of town: talk to Vex. The Ashen Banner is waiting for you on floor 10, and the demo goes all the way up to floor %d.\n\nDon't forget your reward from Elder Mira!" % [mins, Game.level, GameMap.top_floor()]
+	# The demo stops partway up the tower; the full game goes to its top.
+	var reach := "the demo goes all the way up to floor %d." if Game.demo else "the tower goes all the way up to floor %d."
+	var body := ("You beat the King Mochi in %d minutes at level %d.\n\nThe Nether Tower is now open west of town: talk to Vex. The Ashen Banner is waiting for you on floor 10, and " + reach + "\n\nDon't forget your reward from Elder Mira!") % [mins, Game.level, GameMap.top_floor()]
 	open_dialog("Chapter 1 complete!", body, [
 		{"text": "To the tower!"},
 		{"text": "Back to title", "action": _back_to_title},
@@ -931,8 +937,10 @@ func _update_quest() -> void:
 	if Game.boss_kills > 0:
 		if not Game.quest_done:
 			hud.quest_text = "Return to Elder Mira for your reward."
-		elif Game.finale_seen:
+		elif Game.finale_seen and Game.demo:
 			hud.quest_text = "Demo complete! Collect cards, refine, master every job."
+		elif Game.finale_seen:
+			hud.quest_text = "Climb the Nether Tower to floor %d. Collect cards, refine, master every job." % GameMap.top_floor()
 		elif Game.tower_best <= 0:
 			hud.quest_text = "Enter the Nether Tower: talk to Vex (west of town)"
 		else:
@@ -1328,7 +1336,7 @@ func _talk_keeper() -> void:
 		if Game.tower_best >= GameMap.top_floor():
 			options.append({"text": "Return to the top floor %d" % GameMap.top_floor(), "action": _set_tower_floor.bind(GameMap.top_floor(), 1)})
 	options.append({"text": "Bye"})
-	var body := "In this demo you can climb to floor %d. Each floor's monsters are a few levels higher than the last, and every 10 floors the tower changes into a new biome with its own monsters. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Careful: if they beat you, you lose half your gold and all your potions, and start again from floor 1. At floor 40 the monsters (and the Banner) learn a new trick. The Banner wears the gear you're expected to have by then, so visit Gaspar: he forges new gear after floor 40.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon mastery for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s)." % [GameMap.top_floor(), Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
+	var body := (("In this demo you can climb to floor %d." if Game.demo else "The tower goes all the way up to floor %d.") + " Each floor's monsters are a few levels higher than the last, and every 10 floors the tower changes into a new biome with its own monsters. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Careful: if they beat you, you lose half your gold and all your potions, and start again from floor 1. At floor 40 the monsters (and the Banner) learn a new trick. The Banner wears the gear you're expected to have by then, so visit Gaspar: he forges new gear after floor 40.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon mastery for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s).") % [GameMap.top_floor(), Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
 	open_dialog("Nether Keeper Vex", body, options)
 
 
@@ -2427,6 +2435,43 @@ func _smoke_hooded() -> void:
 	await get_tree().physics_frame
 
 
+## In the full game, nothing calls it a demo: the chapter 1 message, Vex's
+## talk about the tower, the title screen and the quest line.
+func _smoke_full_texts() -> void:
+	var was := Game.demo
+	Game.demo = false
+	var found: Array = []
+	Game.demo_end_shown = false
+	Game.boss_kills = 1
+	await on_boss_defeated()
+	await get_tree().process_frame
+	if not dialog.is_open:
+		found.append("chapter 1 didn't open")
+	if dialog.body_lbl.text.to_lower().contains("demo"):
+		found.append("chapter 1")
+	dialog.close()
+	_talk_keeper()
+	await get_tree().process_frame
+	if dialog.body_lbl.text.to_lower().contains("demo"):
+		found.append("Vex")
+	dialog.close()
+	var t := TitleScreen.new()
+	add_child(t)
+	for n in t.find_children("*", "Label", true, false):
+		# (The version label drops "Demo" when Edition.FULL is built in.)
+		var txt := (n as Label).text
+		if txt.to_lower().contains("demo") and not txt.begins_with("Demo  ·  v"):
+			found.append("title: " + txt)
+	t.queue_free()
+	Game.finale_seen = true
+	Game.quest_done = true
+	_update_quest()
+	if hud.quest_text.to_lower().contains("demo"):
+		found.append("quest")
+	print("SMOKE: full game says demo in ", found)
+	Game.demo = was
+
+
 func _smoke_clear_enemies() -> void:
 	for n in get_tree().get_nodes_in_group("enemies"):
 		(n as Node).queue_free()
@@ -3323,5 +3368,6 @@ func _smoke_test() -> void:
 	await _smoke_town_life()
 	await _smoke_styles()
 	await _smoke_hooded()
+	await _smoke_full_texts()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

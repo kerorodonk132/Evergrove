@@ -41,7 +41,7 @@ jobs:
             printf '%s\n' "$NOTES"
           } > notes.txt
           gh release create "full-build-$BUILD" --draft --repo "$REPO" \
-            --title "Thistlewake v0.19.5 FULL (build $BUILD)" --notes-file notes.txt
+            --title "Thistlewake v0.19.6 FULL (build $BUILD)" --notes-file notes.txt
           # Keep only the 3 newest full-game drafts.
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
             -q '.[] | select(.isDraft) | .tagName' | grep '^full-build-' | sort -t- -k3 -n -r | tail -n +4 | \
@@ -170,6 +170,9 @@ jobs:
         run: |
           sed -i 's/^const FULL := false/const FULL := true/' scripts/core/edition.gd
           grep -q "^const FULL := true" scripts/core/edition.gd
+          # The Windows .exe's name and description say "Thistlewake", not "Thistlewake Demo".
+          sed -i 's/^application\/product_name="Thistlewake Demo"/application\/product_name="Thistlewake"/; s/^application\/file_description="Thistlewake Demo"/application\/file_description="Thistlewake"/' export_presets.cfg
+          grep -q '^application/product_name="Thistlewake"' export_presets.cfg
           mkdir -p full/windows full/linux full/web
           ./godot --headless --export-release "Windows Desktop" full/windows/Thistlewake.exe
           ./godot --headless --export-release "Linux" full/linux/Thistlewake.x86_64
@@ -177,7 +180,7 @@ jobs:
           chmod +x full/linux/Thistlewake.x86_64
           timeout 60 ./full/linux/Thistlewake.x86_64 --headless -- --edition-check 2>&1 | tee edition_full.log || true
           grep -q "EDITION full top floor 200" edition_full.log || { echo "::error::The full export isn't the full game."; exit 1; }
-          git checkout scripts/core/edition.gd
+          git checkout scripts/core/edition.gd export_presets.cfg
 
       - name: Add the full game to the private draft
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -283,7 +286,7 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.19.5 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.19.6 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
           mkdir -p build/android full
           touch build/.gdignore full/.gdignore
@@ -363,7 +366,7 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.19.5 (build $BUILD)" --notes-file notes.txt --latest
+            --repo "$REPO" --title "Thistlewake v0.19.6 (build $BUILD)" --notes-file notes.txt --latest
           # Keep only the 5 newest public demo builds (the full-game drafts are
           # trimmed by the full-draft job).
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
