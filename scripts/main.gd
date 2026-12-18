@@ -2147,6 +2147,9 @@ func _smoke_hooded() -> void:
 	before = h.hp
 	h.receive_hit(100.0, "neutral", 0.0, Vector2.ZERO)
 	print("SMOKE: hooded fire resisted ", fire_cut < before - h.hp)
+	var kv := h.knock_velocity
+	h.receive_hit(10.0, "neutral", 0.0, Vector2(600.0, 0.0))
+	print("SMOKE: hooded not knocked back ", h.knock_velocity == kv)
 	if is_instance_valid(m):
 		m.queue_free()
 	# He comes for you, says what he's learned, answers a potion.

@@ -28,6 +28,8 @@ extends Rival
 ## exchange, and your path cut off when you run. He saves those skills for
 ## you; monsters only get his Whirl Strike.
 ##
+## Nothing knocks him back, and every one of his blows knocks you back.
+##
 ## Before floor 201 he can't be beaten for good: at FLEE_AT of his HP he
 ## vanishes ("Not yet.") and leaves XP and maybe the biome's rare card. If his
 ## blow would knock you out, he leaves you at 1 HP instead and takes some of
@@ -195,7 +197,8 @@ func _player_target() -> bool:
 func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
 	if resist_el != "" and attack_element == resist_el:
 		raw *= lerpf(1.0, RESIST, knows("element"))
-	return super(raw, attack_element, crit_chance, knock * 0.6, crit_mult)
+	# Nothing pushes him around.
+	return super(raw, attack_element, crit_chance, Vector2.ZERO, crit_mult)
 
 
 func _on_hurt(_amount: float, _crit: bool) -> void:
@@ -222,7 +225,7 @@ func on_potion(drinker: Entity) -> void:
 	if not (drinker is Player) or drinker.global_position.distance_to(global_position) > 520.0:
 		return
 	potion_cd = lerpf(9.0, 5.0, knows("potions"))
-	var t := Fx.telegraph_circle(drinker.global_position, 70.0, 0.55, _hit(0.6), "shadow", "player_side", self)
+	var t := _kb(Fx.telegraph_circle(drinker.global_position, 70.0, 0.55, _hit(0.6), "shadow", "player_side", self))
 	if t != null:
 		t.color = Color(0.6, 0.45, 0.95)
 		t.stun_secs = 0.3
@@ -236,11 +239,21 @@ func on_player_roll(p: Player, land: Vector2) -> void:
 	if target != p or p.global_position.distance_to(global_position) > 480.0:
 		return
 	_roll_cd = lerpf(8.0, 4.5, knows("rolls"))
-	var t := Fx.telegraph_circle(land, 56.0, Player.ROLL_TIME + 0.32, _hit(0.5), "shadow", "player_side", self)
+	var t := _kb(Fx.telegraph_circle(land, 56.0, Player.ROLL_TIME + 0.32, _hit(0.5), "shadow", "player_side", self))
 	if t != null:
 		t.color = Color(0.6, 0.45, 0.95)
 	if randf() < 0.35:
 		_speak("Predictable.")
+
+
+## Every one of his blows knocks back whoever it hits (the heavy ones more).
+const KNOCK := 300.0
+
+
+func _kb(t: Telegraph) -> Telegraph:
+	if t != null:
+		t.knock = maxf(t.knock, KNOCK)
+	return t
 
 
 func _speak(text: String) -> void:
@@ -404,7 +417,7 @@ func _act() -> void:
 				stabs_left -= 1
 				state_time = 0.0
 				swing_t = 0.2
-				Fx.telegraph_circle(global_position + face * 26.0, 40.0, 0.3, _hit(0.35), "neutral", "player_side", self)
+				_kb(Fx.telegraph_circle(global_position + face * 26.0, 40.0, 0.3, _hit(0.35), "neutral", "player_side", self))
 			elif stabs_left <= 0 and state_time >= 0.35:
 				attack_cd = 1.0
 				_enter("recover")
@@ -445,17 +458,17 @@ func _act() -> void:
 		if _keeps_away():
 			wind_kind = "slash"
 			wind_len = 0.4
-			var push := Fx.telegraph_circle(global_position + face * 30.0, 62.0, wind_len, _hit(0.5), "neutral", "player_side", self)
-			push.knock = 460.0
+			var push := _kb(Fx.telegraph_circle(global_position + face * 30.0, 62.0, wind_len, _hit(0.5), "neutral", "player_side", self))
+			push.knock = 480.0
 		elif combo % 3 == 0:
 			wind_kind = "lunge"
 			wind_len = 0.55
-			var t := Fx.telegraph_line(global_position, face, 160.0, 40.0, wind_len, _hit(0.8), "neutral", "player_side", self)
-			t.knock = 300.0
+			var t := _kb(Fx.telegraph_line(global_position, face, 160.0, 40.0, wind_len, _hit(0.8), "neutral", "player_side", self))
+			t.knock = 380.0
 		else:
 			wind_kind = "slash"
 			wind_len = 0.45
-			Fx.telegraph_circle(global_position + face * 34.0, 58.0, wind_len, _hit(0.55), "neutral", "player_side", self)
+			_kb(Fx.telegraph_circle(global_position + face * 34.0, 58.0, wind_len, _hit(0.55), "neutral", "player_side", self))
 		attack_cd = 1.05
 		_enter("windup")
 		return
@@ -464,16 +477,16 @@ func _act() -> void:
 		ability_cd = lerpf(3.5, 2.5, knows("far")) if _player_target() else 3.5
 		dive_dir = dir
 		wind_len = 0.5
-		var line := Fx.telegraph_line(global_position, dive_dir, minf(dist + 70.0, 300.0), 44.0, wind_len + 0.12, _hit(0.75), "neutral", "player_side", self)
+		var line := _kb(Fx.telegraph_line(global_position, dive_dir, minf(dist + 70.0, 300.0), 44.0, wind_len + 0.12, _hit(0.75), "neutral", "player_side", self))
 		line.color = Color(0.6, 0.45, 0.95)
-		line.knock = 260.0
+		line.knock = 340.0
 		attack_cd = 0.8
 		_enter("flash")
 		return
 	# Further away: a freezing circle where you're heading.
 	if ability2_cd <= 0.0 and dist >= 160.0 and dist < 480.0:
 		ability2_cd = 4.0 if _keeps_away() else 5.5
-		var f := Fx.telegraph_circle(_aim_point(1.0, 0.0), 80.0, 1.0, _hit(0.45), "water", "player_side", self)
+		var f := _kb(Fx.telegraph_circle(_aim_point(1.0, 0.0), 80.0, 1.0, _hit(0.45), "water", "player_side", self))
 		f.color = Color(0.55, 0.85, 1.0)
 		f.stun_secs = 0.8
 		attack_cd = 0.9
@@ -484,7 +497,7 @@ func _act() -> void:
 	# then when you're keeping yours.
 	if _knife_cd <= 0.0 and dist < 460.0 and (_keeps_away() or dist > 200.0):
 		_knife_cd = 2.0 if _keeps_away() else 2.4
-		var k := Fx.telegraph_line(global_position, dir, 420.0, 20.0, 0.6, _hit(0.4), "neutral", "player_side", self)
+		var k := _kb(Fx.telegraph_line(global_position, dir, 420.0, 20.0, 0.6, _hit(0.4), "neutral", "player_side", self))
 		k.color = Color(0.6, 0.45, 0.95)
 		attack_cd = 0.7
 		wait_time = 0.3
@@ -505,8 +518,8 @@ func _use_skill(dist: float, dir: Vector2) -> bool:
 			_call_out("Whirl Strike!")
 			wind_kind = "whirl"
 			wind_len = 0.5
-			var w := Fx.telegraph_circle(global_position, 95.0, wind_len, _hit(0.75), "neutral", "player_side", self)
-			w.knock = 380.0
+			var w := _kb(Fx.telegraph_circle(global_position, 95.0, wind_len, _hit(0.75), "neutral", "player_side", self))
+			w.knock = 420.0
 			attack_cd = 0.9
 			_enter("windup")
 		"storm":
@@ -517,21 +530,21 @@ func _use_skill(dist: float, dir: Vector2) -> bool:
 				# You're on the move: the strikes land along your path.
 				spots = [_aim_point(0.6, 0.0), _aim_point(1.0, 0.0), _aim_point(1.4, 0.0)]
 			for i in spots.size():
-				var s := Fx.telegraph_circle(spots[i], 58.0, 0.8 + 0.2 * float(i), _hit(0.45), "wind", "player_side", self)
+				var s := _kb(Fx.telegraph_circle(spots[i], 58.0, 0.8 + 0.2 * float(i), _hit(0.45), "wind", "player_side", self))
 				s.color = Color(0.75, 0.9, 1.0)
 			attack_cd = 0.8
 			wait_time = 0.45
 			_enter("cast")
 		"rain":
 			_call_out("Arrow Rain!")
-			var r := Fx.telegraph_circle(_aim_point(1.1, 0.0), 115.0, 1.1, _hit(0.7), "neutral", "player_side", self)
+			var r := _kb(Fx.telegraph_circle(_aim_point(1.1, 0.0), 115.0, 1.1, _hit(0.7), "neutral", "player_side", self))
 			r.color = Color(0.95, 0.85, 0.55)
 			attack_cd = 0.8
 			wait_time = 0.4
 			_enter("cast")
 		"holy":
 			_call_out("Holy Light!")
-			var h := Fx.telegraph_line(global_position, dir, 440.0, 28.0, 0.5, _hit(0.65), "holy", "player_side", self)
+			var h := _kb(Fx.telegraph_line(global_position, dir, 440.0, 28.0, 0.5, _hit(0.65), "holy", "player_side", self))
 			h.color = Color(1.0, 0.95, 0.6)
 			attack_cd = 0.6
 			wait_time = 0.3
@@ -633,7 +646,7 @@ func _cloak_step() -> void:
 	face = (target.global_position - global_position).normalized()
 	_call_out("Backstab!")
 	_speak("Behind you.")
-	var t := Fx.telegraph_circle(target.global_position, 50.0, 0.45, _hit(0.95), "shadow", "player_side", self)
+	var t := _kb(Fx.telegraph_circle(target.global_position, 50.0, 0.45, _hit(0.95), "shadow", "player_side", self))
 	t.color = Color(0.6, 0.45, 0.95)
 	wind_kind = "stab"
 	wind_len = 0.45
