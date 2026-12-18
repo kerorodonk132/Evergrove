@@ -37,7 +37,7 @@ const GOLD_TAKEN := 0.25
 const CARD_CHANCE := 0.3
 ## His share of a whole Ashen Banner's HP at his floor, and how hard he hits
 ## compared with one Banner member (tuned with the "hooded" simulation).
-const HP_SHARE := 1.0
+const HP_SHARE := 0.85
 const ATK_SCALE := 1.4
 static var hp_share := HP_SHARE
 static var atk_scale := ATK_SCALE

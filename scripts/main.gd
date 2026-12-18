@@ -2171,7 +2171,11 @@ func _smoke_hooded() -> void:
 	# His job skills: from a distance he reaches for one of them.
 	var used := []
 	h.global_position = player.global_position + Vector2(0.0, -260.0)
-	for i in 240:
+	for k in h._cds.keys():
+		h._cds[k] = 0.0
+	h._skill_gap = 0.0
+	h.attack_cd = 0.0
+	for i in 300:
 		await get_tree().physics_frame
 		for k in h._cds.keys():
 			if float(h._cds[k]) > float(HoodedFigure.SKILL_CD[k]) - 0.05 and not used.has(k):
