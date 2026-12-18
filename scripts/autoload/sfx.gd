@@ -32,10 +32,11 @@ func _ready() -> void:
 		_players.append(p)
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
+	_music.finished.connect(_on_music_finished)
 	apply_volumes()
 
 
-func _load(sound_name: String, loop: bool) -> AudioStreamWAV:
+func _load(sound_name: String, _loop: bool) -> AudioStreamWAV:
 	var path := "res://assets/audio/%s.pcm" % sound_name
 	if not FileAccess.file_exists(path):
 		return null
@@ -47,10 +48,9 @@ func _load(sound_name: String, loop: bool) -> AudioStreamWAV:
 	s.mix_rate = RATE
 	s.stereo = false
 	s.data = bytes
-	if loop:
-		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		s.loop_begin = 0
-		s.loop_end = bytes.size() / 2
+	# Music isn't looped by the engine: phones crashed in the places playing
+	# the town music, at moments matching its loop point, so the track just
+	# plays to the end and _on_music_finished starts it again.
 	return s
 
 
@@ -73,6 +73,14 @@ func play(sound_name: String, jitter: float = 0.0, volume_db: float = 0.0, pitch
 	p.pitch_scale = pitch * (1.0 + randf_range(-jitter, jitter))
 	p.volume_db = SFX_DB + volume_db + linear_to_db(Settings.sfx_volume)
 	p.play()
+
+
+## The track ended: start it again from the top.
+func _on_music_finished() -> void:
+	if current_track == "" or not Settings.music_on:
+		return
+	CrashTrail.note("music: %s from the top" % current_track)
+	_music.play()
 
 
 func play_music(track: String) -> void:

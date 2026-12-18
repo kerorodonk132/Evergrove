@@ -20,6 +20,8 @@ const MAX_LINES := 300
 static var _file: FileAccess = null
 static var _lines := 0
 static var _header := ""
+## Errors can be noted from other threads (see ErrorCatcher).
+static var _lock := Mutex.new()
 
 
 ## Call once when the game starts. The previous session's trail is kept as
@@ -45,14 +47,14 @@ static func _open() -> void:
 
 ## Write one step and push it to disk immediately.
 static func note(msg: String) -> void:
-	if _file == null:
-		return
-	if _lines >= MAX_LINES:
+	_lock.lock()
+	if _file != null and _lines >= MAX_LINES:
 		_open()
-		if _file == null:
-			return
-	_file.store_line("%8.2f  %s" % [float(Time.get_ticks_msec()) / 1000.0, msg])
-	_file.flush()
+	if _file != null:
+		_file.store_line("%8.2f  %s" % [float(Time.get_ticks_msec()) / 1000.0, msg])
+		_file.flush()
+		_lines += 1
+	_lock.unlock()
 	_lines += 1
 
 
@@ -82,8 +84,10 @@ const HEARTBEAT := 30.0
 static func status(where: String) -> String:
 	# Memory: the engine's counter (debug builds), or Android's count on phones.
 	var mem := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
-	if mem <= 0.0:
-		mem = float(android_memory_mb())
+	if mem <= 0.0 and OS.has_feature("android"):
+		var phone = android_memory_mb()
+		if typeof(phone) == TYPE_INT:
+			mem = float(phone)
 	return "alive: %s | %d fps | nodes %d (orphans %d) | objects %d | mem %.0f MB | video %.0f MB | music %s | sounds %d" % [
 		where, int(Performance.get_monitor(Performance.TIME_FPS)),
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),

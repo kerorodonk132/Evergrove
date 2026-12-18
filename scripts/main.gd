@@ -94,6 +94,7 @@ func _ready() -> void:
 	var test_run := OS.get_cmdline_user_args().size() > 0
 	testing = test_run
 	CrashTrail.begin(CrashTrail.device_header(Updater.read_local_build()))
+	OS.add_logger(ErrorCatcher.new())
 	var beat := Timer.new()
 	beat.wait_time = CrashTrail.HEARTBEAT
 	beat.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -2487,6 +2488,16 @@ func _smoke_stability() -> void:
 	Settings.frame_rate = was
 	Settings.apply_frame_rate()
 	Settings.save_settings()
+	# Errors and warnings go into the crash trail as they happen (a warning
+	# here, as the smoke test fails on any error); music restarts itself.
+	var calls0 := ErrorCatcher.calls
+	push_warning("smoke check warning")
+	var direct := ErrorCatcher.new()
+	direct._log_error("f", "res://smoke.gd", 1, "", "smoke check direct", false, Logger.ERROR_TYPE_SCRIPT, [])
+	Sfx.play_music("town")
+	Sfx._music.finished.emit()
+	var trail := FileAccess.get_file_as_string(CrashTrail.PATH)
+	print("SMOKE: catcher called by Godot ", ErrorCatcher.calls - calls0, " warning in trail ", trail.contains("smoke check warning"), " direct in trail ", trail.contains("smoke check direct"), " music restarts ", trail.contains("music: town from the top") and Sfx._music.playing)
 	var link := Settings.crash_report_link("trail", "log", "Android: crash (native code) [5]")
 	print("SMOKE: frame rates ", seen, " android exits off android '", CrashTrail.android_exits(), "' report has reason ", link.uri_decode().contains("crash (native code)"))
 
