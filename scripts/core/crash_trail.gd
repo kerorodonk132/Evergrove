@@ -72,6 +72,23 @@ static func previous_tail(count: int) -> String:
 	return "\n".join(out)
 
 
+## A status line: where you are and how the game is holding up (frame rate,
+## nodes, objects, memory). Main writes one every HEARTBEAT seconds, so a
+## crash report shows when and where it happened, and whether something was
+## piling up before it.
+const HEARTBEAT := 30.0
+
+
+static func status(where: String) -> String:
+	return "alive: %s | %d fps | nodes %d (orphans %d) | objects %d | mem %.0f MB | video %.0f MB" % [
+		where, int(Performance.get_monitor(Performance.TIME_FPS)),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0]
+
+
 ## Device details for the first line: which phone and graphics chip.
 static func device_header(build: int) -> String:
 	return "Build %d | %s %s | %s | GPU: %s %s | %s" % [

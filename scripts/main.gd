@@ -88,6 +88,12 @@ func _ready() -> void:
 	var test_run := OS.get_cmdline_user_args().size() > 0
 	testing = test_run
 	CrashTrail.begin(CrashTrail.device_header(Updater.read_local_build()))
+	var beat := Timer.new()
+	beat.wait_time = CrashTrail.HEARTBEAT
+	beat.process_mode = Node.PROCESS_MODE_ALWAYS
+	beat.timeout.connect(_heartbeat)
+	add_child(beat)
+	beat.start()
 	if not test_run:
 		_check_last_session()
 	show_title()
@@ -223,6 +229,21 @@ func _notification(what: int) -> void:
 			_clear_run_flag()
 
 
+## Where you are, for the crash trail's status lines.
+func where_now() -> String:
+	if on_title:
+		return "title"
+	if map == null:
+		return "loading"
+	if map.map_id == "tower":
+		return "tower floor %d" % Game.tower_floor
+	return str(map.map_id)
+
+
+func _heartbeat() -> void:
+	CrashTrail.note(CrashTrail.status(where_now()))
+
+
 ## Android back button or back swipe: never quits mid-game, it opens or
 ## closes the menu instead. On the title screen it leaves the game.
 func _on_back() -> void:
@@ -316,6 +337,7 @@ func show_title() -> void:
 
 
 func _start(load_save: bool) -> void:
+	CrashTrail.note("title: %s" % ("continue" if load_save else "new game"))
 	if load_save:
 		if not Game.load_game():
 			Game.new_game()
