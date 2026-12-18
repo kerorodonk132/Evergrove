@@ -207,6 +207,57 @@ func run_hooded(jobs: Array, from: int, to: int, count: int, step: int = 25) -> 
 
 
 var _keep_journal := {}
+
+
+## For the hooded figure's video (.github/workflows/hooded-video.yml): one
+## fight per entry {job, floor}, a caption on screen, and a journal of the
+## habits that job usually shows by then.
+func run_hooded_show(fights: Array, caption: Label) -> void:
+	hooded_test = true
+	time_cap = 100.0
+	for fd in fights:
+		var job := str(fd["job"])
+		var f := int(fd["floor"])
+		style = "good"
+		rng.seed = hash([job, f, "show"])
+		_keep_journal = _usual_habits(job)
+		var driven0 := int(Game.hooded.get("driven", 0))
+		var spared0 := int(Game.hooded.get("spared", 0))
+		caption.text = "Floor %d  -  %s  vs  the hooded figure" % [f, str(Data.job(job)["name"])]
+		await _fight(job, f, "solo")
+		if int(Game.hooded.get("driven", 0)) > driven0:
+			caption.text = "Floor %d: driven off. \"Not yet.\"" % f
+		elif int(Game.hooded.get("spared", 0)) > spared0:
+			caption.text = "Floor %d: he wins, takes some gold and leaves you standing." % f
+		else:
+			caption.text = "Floor %d: still fighting when the clip ends." % f
+		if main.player != null and is_instance_valid(main.player):
+			main.player.invuln = 99999.0
+		await get_tree().create_timer(3.0).timeout
+	print("HOODED VIDEO DONE")
+	get_tree().quit(0)
+
+
+## A journal like the one each job ends up with in the "hooded" simulation.
+func _usual_habits(job: String) -> Dictionary:
+	Game.journal = {}
+	var ranged := str(Data.job(job)["attack"]) != "melee"
+	var dist := 185.0 if ranged else 65.0
+	for i in 90:
+		Journal.note_action(dist)
+	var hits := {"mage": ["fire", "fire", "wind", "neutral"], "archer": ["neutral"], "acolyte": ["holy", "neutral"]}
+	var mix: Array = hits.get(job, ["neutral"])
+	for i in 90:
+		Journal.note_hit(str(mix[i % mix.size()]))
+	if job == "mage":
+		for i in 22:
+			Journal.note_area()
+	Journal.note_fight(300.0)
+	for i in 60:
+		Journal.note_roll()
+	for i in (9 if not ranged or job == "archer" else 3):
+		Journal.note_potion()
+	return Game.journal.duplicate(true)
 var _answers := {}
 
 
