@@ -212,7 +212,6 @@ var _keep_journal := {}
 var show_mode := false
 ## Filming a Banner floor with him on it too: all three sides fight.
 var three_way := false
-var last_result := ""
 
 
 ## For the hooded figure's video (.github/workflows/hooded-video.yml): one
@@ -598,7 +597,6 @@ func _fight(job: String, f: int, mode: String) -> void:
 		if t >= (FB_TIME_CAP if field_test != "" else time_cap if banner or ghost_test or hooded_test else FLOOR_TIME_CAP):
 			break
 	Game.touch_move = Vector2.ZERO
-	last_result = result
 	var spots := {}
 	for r in rivals:
 		if is_instance_valid(r) and not (r as Rival).is_dead:

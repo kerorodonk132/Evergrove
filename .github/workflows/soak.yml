@@ -38,6 +38,11 @@ jobs:
           sudo apt-get update -qq > /dev/null
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg > /dev/null
 
+      - name: Scripts load
+        run: |
+          ./godot --headless --path . --quit-after 2 2>&1 | tee load.log || true
+          if grep -q "SCRIPT ERROR\|Parse Error" load.log; then echo "::error::A script doesn't load."; exit 1; fi
+
       - name: Play for 15 minutes
         run: |
           timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 \
