@@ -2107,7 +2107,7 @@ func _smoke_hooded() -> void:
 	Journal.note_fight(120.0)
 	for i in 4:
 		Journal.note_potion()
-	print("SMOKE: journal answers ", Journal.counters(), " element ", Journal.main_element(), " hint ", Journal.hint("element"))
+	print("SMOKE: journal answers ", Journal.answers(), " element ", Journal.main_element(), " hint ", Journal.hint("element"))
 	Journal.fade()
 	print("SMOKE: journal faded actions ", snappedf(float(Game.journal.get("actions", 0.0)), 0.1))
 	# When he may turn up.
@@ -2140,7 +2140,7 @@ func _smoke_hooded() -> void:
 			h_hit = true
 		if m_hit and h_hit:
 			break
-	print("SMOKE: hooded answers ", h.counters, " resists ", h.resist_el, " met ", Game.hooded.get("met"), " monster targets him ", is_instance_valid(m) and m.target == h, " he hits it ", m_hit, " it hits him ", h_hit)
+	print("SMOKE: hooded answers ", h.answers, " resists ", h.resist_el, " met ", Game.hooded.get("met"), " monster targets him ", is_instance_valid(m) and m.target == h, " he hits it ", m_hit, " it hits him ", h_hit)
 	var before := h.hp
 	h.receive_hit(100.0, "fire", 0.0, Vector2.ZERO)
 	var fire_cut := before - h.hp

@@ -207,7 +207,7 @@ func run_hooded(jobs: Array, from: int, to: int, count: int, step: int = 25) -> 
 
 
 var _keep_journal := {}
-var _answers: Array = []
+var _answers := {}
 
 
 ## "fieldboss": a typical character for each floor in FB_FLOORS (its level
@@ -375,7 +375,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 		_hooded = main.map.spawn_hooded()
 		_hooded.global_position = main.player.global_position + Vector2(0.0, -340.0)
 		_spared0 = int(Game.hooded.get("spared", 0))
-		_answers = _hooded.counters.duplicate()
+		_answers = _hooded.answers.duplicate()
 	var p: Player = main.player
 	p.hp = p.max_hp
 	p.sp = p.max_sp

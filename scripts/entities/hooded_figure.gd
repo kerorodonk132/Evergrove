@@ -5,8 +5,11 @@ extends Rival
 ## fights everything there: the floor's monsters, the Ashen Banner and you.
 ## They all fight him back.
 ##
-## He has been reading your Journal: he answers up to two of your habits
-## (Journal.counters), and says so when he first comes for you. No numbers.
+## He has been reading your Journal. He's you, so he knows every habit you
+## have (Journal.answers), and answers each one as strongly as it shows: a
+## habit that only just shows gets a light answer, a strong one the full
+## answer. The more predictable you are, the harder he is. He tells you
+## what he knows when he first comes for you, without numbers.
 ##   element  takes less damage from the element you use most
 ##   far      you fight from afar: he's faster and dives at you more often
 ##   close    you fight up close: he keeps his distance and throws knives
@@ -32,7 +35,8 @@ const HP_SHARE := 1.0
 const ATK_SCALE := 1.4
 static var hp_share := HP_SHARE
 static var atk_scale := ATK_SCALE
-## The "element" answer: damage from your element is cut to this share.
+## The "element" answer, fully strong: damage from your element is cut to
+## this share (a light answer cuts less).
 const RESIST := 0.7
 ## You look nearer to him than you are, so he comes for you once the
 ## monsters around him are dealt with (or before, if you're close).
@@ -47,7 +51,8 @@ const EYES := Color(0.72, 0.86, 1.0)
 ## The one on this floor, if any (the journal weighs fights with him more).
 static var active: HoodedFigure = null
 
-var counters: Array = []
+## Habit -> how strongly he answers it (0.4 light .. 1 full).
+var answers := {}
 var resist_el := ""
 var final := false
 var _retarget := 0.0
@@ -93,12 +98,11 @@ func setup_hooded(pos: Vector2, floor_no: int, lvl: int) -> void:
 	body_color = CLOAK
 	final = floor_no >= FINAL_FROM
 	stun_resist = 0.6
-	counters = Journal.counters()
-	if counters.has("element"):
+	answers = Journal.answers()
+	if knows("element") > 0.0:
 		resist_el = Journal.main_element()
-	if counters.has("far"):
-		speed *= 1.2
-	for c in counters:
+	speed *= 1.0 + 0.2 * knows("far")
+	for c in answers.keys():
 		_hints.append(Journal.hint(str(c)))
 	Game.hooded["met"] = int(Game.hooded.get("met", 0)) + 1
 	Game.hooded["wait"] = WAIT_FLOORS
@@ -158,6 +162,11 @@ func _try_attack(_seconds: float) -> bool:
 	return target != null and attack_cd <= 0.0
 
 
+## How strongly he answers a habit (0 if he doesn't).
+func knows(habit: String) -> float:
+	return float(answers.get(habit, 0.0))
+
+
 func _player_target() -> bool:
 	return target != null and target is Player
 
@@ -166,7 +175,7 @@ func _player_target() -> bool:
 
 func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
 	if resist_el != "" and attack_element == resist_el:
-		raw *= RESIST
+		raw *= lerpf(1.0, RESIST, knows("element"))
 	return super(raw, attack_element, crit_chance, knock * 0.6, crit_mult)
 
 
@@ -187,11 +196,11 @@ func _on_death() -> void:
 
 ## The "potions" answer: you drink, he strikes.
 func on_potion(drinker: Entity) -> void:
-	if not counters.has("potions") or is_dead or _left or potion_cd > 0.0 or stun > 0.0:
+	if knows("potions") <= 0.0 or is_dead or _left or potion_cd > 0.0 or stun > 0.0:
 		return
 	if not (drinker is Player) or drinker.global_position.distance_to(global_position) > 520.0:
 		return
-	potion_cd = 5.0
+	potion_cd = lerpf(9.0, 5.0, knows("potions"))
 	var t := Fx.telegraph_circle(drinker.global_position, 70.0, 0.55, _hit(0.6), "shadow", "player_side", self)
 	if t != null:
 		t.color = Color(0.6, 0.45, 0.95)
@@ -201,11 +210,11 @@ func on_potion(drinker: Entity) -> void:
 
 ## The "rolls" answer: he strikes where your roll ends, just after it.
 func on_player_roll(p: Player, land: Vector2) -> void:
-	if not counters.has("rolls") or is_dead or _left or _roll_cd > 0.0 or stun > 0.0:
+	if knows("rolls") <= 0.0 or is_dead or _left or _roll_cd > 0.0 or stun > 0.0:
 		return
 	if target != p or p.global_position.distance_to(global_position) > 480.0:
 		return
-	_roll_cd = 4.5
+	_roll_cd = lerpf(8.0, 4.5, knows("rolls"))
 	var t := Fx.telegraph_circle(land, 56.0, Player.ROLL_TIME + 0.32, _hit(0.5), "shadow", "player_side", self)
 	if t != null:
 		t.color = Color(0.6, 0.45, 0.95)
@@ -231,7 +240,7 @@ func _greet_tick(delta: float) -> void:
 		return
 	if not _hints.is_empty() and _hint_cd <= 0.0:
 		Game.toast.emit(str(_hints.pop_front()), Color(0.78, 0.75, 0.95))
-		_hint_cd = 2.5
+		_hint_cd = 2.0
 
 
 # ---------------------------------------------------------------- behaviour
@@ -271,7 +280,7 @@ func _dodge(delta: float) -> bool:
 		return true
 	if Fx.ground_fx == null or not is_instance_valid(Fx.ground_fx):
 		return false
-	var react := 0.05 if counters.has("area") else 0.3
+	var react := lerpf(0.3, 0.04, knows("area"))
 	for n in Fx.ground_fx.get_children():
 		var esc := Vector2.ZERO
 		var tg := n as Telegraph
@@ -339,7 +348,7 @@ func _sidestep() -> bool:
 
 ## Keeps his distance when you like fighting up close (the "close" answer).
 func _keeps_away() -> bool:
-	return counters.has("close") and _player_target()
+	return knows("close") > 0.0 and _player_target()
 
 
 func _act() -> void:
@@ -385,8 +394,10 @@ func _act() -> void:
 	var dist := to.length()
 	var dir := to.normalized() if dist > 1.0 else face
 	if _keeps_away():
+		# Backing away is slower than chasing, so you can still catch him; the
+		# stronger your habit, the better he is at it.
 		if dist < 230.0:
-			velocity = -dir * speed
+			velocity = -dir * speed * lerpf(0.55, 0.75, knows("close"))
 		elif dist > 310.0:
 			velocity = dir * speed
 		else:
@@ -419,7 +430,7 @@ func _act() -> void:
 		return
 	# Middle distance: the dive (a warning line, then he's through it).
 	if not _keeps_away() and ability_cd <= 0.0 and dist > 140.0 and dist < 440.0:
-		ability_cd = 3.0 if counters.has("far") and _player_target() else 4.5
+		ability_cd = lerpf(4.5, 3.0, knows("far")) if _player_target() else 4.5
 		dive_dir = dir
 		wind_len = 0.5
 		var line := Fx.telegraph_line(global_position, dive_dir, minf(dist + 70.0, 300.0), 44.0, wind_len + 0.12, _hit(0.75), "neutral", "player_side", self)
