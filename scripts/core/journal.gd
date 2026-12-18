@@ -21,7 +21,6 @@ const FADE := 0.93
 ## answers anything.
 const MIN_ACTIONS := 30.0
 const MIN_FIGHT := 90.0
-const MAX_COUNTERS := 2
 ## A habit has to score at least this to get an answer.
 const THRESHOLD := 0.5
 ## Fighting from further away than FAR (or closer than CLOSE) on average.
@@ -168,15 +167,20 @@ static func scores() -> Dictionary:
 	return out
 
 
-## The habits he answers: the strongest ones, at most MAX_COUNTERS.
-static func counters() -> Array:
+## Every habit he answers (he's you: he knows them all), with how strong
+## each answer is, 0 (barely) to 1 (fully): a habit that only just shows
+## gets a light answer. Strongest first.
+static func answers() -> Dictionary:
 	var sc := scores()
 	var ids: Array = []
 	for k in sc.keys():
 		if float(sc[k]) >= THRESHOLD:
 			ids.append(str(k))
 	ids.sort_custom(func(a, b): return float(sc[a]) > float(sc[b]))
-	return ids.slice(0, MAX_COUNTERS)
+	var out := {}
+	for k in ids:
+		out[k] = clampf((float(sc[k]) - THRESHOLD) / (1.0 - THRESHOLD), 0.0, 1.0) * 0.6 + 0.4
+	return out
 
 
 static func hint(counter: String) -> String:
