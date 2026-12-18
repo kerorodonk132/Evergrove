@@ -140,4 +140,4 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(-5.0, top + 20.0), Vector2(5.0, top + 20.0), Vector2(0.0, top + 28.0)]), Color(1.0, 1.0, 1.0, 0.94 * a2))
 		draw_rect(rect, Color(1.0, 1.0, 1.0, 0.94 * a2))
 		draw_rect(rect, Color(DrawUtil.OUTLINE.r, DrawUtil.OUTLINE.g, DrawUtil.OUTLINE.b, a2), false, 1.5)
-		draw_string(font, Vector2(-w * 0.5, top + 15.0), _say, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.15, 0.12, 0.1, a2))
+		draw_string(font, Vector2(-w * 0.5, top + 15.0), _say, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.15, 0.12, 0.1, a2), 3, 0, 0, DrawUtil.text_oversampling(self))
