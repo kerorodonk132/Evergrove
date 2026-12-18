@@ -495,6 +495,10 @@ func _build_settings() -> void:
 	g.add_child(Ui.button("Tutorial hints: %s" % ("On" if Settings.hints else "Off"), _toggle_hints, 210.0, 15))
 	g.add_child(Ui.button("Replay tutorial", _replay_tutorial, 170.0, 15))
 	g.add_child(Ui.button("FPS: %s" % ("On" if Settings.show_fps else "Off"), _toggle_fps, 120.0, 15))
+	var fr := _row()
+	fr.add_child(_fixed("", 170.0, 15))
+	fr.add_child(Ui.button("Frame rate: %s" % (str(Settings.frame_rate) if Settings.frame_rate > 0 else Lang.t("Max")), _next_frame_rate, 210.0, 15))
+	fr.add_child(Ui.label("Lower keeps phones cooler and saves battery.", 13, Ui.MUTED, true))
 	if Updater.can_self_update() and not OS.has_feature("android"):
 		var au := _row()
 		au.add_child(_fixed("", 170.0, 15))
@@ -616,6 +620,11 @@ func _read_page(n: int) -> void:
 
 func _next_language() -> void:
 	Settings.next_language()
+	rebuild()
+
+
+func _next_frame_rate() -> void:
+	Settings.next_frame_rate()
 	rebuild()
 
 
