@@ -104,6 +104,8 @@ func close() -> void:
 		return
 	visible = false
 	is_open = false
+	# Let go of the text: a long one holds a lot of memory while it's kept.
+	body_lbl.text = ""
 	closed.emit()
 
 

@@ -88,6 +88,12 @@ func _ready() -> void:
 	var test_run := OS.get_cmdline_user_args().size() > 0
 	testing = test_run
 	CrashTrail.begin(CrashTrail.device_header(Updater.read_local_build()))
+	var beat := Timer.new()
+	beat.wait_time = CrashTrail.HEARTBEAT
+	beat.process_mode = Node.PROCESS_MODE_ALWAYS
+	beat.timeout.connect(_heartbeat)
+	add_child(beat)
+	beat.start()
 	if not test_run:
 		_check_last_session()
 	show_title()
@@ -120,6 +126,10 @@ func _ready() -> void:
 		_bench()
 	elif "--town-tour" in OS.get_cmdline_user_args():
 		_town_tour()
+	elif "--hooded-video" in OS.get_cmdline_user_args():
+		_hooded_video()
+	elif "--soak" in OS.get_cmdline_user_args():
+		_soak()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -223,6 +233,21 @@ func _notification(what: int) -> void:
 			_clear_run_flag()
 
 
+## Where you are, for the crash trail's status lines.
+func where_now() -> String:
+	if on_title:
+		return "title"
+	if map == null:
+		return "loading"
+	if map.map_id == "tower":
+		return "tower floor %d" % Game.tower_floor
+	return str(map.map_id)
+
+
+func _heartbeat() -> void:
+	CrashTrail.note(CrashTrail.status(where_now()))
+
+
 ## Android back button or back swipe: never quits mid-game, it opens or
 ## closes the menu instead. On the title screen it leaves the game.
 func _on_back() -> void:
@@ -316,6 +341,7 @@ func show_title() -> void:
 
 
 func _start(load_save: bool) -> void:
+	CrashTrail.note("title: %s" % ("continue" if load_save else "new game"))
 	if load_save:
 		if not Game.load_game():
 			Game.new_game()
@@ -1521,7 +1547,20 @@ func _smoke_pad(button: int) -> void:
 
 func _smoke_about() -> void:
 	var t := About.text()
-	print("SMOKE: about owner ", t.contains(About.OWNER), " godot ", t.contains("Godot Engine contributors"), " freetype ", t.contains("FreeType"), " length ", t.length())
+	var longest := 0
+	for pg in About.pages():
+		longest = maxi(longest, str(pg).length())
+	print("SMOKE: about owner ", t.contains(About.OWNER), " godot ", t.contains("Godot Engine contributors"), " freetype ", t.contains("FreeType"), " length ", t.length(), " pages ", About.pages().size(), " longest page ", longest)
+	# Opening and closing it gives the memory back.
+	var mem0 := Performance.get_monitor(Performance.MEMORY_STATIC)
+	for pg in About.pages().size():
+		show_about(pg)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	dialog.close()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("SMOKE: about memory kept after closing %.1f MB" % ((Performance.get_monitor(Performance.MEMORY_STATIC) - mem0) / 1048576.0))
 
 
 ## The build's end-to-end test of self-updating (Linux): download the zip at
@@ -1546,10 +1585,126 @@ func _update_selftest() -> void:
 
 
 ## Who owns the game, and the licences of the engine it's made with.
-func show_about() -> void:
+func show_about(page: int = 0) -> void:
+	CrashTrail.note("about page %d" % (page + 1))
 	# The title screen sits above the dialog: bring the dialog forward.
 	dialog.move_to_front()
-	dialog.open(Lang.t("About & licenses"), About.text(), [{"text": Lang.t("Close")}])
+	var pages := About.pages()
+	page = clampi(page, 0, pages.size() - 1)
+	var opts: Array = []
+	if page < pages.size() - 1:
+		opts.append({"text": Lang.t("Next page (%d of %d)") % [page + 2, pages.size()], "action": show_about.bind(page + 1)})
+	opts.append({"text": Lang.t("Close")})
+	dialog.open(Lang.t("About & licenses"), str(pages[page]), opts)
+
+
+## A long play session (see .github/workflows/soak.yml), looking for anything
+## that piles up over minutes: the title screen (with About & licenses opened
+## and closed), wandering the town, then tower floors, a Banner floor with the
+## hooded figure on it, and back. A status line every 15 seconds.
+func _soak() -> void:
+	var start := Time.get_ticks_msec()
+	var beat := Timer.new()
+	beat.wait_time = 15.0
+	beat.process_mode = Node.PROCESS_MODE_ALWAYS
+	beat.timeout.connect(func(): print("SOAK t=%d  %s" % [(Time.get_ticks_msec() - start) / 1000, CrashTrail.status(where_now())]))
+	add_child(beat)
+	beat.start()
+	Game.delete_save()
+	Game.new_game()
+	Game.save_game()
+	show_title()
+	await get_tree().create_timer(60.0).timeout
+	show_about()
+	await get_tree().create_timer(3.0).timeout
+	dialog.close()
+	await get_tree().create_timer(90.0).timeout
+	print("SOAK phase town")
+	Game.new_game()
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.quest_done = true
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	await change_map("town", "start")
+	dialog.close()
+	Game.tutorial_step = 99
+	var walk := 0.0
+	var until := Time.get_ticks_msec() + 180000
+	while Time.get_ticks_msec() < until:
+		await get_tree().physics_frame
+		if dialog.is_open:
+			dialog.close()
+		walk -= get_physics_process_delta_time()
+		if walk <= 0.0:
+			walk = 2.0
+			Game.touch_move = Vector2.from_angle(randf() * TAU)
+	Game.touch_move = Vector2.ZERO
+	print("SOAK phase tower")
+	Game.demo = false
+	var sim := BannerSim.new()
+	sim.main = self
+	add_child(sim)
+	until = Time.get_ticks_msec() + 300000
+	var f := 61
+	while Time.get_ticks_msec() < until:
+		await sim._fight("swordsman", f, "solo")
+		f = 61 + (f - 60) % 9
+	print("SOAK phase banner and hooded figure")
+	sim.hooded_test = true
+	sim.three_way = true
+	sim.time_cap = 150.0
+	await sim._fight("thief", 80, "solo")
+	sim.hooded_test = false
+	sim.three_way = false
+	print("SOAK phase back to town")
+	await change_map("town", "default")
+	await get_tree().create_timer(60.0).timeout
+	print("SOAK phase title")
+	show_title()
+	await get_tree().create_timer(45.0).timeout
+	print("SOAK t=%d  %s" % [(Time.get_ticks_msec() - start) / 1000, CrashTrail.status(where_now())])
+	print("SOAK DONE")
+	get_tree().quit(0)
+
+
+## Records fights with the hooded figure (see .github/workflows/hooded-video.yml).
+func _hooded_video() -> void:
+	Game.demo = false
+	Game.delete_save()
+	Game.new_game()
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var cap := Label.new()
+	cap.position = Vector2(24.0, 672.0)
+	cap.add_theme_font_size_override("font_size", 24)
+	cap.add_theme_color_override("font_outline_color", Color.BLACK)
+	cap.add_theme_constant_override("outline_size", 8)
+	layer.add_child(cap)
+	# The bot plays through the touch controls: keep them off the picture.
+	touch.modulate.a = 0.0
+	var sim := BannerSim.new()
+	sim.main = self
+	add_child(sim)
+	if "banner" in OS.get_cmdline_user_args():
+		# Banner floors with him on them too: all three sides fight.
+		sim.run_hooded_show([
+			{"job": "archer", "floor": 80, "banner": true},
+			{"job": "thief", "floor": 90, "banner": true},
+			{"job": "swordsman", "floor": 100, "banner": true},
+		], cap)
+		return
+	sim.run_hooded_show([
+		{"job": "swordsman", "floor": 100},
+		{"job": "mage", "floor": 125},
+		{"job": "archer", "floor": 150},
+	], cap)
 
 
 ## Records the town (see .github/workflows/town-tour.yml): the whole map from
@@ -3115,7 +3270,7 @@ func _smoke_test() -> void:
 	await _smoke_story()
 	_smoke_language()
 	await _smoke_rebirth()
-	_smoke_about()
+	await _smoke_about()
 	await _smoke_controller()
 	await _smoke_town_layout()
 	await _smoke_town_life()
