@@ -19,6 +19,11 @@ var hints := true
 var show_fps := false
 ## Windows / Linux: download new versions by itself (installed on restart).
 var auto_update := true
+## Frames per second the game draws at most: 0 = as fast as the screen.
+## Phones default to 60: a 120 Hz screen otherwise draws twice as much for
+## nothing, heating the phone and draining the battery.
+var frame_rate := 60 if OS.has_feature("mobile") else 0
+const FRAME_RATES := [60, 30, 0]
 ## "en", "id"... Empty until the player picks one: then the phone's or PC's
 ## language decides (see Lang).
 var language := ""
@@ -26,6 +31,7 @@ var language := ""
 
 func _ready() -> void:
 	load_settings()
+	apply_frame_rate()
 	Lang.apply(language if language != "" else Lang.default_code())
 
 
@@ -43,6 +49,8 @@ func load_settings() -> void:
 	hints = bool(cfg.get_value("game", "hints", hints))
 	show_fps = bool(cfg.get_value("game", "show_fps", show_fps))
 	auto_update = bool(cfg.get_value("game", "auto_update", auto_update))
+	frame_rate = int(cfg.get_value("game", "frame_rate", frame_rate))
+	apply_frame_rate()
 	language = str(cfg.get_value("game", "language", language))
 
 
@@ -58,6 +66,7 @@ func save_settings() -> void:
 	cfg.set_value("game", "hints", hints)
 	cfg.set_value("game", "show_fps", show_fps)
 	cfg.set_value("game", "auto_update", auto_update)
+	cfg.set_value("game", "frame_rate", frame_rate)
 	cfg.set_value("game", "language", language)
 	cfg.save(PATH)
 
@@ -77,9 +86,20 @@ func buzz(ms: int = 40) -> void:
 
 ## Link for the "Send crash report" button: a pre-filled GitHub issue with
 ## the phone, the graphics chip and the game's last steps before it closed.
-func crash_report_link(trail: String, log_tail: String) -> String:
-	var body := "What were you doing when it closed?\n\n\n**Build %d, %s, %s**\n\nLast steps:\n```\n%s\n```\n\nEnd of log:\n```\n%s\n```\n" % [
-		Updater.read_local_build(), OS.get_name(), OS.get_model_name(), trail.left(2600), log_tail.left(1400)]
+func apply_frame_rate() -> void:
+	Engine.max_fps = frame_rate
+
+
+func next_frame_rate() -> void:
+	var i := FRAME_RATES.find(frame_rate)
+	frame_rate = int(FRAME_RATES[(i + 1) % FRAME_RATES.size()])
+	apply_frame_rate()
+	save_settings()
+
+
+func crash_report_link(trail: String, log_tail: String, exit_info: String = "") -> String:
+	var body := "What were you doing when it closed?\n\n\n**Build %d, %s, %s**\n\nWhy Android closed it:\n```\n%s\n```\n\nLast steps:\n```\n%s\n```\n\nEnd of log:\n```\n%s\n```\n" % [
+		Updater.read_local_build(), OS.get_name(), OS.get_model_name(), exit_info.left(1000) if exit_info != "" else "(not available)", trail.left(2400), log_tail.left(1000)]
 	return FEEDBACK_URL + "?title=" + "Crash report".uri_encode() + "&labels=crash&body=" + body.uri_encode()
 
 

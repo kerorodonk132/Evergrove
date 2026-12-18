@@ -24,6 +24,8 @@ var last_log_tail := ""
 ## The last steps the game wrote down before it closed (see CrashTrail).
 var last_trail_tail := ""
 var last_trail_full := ""
+## Why Android says the game closed last time (CrashTrail.android_exits).
+var last_exit_info := ""
 var autosave_time := 0.0
 ## Started with command-line arguments (smoke test, benchmark, simulation):
 ## story scenes stay out of the way unless a test asks for them.
@@ -307,11 +309,17 @@ func _check_last_session() -> void:
 		last_trail_tail = CrashTrail.previous_tail(5)
 		last_trail_full = CrashTrail.previous_tail(20)
 	_set_run_flag()
+	if closed_unexpectedly:
+		# Asked after the run flag is set, so nothing here can stop the game
+		# from starting.
+		last_exit_info = CrashTrail.android_exits(2)
 
 
 func _show_unexpected_close() -> void:
 	closed_unexpectedly = false
 	var body := "The game closed unexpectedly last time. Your progress is saved every 90 seconds and on every map change.\n\nTap Send crash report to open a ready-made report on GitHub, then press Create there. Or take a screenshot of this."
+	if last_exit_info != "":
+		body += "\n\n" + last_exit_info.get_slice("\n", 0)
 	if last_trail_tail != "":
 		body += "\n\nLast steps:\n" + last_trail_tail
 	elif last_log_tail != "":
@@ -326,7 +334,7 @@ func _show_unexpected_close() -> void:
 
 
 func _send_crash_report() -> void:
-	OS.shell_open(Settings.crash_report_link(last_trail_full, last_log_tail))
+	OS.shell_open(Settings.crash_report_link(last_trail_full, last_log_tail, last_exit_info))
 
 
 func show_title() -> void:
@@ -2435,6 +2443,22 @@ func _smoke_hooded() -> void:
 	await get_tree().physics_frame
 
 
+## Phone stability helpers: the frame-rate setting cycles 60 -> 30 -> max and
+## takes effect at once; Android exit reasons are empty off Android; crash
+## reports carry them.
+func _smoke_stability() -> void:
+	var was := Settings.frame_rate
+	var seen: Array = []
+	for i in 3:
+		Settings.next_frame_rate()
+		seen.append([Settings.frame_rate, Engine.max_fps])
+	Settings.frame_rate = was
+	Settings.apply_frame_rate()
+	Settings.save_settings()
+	var link := Settings.crash_report_link("trail", "log", "Android: crash (native code) [5]")
+	print("SMOKE: frame rates ", seen, " android exits off android '", CrashTrail.android_exits(), "' report has reason ", link.uri_decode().contains("crash (native code)"))
+
+
 ## In the full game, nothing calls it a demo: the chapter 1 message, Vex's
 ## talk about the tower, the title screen and the quest line.
 func _smoke_full_texts() -> void:
@@ -3369,5 +3393,6 @@ func _smoke_test() -> void:
 	await _smoke_styles()
 	await _smoke_hooded()
 	await _smoke_full_texts()
+	_smoke_stability()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)
