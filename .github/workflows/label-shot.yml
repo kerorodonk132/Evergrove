@@ -1,0 +1,61 @@
+name: Label screenshot
+
+# Screenshots of text in the world (level labels, names, damage numbers) at
+# 2560x1440, the game stretched 2x like a phone, before and after the change
+# on this branch, to check it's sharp. Saved to the "showcase-videos" branch.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["fix/sharp-world-text"]
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          BASE=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          wget -q "$BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Import project
+        run: ./godot --headless --import || true
+
+      - name: Install a virtual screen and ffmpeg
+        run: |
+          sudo apt-get update -qq > /dev/null
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg > /dev/null
+
+      - name: Screenshots
+        run: |
+          mkdir -p out
+          shot() {
+            timeout 300 xvfb-run -a -s "-screen 0 2560x1440x24" ./godot --path . --rendering-driver opengl3 \
+              --resolution 2560x1440 -- --label-shot "shot=$1" 2>&1 | grep -E "LABEL SHOT|SCRIPT ERROR" || true
+          }
+          shot "$GITHUB_WORKSPACE/out/after.png"
+          git fetch -q origin main
+          git checkout -q origin/main -- scripts/core/draw_util.gd scripts/core/float_text.gd scripts/entities/villager.gd
+          shot "$GITHUB_WORKSPACE/out/before.png"
+          git checkout -q HEAD -- scripts/core/draw_util.gd scripts/core/float_text.gd scripts/entities/villager.gd
+          ls -la out
+      - name: Save to the showcase branch
+        run: |
+          cd out
+          git init -q -b showcase-videos
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Label screenshots from ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" showcase-videos

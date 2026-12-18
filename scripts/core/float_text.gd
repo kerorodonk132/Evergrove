@@ -32,5 +32,6 @@ func _draw() -> void:
 	var size := int(float(font_size) * pop)
 	var font := ThemeDB.fallback_font
 	var pos := Vector2(-160.0, 0.0)
-	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 320.0, size, 5, Color(0.0, 0.0, 0.0, 0.8 * fade))
-	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 320.0, size, Color(color.r, color.g, color.b, fade))
+	var over := DrawUtil.text_oversampling(self)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 320.0, size, 5, Color(0.0, 0.0, 0.0, 0.8 * fade), 3, 0, 0, over)
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 320.0, size, Color(color.r, color.g, color.b, fade), 3, 0, 0, over)

@@ -130,6 +130,8 @@ func _ready() -> void:
 		_hooded_video()
 	elif "--soak" in OS.get_cmdline_user_args():
 		_soak()
+	elif "--label-shot" in OS.get_cmdline_user_args():
+		_label_shot()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -1596,6 +1598,51 @@ func show_about(page: int = 0) -> void:
 		opts.append({"text": Lang.t("Next page (%d of %d)") % [page + 2, pages.size()], "action": show_about.bind(page + 1)})
 	opts.append({"text": Lang.t("Close")})
 	dialog.open(Lang.t("About & licenses"), str(pages[page]), opts)
+
+
+## A screenshot of text in the world (level labels, names, damage numbers),
+## for checking it's sharp: see .github/workflows/label-shot.yml. Saves to
+## the path after shot= (a PNG).
+func _label_shot() -> void:
+	var out := "/tmp/label_shot.png"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("shot="):
+			out = str(a).substr(5)
+	Game.delete_save()
+	Game.new_game()
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.level = 8
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	await change_map("field", "default")
+	dialog.close()
+	player.invuln = 99999.0
+	var at: Vector2 = player.global_position
+	for n in get_tree().get_nodes_in_group("enemies"):
+		(n as Node).queue_free()
+	await get_tree().physics_frame
+	var big := _smoke_spawn("mochi", at + Vector2(-60.0, -40.0))
+	big.level = 8
+	var crab := _smoke_spawn("mochi", at + Vector2(120.0, -20.0))
+	crab.level = 3
+	for m in [big, crab]:
+		(m as Monster).hp_bar_timer = 9999.0
+	for i in 20:
+		await get_tree().process_frame
+	# Hold still for the picture.
+	for m in [big, crab]:
+		(m as Monster).process_mode = Node.PROCESS_MODE_DISABLED
+	Fx.number(at + Vector2(-60.0, -70.0), 86.0, false, Color(1.0, 0.4, 0.4))
+	for i in 4:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(out)
+	print("LABEL SHOT saved ", out, " ", img.get_size())
+	get_tree().quit(0)
 
 
 ## A long play session (see .github/workflows/soak.yml), looking for anything
