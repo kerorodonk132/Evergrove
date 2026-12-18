@@ -1677,6 +1677,9 @@ func _soak() -> void:
 	Game.new_game()
 	Game.save_game()
 	show_title()
+	if "town" in OS.get_cmdline_user_args():
+		await _soak_town(start)
+		return
 	await get_tree().create_timer(60.0).timeout
 	show_about()
 	await get_tree().create_timer(3.0).timeout
@@ -1728,6 +1731,35 @@ func _soak() -> void:
 	print("SOAK phase title")
 	show_title()
 	await get_tree().create_timer(45.0).timeout
+	print("SOAK t=%d  %s" % [(Time.get_ticks_msec() - start) / 1000, CrashTrail.status(where_now())])
+	print("SOAK DONE")
+	get_tree().quit(0)
+
+
+## The places phones crashed: 3 minutes on the title screen, then 10 walking
+## around town (both play the town music), with sound on.
+func _soak_town(start: int) -> void:
+	print("SOAK audio driver ", AudioServer.get_driver_name() if AudioServer.has_method("get_driver_name") else "?", " mix rate ", AudioServer.get_mix_rate())
+	await get_tree().create_timer(180.0).timeout
+	print("SOAK phase town")
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.quest_done = true
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	await change_map("town", "start")
+	var walk := 0.0
+	var until := Time.get_ticks_msec() + 600000
+	while Time.get_ticks_msec() < until:
+		await get_tree().physics_frame
+		if dialog.is_open:
+			dialog.close()
+		walk -= get_physics_process_delta_time()
+		if walk <= 0.0:
+			walk = 2.0
+			Game.touch_move = Vector2.from_angle(randf() * TAU)
 	print("SOAK t=%d  %s" % [(Time.get_ticks_msec() - start) / 1000, CrashTrail.status(where_now())])
 	print("SOAK DONE")
 	get_tree().quit(0)

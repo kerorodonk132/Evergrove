@@ -89,6 +89,15 @@ func play_music(track: String) -> void:
 	_music.play()
 
 
+## How many sound effects are playing right now (for crash reports).
+func playing_count() -> int:
+	var n := 0
+	for p in _players:
+		if p.playing:
+			n += 1
+	return n
+
+
 ## Tower biomes play the battle music higher or lower (1.0 = normal).
 func set_music_pitch(p: float) -> void:
 	_music.pitch_scale = clampf(p, 0.5, 2.0)

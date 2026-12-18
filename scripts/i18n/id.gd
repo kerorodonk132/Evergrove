@@ -861,4 +861,9 @@ const TEXT := {
 	"Climb the Nether Tower to floor %d. Collect cards, refine, master every job.": "Daki Nether Tower sampai lantai %d. Kumpulkan kartu, refine, kuasai setiap job.",
 	"Frame rate: %s": "Frame rate: %s",
 	"Lower keeps phones cooler and saves battery.": "Lebih rendah membuat HP lebih dingin dan hemat baterai.",
+	"Did the game close by itself? Android keeps a record of why; this shows it and can send it to the developer.": "Game tertutup sendiri? Android mencatat alasannya; tombol ini menampilkannya dan bisa mengirimnya ke developer.",
+	"Why did it close?": "Kenapa tertutup?",
+	"Why the game closed": "Kenapa game tertutup",
+	"Android has no record of the game closing.": "Android tidak punya catatan game tertutup.",
+	"Send to the developer": "Kirim ke developer",
 }
