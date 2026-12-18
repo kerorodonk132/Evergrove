@@ -12,11 +12,14 @@ const KINDS := ["ERROR", "WARNING", "SCRIPT ERROR", "SHADER ERROR"]
 var _lock := Mutex.new()
 var _errors := 0
 var _warnings := 0
+## How many times Godot has called this (for the smoke test).
+static var calls := 0
 
 
 func _log_error(function: String, file: String, line: int, code: String, rationale: String,
 		_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
 	_lock.lock()
+	calls += 1
 	var keep := false
 	if error_type == ERROR_TYPE_WARNING:
 		_warnings += 1
