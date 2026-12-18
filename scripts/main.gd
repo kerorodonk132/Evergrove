@@ -2168,6 +2168,21 @@ func _smoke_hooded() -> void:
 		if tg != null and tg.source == h and tg.global_position.distance_to(player.global_position) < 10.0:
 			answered = true
 	print("SMOKE: hooded greets ", greeted, " target is you ", h.target == player, " answers a potion ", answered)
+	# His job skills: from a distance he reaches for one of them.
+	var used := []
+	h.global_position = player.global_position + Vector2(0.0, -260.0)
+	for k in h._cds.keys():
+		h._cds[k] = 0.0
+	h._skill_gap = 0.0
+	h.attack_cd = 0.0
+	for i in 300:
+		await get_tree().physics_frame
+		for k in h._cds.keys():
+			if float(h._cds[k]) > float(HoodedFigure.SKILL_CD[k]) - 0.05 and not used.has(k):
+				used.append(k)
+		if used.size() >= 2 or not is_instance_valid(h):
+			break
+	print("SMOKE: hooded skills used ", used)
 	# His blow would knock you out: 1 HP, gold taken, he's gone.
 	player.invuln = 0.0
 	player.hp = 5.0
@@ -2183,6 +2198,10 @@ func _smoke_hooded() -> void:
 	await get_tree().physics_frame
 	var xp0 := Game.xp
 	var lvl0 := Game.level
+	# Below half: berserk.
+	h2.hp = h2.max_hp * 0.52
+	h2.receive_hit(h2.max_hp * 0.04 / (1.4 * maxf(0.01, 1.0 - h2.gear_cut)), "neutral", 1.0, Vector2.ZERO)
+	print("SMOKE: hooded berserk below half ", h2.berserk)
 	# A critical hit ignores defense: from 27% down to about 23%.
 	h2.hp = h2.max_hp * 0.27
 	h2.receive_hit(h2.max_hp * 0.04 / (1.4 * maxf(0.01, 1.0 - h2.gear_cut)), "neutral", 1.0, Vector2.ZERO)
