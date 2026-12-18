@@ -370,8 +370,10 @@ func _fight(job: String, f: int, mode: String) -> void:
 		Game.rivals.clear()
 		main.map.cleared = true
 		await get_tree().physics_frame
+		# In the middle of the floor, away from the exit (where you come in).
+		main.player.global_position = main.map.bounds.get_center() + Vector2(0.0, 120.0)
 		_hooded = main.map.spawn_hooded()
-		_hooded.global_position = main.player.global_position + Vector2(0.0, -380.0)
+		_hooded.global_position = main.player.global_position + Vector2(0.0, -340.0)
 		_spared0 = int(Game.hooded.get("spared", 0))
 		_answers = _hooded.counters.duplicate()
 	var p: Player = main.player
@@ -524,7 +526,9 @@ func _fight(job: String, f: int, mode: String) -> void:
 		var sc := Journal.scores()
 		for k in sc.keys():
 			sc[k] = snappedf(float(sc[k]), 0.01)
+		var jn := Game.journal
 		hooded_info = {"answers": _answers, "scores": sc,
+			"range": int(float(jn.get("range_sum", 0.0)) / maxf(0.01, float(jn.get("range_n", 0.0)))),
 			"left_hp": snappedf(_hooded.hp / _hooded.max_hp, 0.01) if _hooded != null and is_instance_valid(_hooded) and not _hooded.is_dead else 0.0,
 			"he_dodged": Rival.dodges}
 		if _hooded != null and is_instance_valid(_hooded):

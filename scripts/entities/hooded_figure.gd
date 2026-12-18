@@ -13,6 +13,8 @@ extends Rival
 ##   rolls    you roll a lot: when you roll, he strikes where you'll land
 ##   potions  you drink a lot: when you drink, he strikes at once
 ##   area     you cast a lot of area spells: he steps out of them at once
+## Without any answers he still sidesteps some of your arrows and bolts, and
+## throws knives when you keep your distance.
 ##
 ## Before floor 201 he can't be beaten for good: at FLEE_AT of his HP he
 ## vanishes ("Not yet.") and leaves XP and maybe the biome's rare card. If his
@@ -55,6 +57,11 @@ var _hint_cd := 0.0
 var _roll_cd := 0.0
 var _knife_cd := 1.5
 var _left := false
+## Your shots he has already decided about (sidestep or not), and how long
+## until he can sidestep again.
+var _shots_seen := {}
+var _sidestep_cd := 0.0
+const SIDESTEP_CHANCE := 0.35
 
 
 static func chance(f: int) -> float:
@@ -188,7 +195,7 @@ func on_potion(drinker: Entity) -> void:
 	var t := Fx.telegraph_circle(drinker.global_position, 70.0, 0.55, _hit(0.6), "shadow", "player_side", self)
 	if t != null:
 		t.color = Color(0.6, 0.45, 0.95)
-		t.stun_secs = 0.5
+		t.stun_secs = 0.3
 	_speak("I was waiting for that.")
 
 
@@ -198,7 +205,7 @@ func on_player_roll(p: Player, land: Vector2) -> void:
 		return
 	if target != p or p.global_position.distance_to(global_position) > 480.0:
 		return
-	_roll_cd = 3.5
+	_roll_cd = 4.5
 	var t := Fx.telegraph_circle(land, 56.0, Player.ROLL_TIME + 0.32, _hit(0.5), "shadow", "player_side", self)
 	if t != null:
 		t.color = Color(0.6, 0.45, 0.95)
@@ -236,6 +243,7 @@ func _ai_custom(delta: float) -> void:
 	potion_cd = maxf(0.0, potion_cd - delta)
 	_roll_cd = maxf(0.0, _roll_cd - delta)
 	_knife_cd = maxf(0.0, _knife_cd - delta)
+	_sidestep_cd = maxf(0.0, _sidestep_cd - delta)
 	swing_t = maxf(0.0, swing_t - delta)
 	_greet_tick(delta)
 	if target != null and state != "dive":
@@ -259,6 +267,8 @@ func _dodge(delta: float) -> bool:
 		return true
 	if state != "idle" and state != "recover" and state != "retreat":
 		return false
+	if _sidestep():
+		return true
 	if Fx.ground_fx == null or not is_instance_valid(Fx.ground_fx):
 		return false
 	var react := 0.05 if counters.has("area") else 0.3
@@ -289,6 +299,40 @@ func _dodge(delta: float) -> bool:
 		_dodge_time = 0.32
 		dodges += 1
 		velocity = esc * speed * 1.4
+		return true
+	return false
+
+
+## Some of your arrows and bolts: he sees them coming and steps aside.
+func _sidestep() -> bool:
+	if _sidestep_cd > 0.0:
+		return false
+	for n in get_tree().get_nodes_in_group("player_shots"):
+		var p := n as Projectile
+		if p == null:
+			continue
+		var to_me := global_position - p.global_position
+		if to_me.length() > 150.0 or p.vel.dot(to_me) <= 0.0:
+			continue
+		var id := p.get_instance_id()
+		if _shots_seen.has(id):
+			continue
+		_shots_seen[id] = true
+		if _shots_seen.size() > 64:
+			_shots_seen.clear()
+		# Only shots that would actually hit him.
+		var along := p.vel.normalized()
+		var miss := (to_me - along * to_me.dot(along)).length()
+		if miss > radius + p.radius + 6.0 or randf() >= SIDESTEP_CHANCE:
+			continue
+		_sidestep_cd = 0.8
+		var side := along.orthogonal()
+		if side.dot(to_me) < 0.0:
+			side = -side
+		_dodge_dir = side
+		_dodge_time = 0.22
+		dodges += 1
+		velocity = side * speed * 1.4
 		return true
 	return false
 
@@ -370,12 +414,12 @@ func _act() -> void:
 			wind_kind = "slash"
 			wind_len = 0.45
 			Fx.telegraph_circle(global_position + face * 34.0, 58.0, wind_len, _hit(0.55), "neutral", "player_side", self)
-		attack_cd = 1.25
+		attack_cd = 1.4
 		_enter("windup")
 		return
 	# Middle distance: the dive (a warning line, then he's through it).
 	if not _keeps_away() and ability_cd <= 0.0 and dist > 140.0 and dist < 440.0:
-		ability_cd = 3.5 if counters.has("far") and _player_target() else 6.0
+		ability_cd = 3.0 if counters.has("far") and _player_target() else 4.5
 		dive_dir = dir
 		wind_len = 0.5
 		var line := Fx.telegraph_line(global_position, dive_dir, minf(dist + 70.0, 300.0), 44.0, wind_len + 0.12, _hit(0.75), "neutral", "player_side", self)
@@ -394,9 +438,10 @@ func _act() -> void:
 		wait_time = 0.35
 		_enter("cast")
 		return
-	# Keeping his distance: knives (a quick line).
-	if _keeps_away() and _knife_cd <= 0.0 and dist < 460.0:
-		_knife_cd = 2.2
+	# Knives (a quick line): often when he's keeping his distance, now and
+	# then when you're keeping yours.
+	if _knife_cd <= 0.0 and dist < 460.0 and (_keeps_away() or dist > 200.0):
+		_knife_cd = 2.2 if _keeps_away() else 3.0
 		var k := Fx.telegraph_line(global_position, dir, 420.0, 20.0, 0.6, _hit(0.4), "neutral", "player_side", self)
 		k.color = Color(0.6, 0.45, 0.95)
 		attack_cd = 0.7

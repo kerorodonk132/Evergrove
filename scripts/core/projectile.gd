@@ -7,7 +7,8 @@ var radius := 7.0
 var damage := 10.0
 var element := "neutral"
 var target_group := "player_side"
-## Fired by you (the hooded figure's journal notes your hits).
+## Fired by you (the hooded figure's journal notes your hits, and he can
+## sidestep your shots).
 var from_player := false
 var life := 2.2
 var color := Color(0.45, 0.8, 0.35)
@@ -35,6 +36,8 @@ var blocked_by_walls := false
 
 
 func _ready() -> void:
+	if from_player:
+		add_to_group("player_shots")
 	z_index = 20
 
 
