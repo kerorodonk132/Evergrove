@@ -31,6 +31,10 @@ const SKIN := Color(1.0, 0.86, 0.72)
 const HAIR := Color(0.45, 0.28, 0.18)
 const BOOTS := Color(0.32, 0.22, 0.16)
 
+## Recording videos only: going down ends the clip (film_down) instead of a
+## death and a rebirth.
+static var film_no_death := false
+var film_down := false
 var sp := 30.0
 var max_sp := 30.0
 var stamina := 100.0
@@ -1020,6 +1024,13 @@ func _on_hurt(_amount: float, _crit: bool) -> void:
 func die() -> void:
 	var h := HoodedFigure.active
 	if h != null and not h.is_dead and Fx.hitter == h and h.spare(self):
+		return
+	if film_no_death:
+		# Only for recording videos (BannerSim.run_hooded_show).
+		hp = 1.0
+		Game.hp = 1.0
+		invuln = 99999.0
+		film_down = true
 		return
 	super()
 

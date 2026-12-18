@@ -126,6 +126,8 @@ func _ready() -> void:
 		_bench()
 	elif "--town-tour" in OS.get_cmdline_user_args():
 		_town_tour()
+	elif "--hooded-video" in OS.get_cmdline_user_args():
+		_hooded_video()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -1572,6 +1574,43 @@ func show_about() -> void:
 	# The title screen sits above the dialog: bring the dialog forward.
 	dialog.move_to_front()
 	dialog.open(Lang.t("About & licenses"), About.text(), [{"text": Lang.t("Close")}])
+
+
+## Records fights with the hooded figure (see .github/workflows/hooded-video.yml).
+func _hooded_video() -> void:
+	Game.demo = false
+	Game.delete_save()
+	Game.new_game()
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var cap := Label.new()
+	cap.position = Vector2(24.0, 672.0)
+	cap.add_theme_font_size_override("font_size", 24)
+	cap.add_theme_color_override("font_outline_color", Color.BLACK)
+	cap.add_theme_constant_override("outline_size", 8)
+	layer.add_child(cap)
+	# The bot plays through the touch controls: keep them off the picture.
+	touch.modulate.a = 0.0
+	var sim := BannerSim.new()
+	sim.main = self
+	add_child(sim)
+	if "banner" in OS.get_cmdline_user_args():
+		# Banner floors with him on them too: all three sides fight.
+		sim.run_hooded_show([
+			{"job": "archer", "floor": 80, "banner": true},
+			{"job": "thief", "floor": 90, "banner": true},
+			{"job": "swordsman", "floor": 100, "banner": true},
+		], cap)
+		return
+	sim.run_hooded_show([
+		{"job": "swordsman", "floor": 100},
+		{"job": "mage", "floor": 125},
+		{"job": "archer", "floor": 150},
+	], cap)
 
 
 ## Records the town (see .github/workflows/town-tour.yml): the whole map from
