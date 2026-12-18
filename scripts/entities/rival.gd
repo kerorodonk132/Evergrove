@@ -214,7 +214,7 @@ func _pick_target() -> void:
 func _nearest_foe() -> Entity:
 	var best: Entity = null
 	var best_d := 99999.0
-	for n in get_tree().get_nodes_in_group("player_side"):
+	for n in foes():
 		var e := n as Entity
 		if e == null or e.is_dead or e.stealth > 0.0:
 			continue
@@ -524,7 +524,7 @@ func _ai_mage() -> void:
 		_can_see = _sees(target.global_position)
 		if not _can_see:
 			# Someone else in sight? Wren takes what she can get.
-			for n in get_tree().get_nodes_in_group("player_side"):
+			for n in foes():
 				var e := n as Entity
 				if e != null and not e.is_dead and e.stealth <= 0.0 and e.global_position.distance_to(global_position) < 460.0 and _sees(e.global_position):
 					target = e
@@ -659,7 +659,7 @@ func _ai_assassin() -> void:
 		"dive":
 			velocity = dive_dir * 620.0
 			if not dive_hit:
-				for n in get_tree().get_nodes_in_group("player_side"):
+				for n in foes():
 					var e := n as Entity
 					if e == null or e.is_dead or e.invuln > 0.0:
 						continue

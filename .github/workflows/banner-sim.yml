@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       experiment:
-        description: "standard, focus (Ilse first vs nearest first), climb (floors 10-200, 12 fights each) climb100 (100 full climbs per job, split over 4 jobs each) floor (one floor: set args, e.g. at=200 count=10) fieldboss (each field boss at 6 points of the climb; count=4, fb_hp=12 fb_atk=1.8) or normal (one ordinary floor per tower area; count=4, old_styles to switch the tower fighting styles off)"
+        description: "standard, focus (Ilse first vs nearest first), climb (floors 10-200, 12 fights each) climb100 (100 full climbs per job, split over 4 jobs each) floor (one floor: set args, e.g. at=200 count=10) fieldboss (each field boss at 6 points of the climb; count=4, fb_hp=12 fb_atk=1.8) or normal (one ordinary floor per tower area; count=4, old_styles to switch the tower fighting styles off), ghost (from= to= step= count=) or hooded (the hooded figure: from=55 to=195 step=20 count=4, hooded_hp= hooded_atk=)"
         default: standard
       jobs:
         description: "Which jobs (JSON list)"

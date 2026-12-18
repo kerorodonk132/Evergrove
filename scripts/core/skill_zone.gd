@@ -28,6 +28,8 @@ var _zap_time := 0.0
 
 
 func _ready() -> void:
+	if (kind == "rain" or kind == "cloud") and target_group == "enemies":
+		Journal.note_area()
 	z_index = -4 if kind != "cloud" else 30
 	_next_tick = tick
 

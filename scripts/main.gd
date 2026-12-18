@@ -1389,6 +1389,10 @@ func _banner_sim() -> void:
 			Ghost.hp_share = float(str(a).substr(9))
 		elif str(a).begins_with("ghost_atk="):
 			Ghost.atk_scale = float(str(a).substr(10))
+		elif str(a).begins_with("hooded_hp="):
+			HoodedFigure.hp_share = float(str(a).substr(10))
+		elif str(a).begins_with("hooded_atk="):
+			HoodedFigure.atk_scale = float(str(a).substr(11))
 		elif str(a).begins_with("thief_hp="):
 			Data.JOBS["thief"]["hp_mult"] = float(str(a).substr(9))
 		elif str(a).begins_with("fb_hp="):
@@ -1401,7 +1405,7 @@ func _banner_sim() -> void:
 			# The tower as it was before its own fighting styles (to compare).
 			Bestiary.use_styles = false
 			Bestiary.register(Data.MONSTERS)
-	if "wall" in OS.get_cmdline_user_args() or "ghost" in OS.get_cmdline_user_args():
+	if "wall" in OS.get_cmdline_user_args() or "ghost" in OS.get_cmdline_user_args() or "hooded" in OS.get_cmdline_user_args():
 		var from := 55
 		var to := 150
 		var count := 4
@@ -1416,7 +1420,9 @@ func _banner_sim() -> void:
 				to = int(arg.substr(3))
 			elif arg.begins_with("count="):
 				count = int(arg.substr(6))
-		if "ghost" in OS.get_cmdline_user_args():
+		if "hooded" in OS.get_cmdline_user_args():
+			sim.run_hooded(jobs, from, to, count, step)
+		elif "ghost" in OS.get_cmdline_user_args():
 			sim.run_ghost(jobs, from, to, count, step)
 		else:
 			sim.run_wall(jobs, from, to, count, step)
@@ -2073,6 +2079,117 @@ func _smoke_styles() -> void:
 			break
 	print("SMOKE: sniper ", found["sniper"], " aimed ", aimed, " fired ", fired)
 	_smoke_clear_enemies()
+
+
+## The hooded figure: he reads the journal, fights the floor's monsters (and
+## they fight him), answers your potions and rolls, leaves you standing when
+## his blow would knock you out, and vanishes when driven down.
+func _smoke_hooded() -> void:
+	story_in_tests = false
+	Game.demo = false
+	Game.delete_save()
+	Game.new_game()
+	Game.prologue_seen = true
+	Game.seen_intro = true
+	Game.tutorial_step = 99
+	Game.boss_kills = 1
+	Game.level = 70
+	Game.rebirth_active = true
+	Game.gold = 1000
+	_set_tower_floor(63)
+	await change_map("tower", "start")
+	dialog.close()
+	# The journal: a fire mage who keeps away and drinks a lot.
+	Game.journal = {}
+	for i in 60:
+		Journal.note_action(330.0)
+		Journal.note_hit("fire")
+	Journal.note_fight(120.0)
+	for i in 4:
+		Journal.note_potion()
+	print("SMOKE: journal answers ", Journal.counters(), " element ", Journal.main_element(), " hint ", Journal.hint("element"))
+	Journal.fade()
+	print("SMOKE: journal faded actions ", snappedf(float(Game.journal.get("actions", 0.0)), 0.1))
+	# When he may turn up.
+	Game.hooded = {"met": 1, "wait": 1}
+	var waited := not HoodedFigure.may_appear(63) and int(Game.hooded["wait"]) == 0
+	Game.rebirth_active = false
+	var unmarked := not HoodedFigure.may_appear(63)
+	Game.rebirth_active = true
+	print("SMOKE: hooded waits ", waited, " not before marked ", unmarked, " never on 200 ", not HoodedFigure.may_appear(200), " chance 60/150 ", snappedf(HoodedFigure.chance(60), 0.01), "/", snappedf(HoodedFigure.chance(150), 0.01))
+	# Three-way: a monster next to him goes for him, and he for it.
+	_smoke_clear_enemies()
+	await get_tree().physics_frame
+	player.invuln = 99999.0
+	var at: Vector2 = player.global_position
+	var h := map.spawn_hooded()
+	h.global_position = at + Vector2(0.0, -420.0)
+	var m := _smoke_spawn("mochi", h.global_position + Vector2(90.0, 0.0))
+	m.max_hp = 999999.0
+	m.hp = m.max_hp
+	var m_hit := false
+	var h_hit := false
+	var h_hp := h.hp
+	for i in 360:
+		await get_tree().physics_frame
+		if not is_instance_valid(h) or not is_instance_valid(m):
+			break
+		if m.hp < m.max_hp:
+			m_hit = true
+		if h.hp < h_hp:
+			h_hit = true
+		if m_hit and h_hit:
+			break
+	print("SMOKE: hooded answers ", h.counters, " resists ", h.resist_el, " met ", Game.hooded.get("met"), " monster targets him ", is_instance_valid(m) and m.target == h, " he hits it ", m_hit, " it hits him ", h_hit)
+	var before := h.hp
+	h.receive_hit(100.0, "fire", 0.0, Vector2.ZERO)
+	var fire_cut := before - h.hp
+	before = h.hp
+	h.receive_hit(100.0, "neutral", 0.0, Vector2.ZERO)
+	print("SMOKE: hooded fire resisted ", fire_cut < before - h.hp)
+	if is_instance_valid(m):
+		m.queue_free()
+	# He comes for you, says what he's learned, answers a potion.
+	h.global_position = at + Vector2(0.0, -200.0)
+	Game.items["red_potion"] = 5
+	player.hp = player.max_hp * 0.5
+	var greeted := false
+	for i in 120:
+		await get_tree().physics_frame
+		if h._greeted:
+			greeted = true
+			break
+	var answered := false
+	h.potion_cd = 0.0
+	player.potion_cd = 0.0
+	player.drink_potion()
+	for n in map.ground_fx.get_children():
+		var tg := n as Telegraph
+		if tg != null and tg.source == h and tg.global_position.distance_to(player.global_position) < 10.0:
+			answered = true
+	print("SMOKE: hooded greets ", greeted, " target is you ", h.target == player, " answers a potion ", answered)
+	# His blow would knock you out: 1 HP, gold taken, he's gone.
+	player.invuln = 0.0
+	player.hp = 5.0
+	Fx.hitter = h
+	player.receive_hit(99999.0, "neutral", 0.0, Vector2.ZERO)
+	Fx.hitter = null
+	print("SMOKE: hooded spares you ", not player.is_dead and player.hp == 1.0, " gold left ", Game.gold, " gone ", HoodedFigure.active == null, " spared ", Game.hooded.get("spared"))
+	await get_tree().physics_frame
+	# Driven off: below a quarter of his HP he vanishes and pays out.
+	player.invuln = 99999.0
+	var h2 := map.spawn_hooded()
+	h2.global_position = at + Vector2(0.0, -300.0)
+	await get_tree().physics_frame
+	var xp0 := Game.xp
+	var lvl0 := Game.level
+	# A critical hit ignores defense: from 27% down to about 23%.
+	h2.hp = h2.max_hp * 0.27
+	h2.receive_hit(h2.max_hp * 0.04 / (1.4 * maxf(0.01, 1.0 - h2.gear_cut)), "neutral", 1.0, Vector2.ZERO)
+	await get_tree().physics_frame
+	print("SMOKE: hooded driven off ", not is_instance_valid(h2) or h2.is_dead, " xp gained ", Game.xp != xp0 or Game.level != lvl0, " driven ", Game.hooded.get("driven"), " achievement ", Game.has_achievement("not_yet"))
+	_smoke_clear_enemies()
+	await get_tree().physics_frame
 
 
 func _smoke_clear_enemies() -> void:
@@ -2970,5 +3087,6 @@ func _smoke_test() -> void:
 	await _smoke_town_layout()
 	await _smoke_town_life()
 	await _smoke_styles()
+	await _smoke_hooded()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

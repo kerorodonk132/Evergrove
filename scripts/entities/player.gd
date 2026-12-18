@@ -207,6 +207,8 @@ func _tick_timers(delta: float) -> void:
 	nova_time = maxf(0.0, nova_time - delta)
 	heal_time = maxf(0.0, heal_time - delta)
 	combat_timer = maxf(0.0, combat_timer - delta)
+	if combat_timer > 0.0:
+		Journal.note_fight(delta)
 	for k in skill_cd.keys():
 		skill_cd[k] = maxf(0.0, float(skill_cd[k]) - delta)
 	guard_time = maxf(0.0, guard_time - delta)
@@ -417,6 +419,7 @@ func _deal(target: Entity, mult: float, knock: Vector2, is_skill: bool, element_
 	var rb: Dictionary = s["race_bonus"]
 	raw *= 1.0 + float(rb.get(target.race, 0.0))
 	var el := element_override if element_override != "" else str(s["element"])
+	Journal.note_hit(el)
 	target.receive_hit(raw, el, _crit(), knock, float(s["crit_dmg"]))
 	var spark: Color = Data.ELEMENT_COLORS.get(el, Color.WHITE)
 	Fx.burst(target.global_position, spark, 18.0, 0.18)
@@ -437,15 +440,24 @@ func _shoot(dir: Vector2, mult: float, speed: float, life: float, size: float,
 	p.color = color
 	p.style = style
 	p.target_group = "enemies"
+	p.from_player = true
 	p.knock = 120.0
 	Fx.add_entity(p)
 	return p
+
+
+## For the hooded figure's journal: how far away the nearest enemy is when
+## you attack (or -1 if nothing's near).
+func _note_action() -> void:
+	var e := _nearest_enemy(700.0)
+	Journal.note_action(e.global_position.distance_to(global_position) if e != null else -1.0)
 
 
 # ---------------------------------------------------------------- basic attack
 
 func _basic_attack() -> void:
 	_begin_attack()
+	_note_action()
 	attack_cd = float(jinfo["atk_cd"]) / float(s["aspd"])
 	var kind := str(jinfo["attack"])
 	var reach := float(jinfo["reach"])
@@ -511,6 +523,7 @@ func use_skill(id: String, from_action: String = "") -> void:
 	sp -= cost
 	skill_cd[id] = Game.skill_cooldown(id, float(s["cd_mult"]))
 	Monster.sense_cast(self)
+	_note_action()
 	Sfx.play(str(SKILL_SOUNDS.get(id, "magic")), 0.05)
 	if id != "heal" and id != "cloak" and id != "guard" and id != "blessing":
 		_begin_attack()
@@ -960,6 +973,10 @@ func _try_roll(move: Vector2) -> void:
 	roll_dir = move.normalized() if move.length() > 0.2 else facing
 	roll_time = ROLL_TIME
 	invuln = ROLL_TIME + 0.06 + float(s.get("roll_bonus", 0.0))
+	if combat_timer > 0.0:
+		Journal.note_roll()
+	if HoodedFigure.active != null:
+		HoodedFigure.active.on_player_roll(self, global_position + roll_dir * float(s["move_speed"]) * 2.7 * ROLL_TIME)
 	if float(s.get("riposte", 0.0)) > 0.0:
 		riposte_time = ROLL_TIME + 1.5
 	swing_time = 0.0
@@ -980,6 +997,10 @@ func drink_potion() -> void:
 	if Game.boss_fight_active():
 		Game.potion_in_boss_fight = true
 	Monster.sense_potion(self)
+	if combat_timer > 0.0:
+		Journal.note_potion()
+	if HoodedFigure.active != null:
+		HoodedFigure.active.on_potion(self)
 	# 10% of max HP, but never less than the old flat 70 (so early levels don't lose out).
 	var pinfo: Dictionary = Data.item("red_potion")
 	var boost := float(Game.derived().get("potion_heal", 1.0))
@@ -992,6 +1013,15 @@ func _on_hurt(_amount: float, _crit: bool) -> void:
 	combat_timer = 5.0
 	stealth = 0.0
 	Fx.shake(6.0)
+
+
+## The hooded figure's blow would knock you out: before the tower's top, he
+## leaves you standing instead (see HoodedFigure.spare).
+func die() -> void:
+	var h := HoodedFigure.active
+	if h != null and not h.is_dead and Fx.hitter == h and h.spare(self):
+		return
+	super()
 
 
 func _on_death() -> void:

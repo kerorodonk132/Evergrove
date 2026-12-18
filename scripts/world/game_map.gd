@@ -270,6 +270,39 @@ func _spawn_tower_floor() -> void:
 			m.split_spawned.connect(_on_tower_split)
 		entities.add_child(m)
 		alive += 1
+	_maybe_spawn_hooded()
+
+
+## The hooded figure may turn up (see HoodedFigure): never in tests unless
+## a test asks for him.
+func _maybe_spawn_hooded() -> void:
+	if Game.main != null and Game.main.testing:
+		return
+	if not HoodedFigure.may_appear(tower_floor):
+		return
+	spawn_hooded()
+	Game.toast.emit("You feel watched...", Color(0.78, 0.75, 0.95))
+
+
+## He appears at the tower spot furthest from where you came in.
+func spawn_hooded() -> HoodedFigure:
+	var from: Vector2 = spawns.get("start", bounds.get_center() + Vector2(0.0, bounds.size.y * 0.4))
+	var pos := bounds.get_center() + Vector2(0.0, -170.0)
+	var best := -1.0
+	for spot in tower_spots:
+		var d := (spot as Vector2).distance_to(from)
+		if d > best:
+			best = d
+			pos = spot
+	if has_rivals():
+		# Off to the side of the Banner, not in the middle of them.
+		pos = boss_spawn + Vector2(260.0, -40.0)
+	var h := HoodedFigure.new()
+	h.setup_hooded(pos, tower_floor, tower_level)
+	h.xp_bonus = TOWER_XP_BONUS
+	entities.add_child(h)
+	Fx.burst(h.global_position, Color(0.3, 0.26, 0.4), 70.0, 0.7)
+	return h
 
 
 ## Formation around the boss spot (you come in from the south).
@@ -323,6 +356,7 @@ func _on_tower_monster_died(_m) -> void:
 	Game.tower_best = maxi(Game.tower_best, tower_floor)
 	Game.record_floor = maxi(Game.record_floor, tower_floor)
 	Game.floors_climbed += 1
+	Journal.fade()
 	Game.add_mastery(gained)
 	Game.toast.emit("Floor %d cleared! %s weapon mastery Lv %d." % [tower_floor, Game.job_name(), Game.mastery_level()], Color(0.75, 0.6, 1.0))
 	LootDrop.spawn(bounds.get_center(), "gold", "", int(50.0 * pow(float(tower_level), 0.8)))

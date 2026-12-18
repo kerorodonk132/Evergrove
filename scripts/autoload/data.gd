@@ -509,6 +509,7 @@ const ACHIEVEMENTS := [
 	{"id": "weapon_100", "name": "Weapon Bond", "desc": "Raise a job's weapon mastery to 100.", "title": "Weaponmaster", "full": true},
 	{"id": "reborn", "name": "Born Again", "desc": "Be reborn for the first time.", "title": "Reborn", "full": true},
 	{"id": "laid_to_rest", "name": "Laid to Rest", "desc": "Defeat your past self.", "title": "Laid to Rest", "full": true},
+	{"id": "not_yet", "name": "Not Yet", "desc": "Drive off the hooded figure.", "title": "Not Yet", "full": true},
 	{"id": "first_pet", "name": "A New Friend", "desc": "Tame your first pet.", "title": "Tamer"},
 	{"id": "field_boss", "name": "Big Game", "desc": "Defeat a field boss.", "title": "MVP Hunter"},
 	{"id": "bounty_hunter", "name": "Bounty Hunter", "desc": "Finish 50 bounties.", "title": "Bounty Hunter"},

@@ -7,6 +7,9 @@ var radius := 7.0
 var damage := 10.0
 var element := "neutral"
 var target_group := "player_side"
+## Fired by you (the hooded figure's journal notes your hits, and he can
+## sidestep your shots).
+var from_player := false
 var life := 2.2
 var color := Color(0.45, 0.8, 0.35)
 var spin := 0.0
@@ -33,6 +36,8 @@ var blocked_by_walls := false
 
 
 func _ready() -> void:
+	if from_player:
+		add_to_group("player_shots")
 	z_index = 20
 
 
@@ -50,7 +55,7 @@ func _physics_process(delta: float) -> void:
 	if life <= 0.0:
 		queue_free()
 		return
-	for n in get_tree().get_nodes_in_group(target_group):
+	for n in Fx.victims(get_tree(), target_group, null):
 		var e := n as Entity
 		if e == null or e.is_dead or e.invuln > 0.0:
 			continue
@@ -62,6 +67,8 @@ func _physics_process(delta: float) -> void:
 			var dmg := damage
 			dmg *= 1.0 + float(race_bonus.get(e.race, 0.0))
 			dmg *= float(race_mult.get(e.race, 1.0))
+			if from_player:
+				Journal.note_hit(element)
 			e.receive_hit(dmg, element, crit_chance, vel.normalized() * knock, crit_mult)
 			if root_secs > 0.0:
 				e.apply_slow(root_secs, 0.0)
@@ -101,6 +108,7 @@ func _chain_from(hit: Entity) -> void:
 	p.damage = damage
 	p.element = element
 	p.target_group = target_group
+	p.from_player = from_player
 	p.color = color
 	p.style = style
 	p.crit_chance = crit_chance
