@@ -1576,6 +1576,14 @@ func _hooded_video() -> void:
 	var sim := BannerSim.new()
 	sim.main = self
 	add_child(sim)
+	if "banner" in OS.get_cmdline_user_args():
+		# Banner floors with him on them too: all three sides fight.
+		sim.run_hooded_show([
+			{"job": "thief", "floor": 90, "banner": true},
+			{"job": "swordsman", "floor": 100, "banner": true},
+			{"job": "mage", "floor": 110, "banner": true},
+		], cap)
+		return
 	sim.run_hooded_show([
 		{"job": "swordsman", "floor": 100},
 		{"job": "mage", "floor": 125},

@@ -1,6 +1,6 @@
 name: Hooded figure video
 
-# Records three fights with the hooded figure (floors 100, 125 and 150) with
+# Records three Banner floors (90, 100, 110) with the hooded figure on them too, with
 # Godot's Movie Maker on a software GPU. Runs on pushes to the video branch.
 # The video goes to the "showcase-videos" branch (replaced every run).
 
@@ -39,8 +39,8 @@ jobs:
 
       - name: Record
         run: |
-          timeout 2400 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 \
-            --resolution 1280x720 --write-movie "$GITHUB_WORKSPACE/tour.avi" --fixed-fps 30 -- --hooded-video 2>&1 | tee rec.log || true
+          timeout 3000 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 \
+            --resolution 1280x720 --write-movie "$GITHUB_WORKSPACE/tour.avi" --fixed-fps 30 -- --hooded-video banner 2>&1 | tee rec.log || true
           grep -E "SCRIPT ERROR|Parse Error|ERROR:" rec.log | sort | uniq -c | head -20 || true
           grep -q "HOODED VIDEO DONE" rec.log || echo "::warning::The video did not finish."
           grep "BANNERSIM {" rec.log | cut -c1-400 || true
@@ -49,7 +49,7 @@ jobs:
       - name: Make the video
         run: |
           mkdir -p out
-          ffmpeg -y -loglevel error -i tour.avi -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -c:a aac -b:a 96k out/hooded_figure_floors_100-150.mp4
+          ffmpeg -y -loglevel error -i tour.avi -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -c:a aac -b:a 96k out/hooded_figure_vs_banner.mp4
           ls -la out
 
       - uses: actions/upload-artifact@v4

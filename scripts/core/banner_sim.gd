@@ -210,6 +210,8 @@ var _keep_journal := {}
 ## Filming: he stands between you and the exit, so kiting doesn't take you
 ## out of the floor.
 var show_mode := false
+## Filming a Banner floor with him on it too: all three sides fight.
+var three_way := false
 
 
 ## For the hooded figure's video (.github/workflows/hooded-video.yml): one
@@ -227,6 +229,32 @@ func run_hooded_show(fights: Array, caption: Label) -> void:
 		_keep_journal = _usual_habits(job)
 		var driven0 := int(Game.hooded.get("driven", 0))
 		var spared0 := int(Game.hooded.get("spared", 0))
+		three_way = bool(fd.get("banner", false))
+		if three_way:
+			time_cap = 200.0
+			caption.text = "Floor %d  -  %s  vs  the Ashen Banner  vs  the hooded figure" % [f, str(Data.job(job)["name"])]
+			await _fight(job, f, "solo")
+			var lines: Array = []
+			if main.player == null or not is_instance_valid(main.player) or main.player.is_dead:
+				lines.append("the Banner wins")
+			elif Game.rivals_alive() == 0:
+				lines.append("the Banner is beaten")
+			else:
+				lines.append("the Banner still stands")
+			if int(Game.hooded.get("driven", 0)) > driven0:
+				lines.append("he's driven off")
+			elif int(Game.hooded.get("spared", 0)) > spared0:
+				lines.append("he beat you and left you standing")
+			elif _hooded == null or not is_instance_valid(_hooded):
+				lines.append("he's gone")
+			else:
+				lines.append("he's still there")
+			caption.text = "Floor %d: %s." % [f, ", ".join(lines)]
+			if main.player != null and is_instance_valid(main.player):
+				main.player.invuln = 99999.0
+			await get_tree().create_timer(3.0).timeout
+			continue
+		time_cap = 160.0
 		caption.text = "Floor %d  -  %s  vs  the hooded figure" % [f, str(Data.job(job)["name"])]
 		await _fight(job, f, "solo")
 		if int(Game.hooded.get("driven", 0)) > driven0:
@@ -418,7 +446,12 @@ func _fight(job: String, f: int, mode: String) -> void:
 		main.map.cleared = true
 		await get_tree().physics_frame
 		_ghost = main.map.spawn_ghost({"life": 1, "floor": f, "job": job, "level": Game.level, "gold": 0})
-	if hooded_test:
+	if hooded_test and three_way:
+		# A Banner floor as it is, and he turns up beside the Banner.
+		_hooded = main.map.spawn_hooded()
+		_spared0 = int(Game.hooded.get("spared", 0))
+		_answers = _hooded.answers.duplicate()
+	elif hooded_test:
 		# Only him: clear the floor, then he turns up a little way off.
 		for n in get_tree().get_nodes_in_group("enemies"):
 			(n as Node).queue_free()
@@ -539,6 +572,13 @@ func _fight(job: String, f: int, mode: String) -> void:
 				break
 		elif ghost_test:
 			if _ghost == null or not is_instance_valid(_ghost) or _ghost.is_dead:
+				result = "won"
+				break
+		elif hooded_test and three_way:
+			# Over when the Banner is beaten and he's gone (driven off, or he
+			# beat you and left).
+			var he_gone := _hooded == null or not is_instance_valid(_hooded) or _hooded.is_dead
+			if Game.rivals_alive() == 0 and he_gone:
 				result = "won"
 				break
 		elif hooded_test:
