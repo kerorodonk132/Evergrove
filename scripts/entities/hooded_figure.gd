@@ -22,8 +22,13 @@ extends Rival
 ## He has mastered every job, and fights with a skill from each, always with
 ## a warning on the ground first: Whirl Strike (Swordsman) when you're close,
 ## Thunderstorm (Mage), Arrow Rain (Archer), Holy Light (Acolyte), and Cloak
-## into a Backstab (Thief). He presses hard, and below half his HP he goes
-## berserk like the bosses do.
+## into a Backstab (Thief). He picks his moments (_pick_skill): a beam when
+## his ice has frozen you or you're mid-swing, area skills when you've no
+## stamina left to roll, Cloak round your guard or when he's losing the
+## exchange, and your path cut off when you run. He saves those skills for
+## you; monsters only get his Whirl Strike.
+##
+## Nothing knocks him back, and every one of his blows knocks you back.
 ##
 ## Before floor 201 he can't be beaten for good: at FLEE_AT of his HP he
 ## vanishes ("Not yet.") and leaves XP and maybe the biome's rare card. If his
@@ -78,6 +83,9 @@ const SKILL_CD := {"whirl": 6.0, "storm": 8.0, "rain": 9.0, "holy": 4.5, "cloak"
 const SKILL_GAP := 1.6
 const SKILL_COLOR := Color(0.8, 0.7, 1.0)
 var _back_spot := Vector2.ZERO
+## Damage he's taken lately (fades over a couple of seconds): when it's a lot,
+## he's losing the exchange and slips away behind you.
+var _recent_dmg := 0.0
 var _sidestep_cd := 0.0
 const SIDESTEP_CHANCE := 0.35
 
@@ -189,7 +197,8 @@ func _player_target() -> bool:
 func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
 	if resist_el != "" and attack_element == resist_el:
 		raw *= lerpf(1.0, RESIST, knows("element"))
-	return super(raw, attack_element, crit_chance, knock * 0.6, crit_mult)
+	# Nothing pushes him around.
+	return super(raw, attack_element, crit_chance, Vector2.ZERO, crit_mult)
 
 
 func _on_hurt(_amount: float, _crit: bool) -> void:
@@ -197,9 +206,7 @@ func _on_hurt(_amount: float, _crit: bool) -> void:
 	if not final and not _left and hp > 0.0 and hp <= max_hp * FLEE_AT:
 		_driven_off()
 		return
-	if not berserk and hp > 0.0 and hp <= max_hp * 0.5:
-		go_berserk()
-		_speak("Enough.")
+	_recent_dmg += _amount
 
 
 func _on_death() -> void:
@@ -218,7 +225,7 @@ func on_potion(drinker: Entity) -> void:
 	if not (drinker is Player) or drinker.global_position.distance_to(global_position) > 520.0:
 		return
 	potion_cd = lerpf(9.0, 5.0, knows("potions"))
-	var t := Fx.telegraph_circle(drinker.global_position, 70.0, 0.55, _hit(0.6), "shadow", "player_side", self)
+	var t := _kb(Fx.telegraph_circle(drinker.global_position, 70.0, 0.55, _hit(0.6), "shadow", "player_side", self))
 	if t != null:
 		t.color = Color(0.6, 0.45, 0.95)
 		t.stun_secs = 0.3
@@ -232,11 +239,21 @@ func on_player_roll(p: Player, land: Vector2) -> void:
 	if target != p or p.global_position.distance_to(global_position) > 480.0:
 		return
 	_roll_cd = lerpf(8.0, 4.5, knows("rolls"))
-	var t := Fx.telegraph_circle(land, 56.0, Player.ROLL_TIME + 0.32, _hit(0.5), "shadow", "player_side", self)
+	var t := _kb(Fx.telegraph_circle(land, 56.0, Player.ROLL_TIME + 0.32, _hit(0.5), "shadow", "player_side", self))
 	if t != null:
 		t.color = Color(0.6, 0.45, 0.95)
 	if randf() < 0.35:
 		_speak("Predictable.")
+
+
+## Every one of his blows knocks back whoever it hits (the heavy ones more).
+const KNOCK := 300.0
+
+
+func _kb(t: Telegraph) -> Telegraph:
+	if t != null:
+		t.knock = maxf(t.knock, KNOCK)
+	return t
 
 
 func _speak(text: String) -> void:
@@ -271,6 +288,7 @@ func _ai_custom(delta: float) -> void:
 	_knife_cd = maxf(0.0, _knife_cd - delta)
 	_sidestep_cd = maxf(0.0, _sidestep_cd - delta)
 	_skill_gap = maxf(0.0, _skill_gap - delta)
+	_recent_dmg = maxf(0.0, _recent_dmg - max_hp * 0.06 * delta)
 	for k in _cds.keys():
 		_cds[k] = maxf(0.0, float(_cds[k]) - delta)
 	modulate.a = 0.22 if stealth > 0.0 else 1.0
@@ -399,7 +417,7 @@ func _act() -> void:
 				stabs_left -= 1
 				state_time = 0.0
 				swing_t = 0.2
-				Fx.telegraph_circle(global_position + face * 26.0, 40.0, 0.3, _hit(0.35), "neutral", "player_side", self)
+				_kb(Fx.telegraph_circle(global_position + face * 26.0, 40.0, 0.3, _hit(0.35), "neutral", "player_side", self))
 			elif stabs_left <= 0 and state_time >= 0.35:
 				attack_cd = 1.0
 				_enter("recover")
@@ -431,7 +449,7 @@ func _act() -> void:
 		_walk_toward(target.global_position - dir * (_reach() - 6.0), speed)
 	if attack_cd > 0.0:
 		return
-	if _skill_gap <= 0.0 and _use_skill(dist, dir):
+	if _use_skill(dist, dir):
 		return
 	# Up close: a slash, every third one a lunge. Pushes you away if he'd
 	# rather keep his distance.
@@ -440,17 +458,17 @@ func _act() -> void:
 		if _keeps_away():
 			wind_kind = "slash"
 			wind_len = 0.4
-			var push := Fx.telegraph_circle(global_position + face * 30.0, 62.0, wind_len, _hit(0.5), "neutral", "player_side", self)
-			push.knock = 460.0
+			var push := _kb(Fx.telegraph_circle(global_position + face * 30.0, 62.0, wind_len, _hit(0.5), "neutral", "player_side", self))
+			push.knock = 480.0
 		elif combo % 3 == 0:
 			wind_kind = "lunge"
 			wind_len = 0.55
-			var t := Fx.telegraph_line(global_position, face, 160.0, 40.0, wind_len, _hit(0.8), "neutral", "player_side", self)
-			t.knock = 300.0
+			var t := _kb(Fx.telegraph_line(global_position, face, 160.0, 40.0, wind_len, _hit(0.8), "neutral", "player_side", self))
+			t.knock = 380.0
 		else:
 			wind_kind = "slash"
 			wind_len = 0.45
-			Fx.telegraph_circle(global_position + face * 34.0, 58.0, wind_len, _hit(0.55), "neutral", "player_side", self)
+			_kb(Fx.telegraph_circle(global_position + face * 34.0, 58.0, wind_len, _hit(0.55), "neutral", "player_side", self))
 		attack_cd = 1.05
 		_enter("windup")
 		return
@@ -459,16 +477,16 @@ func _act() -> void:
 		ability_cd = lerpf(3.5, 2.5, knows("far")) if _player_target() else 3.5
 		dive_dir = dir
 		wind_len = 0.5
-		var line := Fx.telegraph_line(global_position, dive_dir, minf(dist + 70.0, 300.0), 44.0, wind_len + 0.12, _hit(0.75), "neutral", "player_side", self)
+		var line := _kb(Fx.telegraph_line(global_position, dive_dir, minf(dist + 70.0, 300.0), 44.0, wind_len + 0.12, _hit(0.75), "neutral", "player_side", self))
 		line.color = Color(0.6, 0.45, 0.95)
-		line.knock = 260.0
+		line.knock = 340.0
 		attack_cd = 0.8
 		_enter("flash")
 		return
 	# Further away: a freezing circle where you're heading.
 	if ability2_cd <= 0.0 and dist >= 160.0 and dist < 480.0:
 		ability2_cd = 4.0 if _keeps_away() else 5.5
-		var f := Fx.telegraph_circle(_aim_point(1.0, 0.0), 80.0, 1.0, _hit(0.45), "water", "player_side", self)
+		var f := _kb(Fx.telegraph_circle(_aim_point(1.0, 0.0), 80.0, 1.0, _hit(0.45), "water", "player_side", self))
 		f.color = Color(0.55, 0.85, 1.0)
 		f.stun_secs = 0.8
 		attack_cd = 0.9
@@ -479,7 +497,7 @@ func _act() -> void:
 	# then when you're keeping yours.
 	if _knife_cd <= 0.0 and dist < 460.0 and (_keeps_away() or dist > 200.0):
 		_knife_cd = 2.0 if _keeps_away() else 2.4
-		var k := Fx.telegraph_line(global_position, dir, 420.0, 20.0, 0.6, _hit(0.4), "neutral", "player_side", self)
+		var k := _kb(Fx.telegraph_line(global_position, dir, 420.0, 20.0, 0.6, _hit(0.4), "neutral", "player_side", self))
 		k.color = Color(0.6, 0.45, 0.95)
 		attack_cd = 0.7
 		wait_time = 0.3
@@ -488,19 +506,9 @@ func _act() -> void:
 
 # ---------------------------------------------------------------- skills
 
-## One skill from each job, picked for the distance. Returns true if used.
+## One skill from each job, used when it counts. Returns true if used.
 func _use_skill(dist: float, dir: Vector2) -> bool:
-	var pick := ""
-	if dist < 120.0 and _ready_skill("whirl"):
-		pick = "whirl"
-	elif dist > 170.0 and dist < 520.0 and _ready_skill("cloak"):
-		pick = "cloak"
-	elif dist > 120.0 and dist < 480.0 and _ready_skill("storm"):
-		pick = "storm"
-	elif dist > 150.0 and dist < 480.0 and _ready_skill("rain"):
-		pick = "rain"
-	elif dist > 120.0 and dist < 440.0 and _ready_skill("holy"):
-		pick = "holy"
+	var pick := _pick_skill(dist)
 	if pick == "":
 		return false
 	_cds[pick] = float(SKILL_CD[pick])
@@ -510,30 +518,33 @@ func _use_skill(dist: float, dir: Vector2) -> bool:
 			_call_out("Whirl Strike!")
 			wind_kind = "whirl"
 			wind_len = 0.5
-			var w := Fx.telegraph_circle(global_position, 95.0, wind_len, _hit(0.75), "neutral", "player_side", self)
-			w.knock = 380.0
+			var w := _kb(Fx.telegraph_circle(global_position, 95.0, wind_len, _hit(0.75), "neutral", "player_side", self))
+			w.knock = 420.0
 			attack_cd = 0.9
 			_enter("windup")
 		"storm":
 			_call_out("Thunderstorm!")
 			var at := _aim_point(0.9, 0.0)
 			var spots := [at, at + dir.orthogonal() * 70.0, at - dir.orthogonal() * 70.0]
+			if target.velocity.length() > 60.0:
+				# You're on the move: the strikes land along your path.
+				spots = [_aim_point(0.6, 0.0), _aim_point(1.0, 0.0), _aim_point(1.4, 0.0)]
 			for i in spots.size():
-				var s := Fx.telegraph_circle(spots[i], 58.0, 0.8 + 0.2 * float(i), _hit(0.45), "wind", "player_side", self)
+				var s := _kb(Fx.telegraph_circle(spots[i], 58.0, 0.8 + 0.2 * float(i), _hit(0.45), "wind", "player_side", self))
 				s.color = Color(0.75, 0.9, 1.0)
 			attack_cd = 0.8
 			wait_time = 0.45
 			_enter("cast")
 		"rain":
 			_call_out("Arrow Rain!")
-			var r := Fx.telegraph_circle(_aim_point(1.1, 0.0), 115.0, 1.1, _hit(0.7), "neutral", "player_side", self)
+			var r := _kb(Fx.telegraph_circle(_aim_point(1.1, 0.0), 115.0, 1.1, _hit(0.7), "neutral", "player_side", self))
 			r.color = Color(0.95, 0.85, 0.55)
 			attack_cd = 0.8
 			wait_time = 0.4
 			_enter("cast")
 		"holy":
 			_call_out("Holy Light!")
-			var h := Fx.telegraph_line(global_position, dir, 440.0, 28.0, 0.5, _hit(0.65), "holy", "player_side", self)
+			var h := _kb(Fx.telegraph_line(global_position, dir, 440.0, 28.0, 0.5, _hit(0.65), "holy", "player_side", self))
 			h.color = Color(1.0, 0.95, 0.6)
 			attack_cd = 0.6
 			wait_time = 0.3
@@ -544,6 +555,64 @@ func _use_skill(dist: float, dir: Vector2) -> bool:
 			attack_cd = 1.2
 			_enter("cloak")
 	return true
+
+
+## Which skill, if any, and when. Some moments are worth breaking the usual
+## gap between skills for; otherwise he waits for it.
+func _pick_skill(dist: float) -> String:
+	var gap_ok := _skill_gap <= 0.0
+	if _ready_skill("whirl") and gap_ok and (_foes_near(110.0) >= 2 or (dist < 110.0 and _player_target())):
+		return "whirl"
+	if not _player_target():
+		return ""
+	var p := target as Player
+	# His ice has frozen you: a beam before you thaw.
+	if p.stun > 0.35 and dist < 440.0 and _ready_skill("holy"):
+		_maybe_speak("Hold still.")
+		return "holy"
+	# No stamina left to roll: rain on you (you can still walk out).
+	if p.stamina < float(p.s.get("dodge_cost", 25.0)) and dist < 480.0:
+		for k in ["rain", "storm"]:
+			if _ready_skill(k):
+				_maybe_speak("Out of breath?")
+				return k
+	if not gap_ok:
+		return ""
+	# Guarding: around it. Losing the exchange: away, and back from behind.
+	if _ready_skill("cloak") and dist < 520.0 and (p.guard_time > 0.0 or _recent_dmg > max_hp * 0.12):
+		return "cloak"
+	# Mid-swing, charging or healing: a quick beam to punish it.
+	if (p.swing_time > 0.08 or p.charge_time > 0.0 or p.heal_time > 0.0) and dist > 110.0 and dist < 440.0 and _ready_skill("holy"):
+		return "holy"
+	# Running or keeping away: cut off your path.
+	var away := p.velocity.length() > 60.0 and p.velocity.dot(p.global_position - global_position) > 0.0
+	if away and dist > 160.0 and dist < 480.0:
+		for k in ["rain", "storm"]:
+			if _ready_skill(k):
+				_maybe_speak("Running?")
+				return k
+		if dist > 300.0 and _ready_skill("cloak"):
+			return "cloak"
+	# Otherwise, keep up the pressure.
+	if dist > 120.0 and dist < 480.0 and _ready_skill("storm"):
+		return "storm"
+	if dist > 120.0 and dist < 440.0 and _ready_skill("holy"):
+		return "holy"
+	return ""
+
+
+func _foes_near(r: float) -> int:
+	var n := 0
+	for f in foes():
+		var e := f as Entity
+		if e != null and not e.is_dead and e.global_position.distance_to(global_position) < r:
+			n += 1
+	return n
+
+
+func _maybe_speak(text: String) -> void:
+	if randf() < 0.4:
+		_speak(text)
 
 
 func _ready_skill(id: String) -> bool:
@@ -577,7 +646,7 @@ func _cloak_step() -> void:
 	face = (target.global_position - global_position).normalized()
 	_call_out("Backstab!")
 	_speak("Behind you.")
-	var t := Fx.telegraph_circle(target.global_position, 50.0, 0.45, _hit(0.95), "shadow", "player_side", self)
+	var t := _kb(Fx.telegraph_circle(target.global_position, 50.0, 0.45, _hit(0.95), "shadow", "player_side", self))
 	t.color = Color(0.6, 0.45, 0.95)
 	wind_kind = "stab"
 	wind_len = 0.45
@@ -695,7 +764,6 @@ func _draw() -> void:
 	DrawUtil.ellipse(self, head + Vector2(-2.6 + ex, 2.0), 1.3, 1.0, eye)
 	DrawUtil.ellipse(self, head + Vector2(2.6 + ex, 2.0), 1.3, 1.0, eye)
 	draw_status_effects()
-	draw_berserk_aura()
 	if state == "flash":
 		var g := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.05)
 		draw_circle(Vector2(0.0, -2.0), 22.0, Color(0.6, 0.45, 0.95, 0.15 + 0.15 * g))

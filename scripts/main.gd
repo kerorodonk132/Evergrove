@@ -2147,6 +2147,9 @@ func _smoke_hooded() -> void:
 	before = h.hp
 	h.receive_hit(100.0, "neutral", 0.0, Vector2.ZERO)
 	print("SMOKE: hooded fire resisted ", fire_cut < before - h.hp)
+	var kv := h.knock_velocity
+	h.receive_hit(10.0, "neutral", 0.0, Vector2(600.0, 0.0))
+	print("SMOKE: hooded not knocked back ", h.knock_velocity == kv)
 	if is_instance_valid(m):
 		m.queue_free()
 	# He comes for you, says what he's learned, answers a potion.
@@ -2183,6 +2186,21 @@ func _smoke_hooded() -> void:
 		if used.size() >= 2 or not is_instance_valid(h):
 			break
 	print("SMOKE: hooded skills used ", used)
+	# Out of stamina: he rains on you, even straight after another skill.
+	h._cds["rain"] = 0.0
+	h._skill_gap = 1.0
+	h.attack_cd = 0.0
+	h._enter("idle")
+	player.stamina = 0.0
+	var rained := false
+	for i in 30:
+		await get_tree().physics_frame
+		player.stamina = 0.0
+		if float(h._cds["rain"]) > 0.0 or float(h._cds["storm"]) > float(HoodedFigure.SKILL_CD["storm"]) - 0.05:
+			rained = true
+			break
+	player.stamina = player.max_stamina
+	print("SMOKE: hooded punishes no stamina ", rained)
 	# His blow would knock you out: 1 HP, gold taken, he's gone.
 	player.invuln = 0.0
 	player.hp = 5.0
@@ -2198,10 +2216,6 @@ func _smoke_hooded() -> void:
 	await get_tree().physics_frame
 	var xp0 := Game.xp
 	var lvl0 := Game.level
-	# Below half: berserk.
-	h2.hp = h2.max_hp * 0.52
-	h2.receive_hit(h2.max_hp * 0.04 / (1.4 * maxf(0.01, 1.0 - h2.gear_cut)), "neutral", 1.0, Vector2.ZERO)
-	print("SMOKE: hooded berserk below half ", h2.berserk)
 	# A critical hit ignores defense: from 27% down to about 23%.
 	h2.hp = h2.max_hp * 0.27
 	h2.receive_hit(h2.max_hp * 0.04 / (1.4 * maxf(0.01, 1.0 - h2.gear_cut)), "neutral", 1.0, Vector2.ZERO)
