@@ -1566,11 +1566,13 @@ func _hooded_video() -> void:
 	layer.layer = 50
 	add_child(layer)
 	var cap := Label.new()
-	cap.position = Vector2(24.0, 24.0)
-	cap.add_theme_font_size_override("font_size", 26)
+	cap.position = Vector2(24.0, 672.0)
+	cap.add_theme_font_size_override("font_size", 24)
 	cap.add_theme_color_override("font_outline_color", Color.BLACK)
 	cap.add_theme_constant_override("outline_size", 8)
 	layer.add_child(cap)
+	# The bot plays through the touch controls: keep them off the picture.
+	touch.modulate.a = 0.0
 	var sim := BannerSim.new()
 	sim.main = self
 	add_child(sim)
