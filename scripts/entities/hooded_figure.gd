@@ -394,8 +394,10 @@ func _act() -> void:
 	var dist := to.length()
 	var dir := to.normalized() if dist > 1.0 else face
 	if _keeps_away():
+		# Backing away is slower than chasing, so you can still catch him; the
+		# stronger your habit, the better he is at it.
 		if dist < 230.0:
-			velocity = -dir * speed
+			velocity = -dir * speed * lerpf(0.55, 0.75, knows("close"))
 		elif dist > 310.0:
 			velocity = dir * speed
 		else:

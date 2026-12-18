@@ -24,7 +24,7 @@ const MIN_FIGHT := 90.0
 ## A habit has to score at least this to get an answer.
 const THRESHOLD := 0.5
 ## Fighting from further away than FAR (or closer than CLOSE) on average.
-const FAR := 190.0
+const FAR := 150.0
 const CLOSE := 110.0
 ## A few rolls or potions per minute are normal; these many are a habit.
 const ROLLS_PER_MIN := 7.0
@@ -150,7 +150,7 @@ static func scores() -> Dictionary:
 			# Range answers score a little lower: nearly everyone has one, and
 			# the rarer habits make better answers.
 			if avg > FAR:
-				out["far"] = clampf(0.5 + (avg - FAR) / 200.0, 0.5, 0.8)
+				out["far"] = clampf(0.5 + (avg - FAR) / 150.0, 0.5, 0.8)
 			elif avg < CLOSE:
 				out["close"] = clampf(0.5 + (CLOSE - avg) / 150.0, 0.5, 0.8)
 		var share := float(j.get("area", 0.0)) / actions
