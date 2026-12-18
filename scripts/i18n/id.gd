@@ -850,6 +850,8 @@ const TEXT := {
 	"The hooded figure falls. For a moment, the face under the hood is yours.": "Sosok bertudung itu tumbang. Sesaat, wajah di balik tudung itu adalah wajahmu.",
 	"The hooded figure takes %d gold and leaves you standing.": "Sosok bertudung itu mengambil %d gold dan membiarkanmu tetap berdiri.",
 	"Drive off the hooded figure.": "Usir sosok bertudung itu.",
-	"Enough.": "Cukup.",
 	"Behind you.": "Di belakangmu.",
+	"Hold still.": "Diam di situ.",
+	"Out of breath?": "Kehabisan napas?",
+	"Running?": "Mau lari?",
 }
