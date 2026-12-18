@@ -207,6 +207,9 @@ func run_hooded(jobs: Array, from: int, to: int, count: int, step: int = 25) -> 
 
 
 var _keep_journal := {}
+## Filming: he stands between you and the exit, so kiting doesn't take you
+## out of the floor.
+var show_mode := false
 
 
 ## For the hooded figure's video (.github/workflows/hooded-video.yml): one
@@ -214,7 +217,8 @@ var _keep_journal := {}
 ## habits that job usually shows by then.
 func run_hooded_show(fights: Array, caption: Label) -> void:
 	hooded_test = true
-	time_cap = 100.0
+	show_mode = true
+	time_cap = 160.0
 	for fd in fights:
 		var job := str(fd["job"])
 		var f := int(fd["floor"])
@@ -425,6 +429,9 @@ func _fight(job: String, f: int, mode: String) -> void:
 		main.player.global_position = main.map.bounds.get_center() + Vector2(0.0, 120.0)
 		_hooded = main.map.spawn_hooded()
 		_hooded.global_position = main.player.global_position + Vector2(0.0, -340.0)
+		if show_mode:
+			main.player.global_position = main.map.bounds.get_center() + Vector2(0.0, -80.0)
+			_hooded.global_position = main.player.global_position + Vector2(0.0, 300.0)
 		_spared0 = int(Game.hooded.get("spared", 0))
 		_answers = _hooded.answers.duplicate()
 	var p: Player = main.player
