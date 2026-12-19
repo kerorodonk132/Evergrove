@@ -828,8 +828,9 @@ func show_watcher() -> HoodedWatcher:
 	if player == null or not is_instance_valid(player):
 		return null
 	var w := HoodedWatcher.new()
+	# Level with you, to one side: clear of the HUD panels at the top.
 	var side := 1.0 if randf() < 0.5 else -1.0
-	w.position = player.global_position + Vector2(230.0 * side, -100.0)
+	w.position = player.global_position + Vector2(240.0 * side, 30.0)
 	if not Fx.add_entity(w):
 		return null
 	Game.toast.emit("Someone in a hood was watching the fight.", Color(0.78, 0.75, 0.95))
@@ -2706,7 +2707,7 @@ func _smoke_review() -> void:
 	print("SMOKE: review status formulas ", bad)
 	# Standing inside a monster pushes you out.
 	target.global_position = player.global_position + Vector2(3.0, 0.0)
-	var push := player.body_push()
+	var push := player.body_push(Vector2.ZERO)
 	print("SMOKE: review body push ", snappedf(push.length(), 1.0), " away ", push.x < 0.0)
 	target.queue_free()
 	print("SMOKE: review banner retry ", [GameMap.banner_retry_floor(10), GameMap.banner_retry_floor(30), GameMap.banner_retry_floor(200)])

@@ -186,7 +186,7 @@ func _physics_process(delta: float) -> void:
 		if move.length() > 0.2:
 			facing = move.normalized()
 		_handle_actions(move)
-		velocity += body_push()
+		velocity = body_push(velocity)
 	move_with_knockback(delta)
 	if velocity.length() > 20.0:
 		walk_phase += delta * 12.0
@@ -406,25 +406,34 @@ func _hit_circle(r: float, mult: float, knock_force: float, element_override: St
 
 ## Monsters don't block you (so you never get stuck in a crowd), but you
 ## can't stand inside one either: the deeper you are in a monster's body,
-## the harder it pushes you out (rolling goes straight through).
+## the harder it pushes you out, and you can't walk into a big one (a boss)
+## at all. Rolling goes straight through (this isn't called mid-roll).
 const BODY_PUSH := 640.0
+## Monsters at least this big are solid to walk into.
+const SOLID_RADIUS := 24.0
 
 
-func body_push() -> Vector2:
+## [param vel] with the pushes added (and, for big monsters, without the
+## part that walks into them).
+func body_push(vel: Vector2) -> Vector2:
 	var push := Vector2.ZERO
 	for n in get_tree().get_nodes_in_group("enemies"):
 		var e := n as Entity
 		if e == null or e.is_dead or e.collision_layer == 0 or e.stealth > 0.0:
 			continue
-		var gap := e.radius + radius * 0.5
+		var gap := e.radius * 1.15 + radius * 0.6
 		var off := global_position - e.global_position
 		var d2 := off.length_squared()
 		if d2 >= gap * gap:
 			continue
 		var d := sqrt(d2)
 		var dir := off / d if d > 0.5 else -facing
+		if e.radius >= SOLID_RADIUS:
+			var inward := -vel.dot(dir)
+			if inward > 0.0:
+				vel += dir * inward
 		push += dir * (1.0 - d / gap) * BODY_PUSH
-	return push
+	return vel + push
 
 
 func _hit_feel(hits: int, is_skill: bool) -> void:

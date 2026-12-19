@@ -19,7 +19,7 @@ var _texts: Array = []
 ## At most this many damage numbers at once: the oldest go first.
 const MAX_NUMBERS := 10
 ## Hits on the same target this close together share one number.
-const MERGE_TIME := 0.3
+const MERGE_TIME := 0.45
 const CRIT_FEEL_GAP := 300
 var _last_crit_feel := -100000
 
@@ -124,10 +124,18 @@ func number(pos: Vector2, amount: float, crit: bool, color: Color, target: Objec
 	if id != 0:
 		for n in _numbers:
 			var ft := n as FloatText
-			if ft.owner_id == id and ft.crit == crit and ft.age < MERGE_TIME:
+			if ft.owner_id == id and ft.age < MERGE_TIME:
+				# A critical hit in the mix shows the total as critical.
 				var total := ft.amount + amount
-				ft.merge(pos, amount, _number_text(total, crit), _number_size(total, crit))
+				ft.crit = ft.crit or crit
+				ft.color = Color(1.0, 0.85, 0.2) if ft.crit else ft.color
+				ft.merge(pos, amount, _number_text(total, ft.crit), _number_size(total, ft.crit))
 				return
+	# Don't land on top of a number that's still rising there.
+	for n in _numbers:
+		var other := n as FloatText
+		if other.age < 0.6 and absf(other.position.x - pos.x) < 60.0 and absf(other.position.y - pos.y) < 22.0:
+			pos.y = other.position.y - 22.0
 	while _numbers.size() >= MAX_NUMBERS:
 		var old = _numbers.pop_front()
 		if is_instance_valid(old):

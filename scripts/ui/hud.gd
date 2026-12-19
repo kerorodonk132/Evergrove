@@ -85,6 +85,8 @@ func _monster_behind_panels() -> bool:
 	var party := _party_rect()
 	if party.size.y > 0.0:
 		rects.append(party.grow(16.0))
+	if quest_text != "":
+		rects.append(_quest_rect().grow(16.0))
 	for n in get_tree().get_nodes_in_group("enemies"):
 		var e := n as Node2D
 		if e == null or not e.visible:
@@ -94,6 +96,10 @@ func _monster_behind_panels() -> bool:
 			if r.has_point(p):
 				return true
 	return false
+
+
+func _quest_rect() -> Rect2:
+	return Rect2(size.x - 346.0, 14.0, 330.0, 54.0)
 
 
 func _status_rect() -> Rect2:
@@ -319,13 +325,13 @@ func _draw_party() -> void:
 func _draw_quest() -> void:
 	if quest_text == "":
 		return
-	var w := 330.0
-	var x := size.x - w - 16.0
-	if Game.use_touch:
-		x = size.x - w - 16.0
-	_panel(Rect2(x, 14.0, w, 54.0))
+	var qr := _quest_rect()
+	var x := qr.position.x
+	_alpha = _fade
+	_panel(qr)
 	_text(Vector2(x + 12.0, 34.0), "Quest", 13, Ui.ACCENT)
 	_text(Vector2(x + 12.0, 56.0), quest_text, 14, Ui.TEXT)
+	_alpha = 1.0
 
 
 func _draw_toasts() -> void:
