@@ -91,6 +91,41 @@ static func pop(c: Control) -> void:
 	c.create_tween().tween_property(c, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## A sheet of parchment (talk windows, shops): old paper with a brown edge
+## and a soft shadow under it.
+static func page_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PAGE
+	sb.set_corner_radius_all(14)
+	sb.set_border_width_all(3)
+	sb.border_color = Color(0.55, 0.38, 0.2)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.4)
+	sb.shadow_size = 12
+	sb.shadow_offset = Vector2(0.0, 5.0)
+	sb.content_margin_left = 24.0
+	sb.content_margin_right = 24.0
+	sb.content_margin_top = 18.0
+	sb.content_margin_bottom = 20.0
+	return sb
+
+
+## A wooden name plaque with gold trim (who's talking, or the shop's name).
+static func plaque_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = WOOD
+	sb.set_corner_radius_all(9)
+	sb.set_border_width_all(2)
+	sb.border_color = GOLD
+	sb.shadow_color = Color(0.12, 0.07, 0.03, 0.5)
+	sb.shadow_size = 1
+	sb.shadow_offset = Vector2(0.0, 3.0)
+	sb.content_margin_left = 16.0
+	sb.content_margin_right = 16.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 5.0
+	return sb
+
+
 ## A slightly darker card on the parchment page (gold-edged when it matters).
 static func card_style(gold: bool = false) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()

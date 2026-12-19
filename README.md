@@ -182,6 +182,9 @@ tab is written on a parchment page (the Bag sits on a leather inset), and the bo
 the pages slide in. The Status tab is a character sheet: a level medallion, an XP bar, a card per
 stat with its own colour, and your totals counting up. Buttons everywhere are carved wood that
 squash when you press them.
+Talk windows (townsfolk, the shop, Gaspar's forge, the Job Guild, warnings) are sheets of parchment
+with the speaker's name on a wooden plaque; they pop up and their words write themselves in (tap to
+show it all at once).
 
 At most two messages show at once; the rest wait their turn, and a repeated message counts up
 ("x3") instead of stacking. Quick hits on one target add up into one damage number, big numbers are
