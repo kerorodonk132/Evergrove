@@ -2693,6 +2693,8 @@ func _smoke_hazards() -> void:
 	await _wait(1.3)
 	var took := 1.0 - player.hp / player.max_hp
 	player.hp = player.max_hp
+	player.global_position = here
+	player.knock_velocity = Vector2.ZERO
 	var rock2 := Hazard.new()
 	rock2.kind = "strike"
 	rock2.position = here
@@ -2702,6 +2704,8 @@ func _smoke_hazards() -> void:
 	await _wait(0.6)
 	print("SMOKE: hazard rock took ", snappedf(took, 0.01), " rolled through ", is_equal_approx(player.hp, player.max_hp), " banner steps away ", steer.x > 0.0)
 	# Lava: erupts along the crack.
+	player.global_position = here
+	player.knock_velocity = Vector2.ZERO
 	player.invuln = 0.0
 	player.hp = player.max_hp
 	var lava := Hazard.new()
@@ -2716,6 +2720,8 @@ func _smoke_hazards() -> void:
 	print("SMOKE: hazard lava took ", snappedf(1.0 - player.hp / player.max_hp, 0.01))
 	lava.queue_free()
 	# Deep water: slower, and no rolling.
+	player.global_position = here
+	player.knock_velocity = Vector2.ZERO
 	player.hp = player.max_hp
 	var pool := Hazard.new()
 	pool.kind = "water"

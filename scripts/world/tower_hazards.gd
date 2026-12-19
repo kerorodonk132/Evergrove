@@ -77,8 +77,10 @@ static func _keep_clear(m: GameMap) -> Array:
 	var keep: Array = [[START, 170.0], [EXIT, 110.0]]
 	for r in [Vector2(650.0, 540.0), Vector2(460.0, 560.0), Vector2(840.0, 560.0)]:
 		keep.append([r, 60.0])
+	# Monsters' spots only keep the hazard's own body off them (a mushroom or
+	# a pool's middle); its reach may cover them.
 	for spot in m.tower_spots:
-		keep.append([spot, 36.0])
+		keep.append([spot, 36.0, true])
 	if m.tower_floor % 10 == 0:
 		keep.append([m.boss_spawn, 90.0])
 		for off in GameMap.RIVAL_SPOTS.values():
@@ -93,7 +95,8 @@ static func _free(p: Vector2, keep: Array, r: float) -> bool:
 	if not AREA.has_point(p):
 		return false
 	for k in keep:
-		if p.distance_to(k[0]) < float(k[1]) + r:
+		var reach := minf(r, 30.0) if (k as Array).size() > 2 else r
+		if p.distance_to(k[0]) < float(k[1]) + reach:
 			return false
 	return true
 
