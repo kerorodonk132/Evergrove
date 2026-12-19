@@ -7,7 +7,7 @@ name: Review screenshots
 on:
   workflow_dispatch:
   push:
-    branches: ["polish/review-fixes", "feature/tower-hazards"]
+    branches: ["polish/review-fixes", "feature/tower-hazards", "feature/storybook-menu"]
 
 env:
   GODOT_VERSION: 4.7.2
@@ -43,6 +43,7 @@ jobs:
           mkdir -p out
           MODE=--review-shots
           if [ "$GITHUB_REF_NAME" = "feature/tower-hazards" ]; then MODE=--hazard-shots; fi
+          if [ "$GITHUB_REF_NAME" = "feature/storybook-menu" ]; then MODE=--menu-shots; fi
           timeout 400 xvfb-run -a -s "-screen 0 1600x720x24" ./godot --path . --rendering-driver opengl3 \
             --audio-driver Dummy --resolution 1600x720 -- $MODE "dir=$GITHUB_WORKSPACE/out" 2>&1 \
             | grep -E "REVIEW|SCRIPT ERROR|ERROR" || true

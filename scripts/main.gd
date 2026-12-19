@@ -143,6 +143,8 @@ func _ready() -> void:
 		_review_shots()
 	elif "--hazard-shots" in OS.get_cmdline_user_args():
 		_hazard_shots()
+	elif "--menu-shots" in OS.get_cmdline_user_args():
+		_menu_shots()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -2802,6 +2804,57 @@ func _smoke_perfect() -> void:
 	await _wait(0.3)
 	print("SMOKE: perfect dodge on a hazard ", Player.perfect_dodges == before + 1, " unhurt ", is_equal_approx(player.hp, player.max_hp))
 	await _wait(0.8)
+
+
+## Screenshots of every menu tab (and the Status tab in Bahasa Indonesia,
+## and mid-way through opening): "--menu-shots dir=<folder>".
+func _menu_shots() -> void:
+	_rv_dir = "/tmp/menu"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("dir="):
+			_rv_dir = str(a).substr(4)
+	DirAccess.make_dir_recursive_absolute(_rv_dir)
+	await _wait(1.0)
+	Game.delete_save()
+	Game.new_game()
+	Game.use_touch = true
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.change_job("mage")
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	Game.level = 34
+	Game.stat_points = 12
+	Game.gold = 4820
+	for f in Game.FEATURES.keys():
+		Game.features[f] = f == "party"
+	await change_map("town", "start")
+	dialog.close()
+	recruit("brann")
+	recruit("sena")
+	await _wait(1.0)
+	open_menu()
+	await get_tree().process_frame
+	await _rv_shot("menu_00_opening")
+	await _wait(0.6)
+	for t in ["status", "skills", "party", "equip", "cards", "settings", "help"]:
+		menu._set_tab(t)
+		await _wait(0.5)
+		await _rv_shot("menu_%s" % t)
+	menu._set_tab("status")
+	Game.raise_stat("int", 10)
+	await _wait(0.12)
+	await _rv_shot("menu_status_raised")
+	close_menu()
+	Settings.language = "id"
+	Lang.apply("id")
+	open_menu()
+	await _wait(0.7)
+	await _rv_shot("menu_status_id")
+	print("REVIEW DONE")
+	get_tree().quit(0)
 
 
 ## Screenshots of each demo biome's hazards: "--hazard-shots dir=<folder>".

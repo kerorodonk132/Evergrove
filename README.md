@@ -1,4 +1,4 @@
-# Thistlewake — Demo v0.22
+# Thistlewake — Demo v0.23
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
@@ -176,6 +176,12 @@ be played in the browser", viewport 1280 × 720).
 | `scripts/main.gd` | Game flow, NPC conversations, death and the demo ending. |
 
 ## On screen
+
+The pause menu is a wooden storybook: tabs are bookmarks with drawn icons down the left side, each
+tab is written on a parchment page (the Bag sits on a leather inset), and the book pops open and
+the pages slide in. The Status tab is a character sheet: a level medallion, an XP bar, a card per
+stat with its own colour, and your totals counting up. Buttons everywhere are carved wood that
+squash when you press them.
 
 At most two messages show at once; the rest wait their turn, and a repeated message counts up
 ("x3") instead of stacking. Quick hits on one target add up into one damage number, big numbers are
