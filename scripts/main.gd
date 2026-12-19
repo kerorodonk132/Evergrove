@@ -145,6 +145,8 @@ func _ready() -> void:
 		_hazard_shots()
 	elif "--menu-shots" in OS.get_cmdline_user_args():
 		_menu_shots()
+	elif "--dialog-shots" in OS.get_cmdline_user_args():
+		_dialog_shots()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -2804,6 +2806,46 @@ func _smoke_perfect() -> void:
 	await _wait(0.3)
 	print("SMOKE: perfect dodge on a hazard ", Player.perfect_dodges == before + 1, " unhurt ", is_equal_approx(player.hp, player.max_hp))
 	await _wait(0.8)
+
+
+## Screenshots of the talk windows: the elder, the shop, Gaspar's forge, the
+## Job Guild, the statue and the About pages: "--dialog-shots dir=<folder>".
+func _dialog_shots() -> void:
+	_rv_dir = "/tmp/dialogs"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("dir="):
+			_rv_dir = str(a).substr(4)
+	DirAccess.make_dir_recursive_absolute(_rv_dir)
+	await _wait(1.0)
+	Game.delete_save()
+	Game.new_game()
+	Game.use_touch = true
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.change_job("swordsman")
+	Game.gold = 2400
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	await change_map("town", "start")
+	dialog.close()
+	await _wait(1.0)
+	for id in ["elder", "merchant", "smith", "guild", "statue"]:
+		var npc := _find_npc(id)
+		if npc == null:
+			continue
+		interact(npc)
+		await _wait(1.0)
+		await _rv_shot("dialog_%s" % id)
+		dialog.close()
+		await _wait(0.3)
+	show_about(0)
+	await _wait(1.0)
+	await _rv_shot("dialog_about")
+	dialog.close()
+	print("REVIEW DONE")
+	get_tree().quit(0)
 
 
 ## Screenshots of every menu tab (and the Status tab in Bahasa Indonesia,

@@ -13,6 +13,10 @@ var options_box: VBoxContainer
 var body_scroll: ScrollContainer
 var opts_scroll: ScrollContainer
 var is_open := false
+var _panel: PanelContainer
+var _plaque: PanelContainer
+var _dim: ColorRect
+var _typing: Tween
 
 const TEXT_W := 620.0
 const BUTTON_H := 44.0
@@ -23,24 +27,31 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
-	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.35)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	_dim = ColorRect.new()
+	_dim.color = Color(0.05, 0.03, 0.02, 0.4)
+	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_dim)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Ui.panel_style())
-	center.add_child(panel)
+	# A sheet of parchment, with who's talking on a wooden plaque.
+	_panel = PanelContainer.new()
+	_panel.add_theme_stylebox_override("panel", Ui.page_style())
+	center.add_child(_panel)
 	var vb := Ui.vbox(12)
-	panel.add_child(vb)
-	title_lbl = Ui.label("", 24, Ui.ACCENT)
-	vb.add_child(title_lbl)
+	_panel.add_child(vb)
+	var head := Ui.hbox(0)
+	vb.add_child(head)
+	_plaque = PanelContainer.new()
+	_plaque.add_theme_stylebox_override("panel", Ui.plaque_style())
+	head.add_child(_plaque)
+	title_lbl = Ui.label("", 22, Ui.CREAM)
+	_plaque.add_child(title_lbl)
 	body_scroll = ScrollContainer.new()
 	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(body_scroll)
-	body_lbl = Ui.label("", 18, Ui.TEXT, true)
+	body_lbl = Ui.label("", 18, Ui.INK, true)
 	body_lbl.custom_minimum_size = Vector2(TEXT_W, 0.0)
 	body_scroll.add_child(body_lbl)
 	opts_scroll = ScrollContainer.new()
@@ -65,10 +76,37 @@ func open(title: String, body: String, options: Array) -> void:
 		if first == null and not b.disabled:
 			first = b
 	_fit(options.size())
+	_plaque.visible = title != ""
 	visible = true
 	is_open = true
 	if first != null:
 		first.grab_focus.call_deferred()
+	# The page pops up and the words write themselves in (quickly).
+	_dim.modulate.a = 0.0
+	_panel.modulate.a = 0.0
+	_panel.scale = Vector2(0.94, 0.94)
+	(func() -> void: _panel.pivot_offset = _panel.size * 0.5).call_deferred()
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_dim, "modulate:a", 1.0, 0.12)
+	tw.tween_property(_panel, "modulate:a", 1.0, 0.1)
+	tw.tween_property(_panel, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _typing != null:
+		_typing.kill()
+	body_lbl.visible_ratio = 0.0
+	_typing = create_tween()
+	_typing.tween_property(body_lbl, "visible_ratio", 1.0, clampf(float(body.length()) / 140.0, 0.12, 0.7))
+
+
+## A tap on the text shows all of it at once.
+func _gui_input(event: InputEvent) -> void:
+	if body_lbl.visible_ratio < 1.0 and (event is InputEventMouseButton or event is InputEventScreenTouch) and event.is_pressed():
+		_finish_typing()
+
+
+func _finish_typing() -> void:
+	if _typing != null:
+		_typing.kill()
+	body_lbl.visible_ratio = 1.0
 
 
 ## Sizes the text and choice areas to fit the screen: the choices get up to
@@ -104,6 +142,7 @@ func close() -> void:
 		return
 	visible = false
 	is_open = false
+	_finish_typing()
 	# Let go of the text: a long one holds a lot of memory while it's kept.
 	body_lbl.text = ""
 	closed.emit()
