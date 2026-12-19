@@ -1,0 +1,57 @@
+name: Review screenshots
+
+# Plays the same route as the v0.19.7 review (title, town, meadow fights,
+# King Mochi, the Status tab, tower floors 3 and 45) and saves screenshots
+# to the "showcase-videos" branch, to check the fixes from that review.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["polish/review-fixes"]
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          BASE=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          wget -q "$BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Import project
+        run: ./godot --headless --import || true
+
+      - name: Install a virtual screen
+        timeout-minutes: 8
+        run: |
+          sudo apt-get update -qq > /dev/null
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+
+      - name: Screenshots
+        run: |
+          mkdir -p out
+          timeout 400 xvfb-run -a -s "-screen 0 1600x720x24" ./godot --path . --rendering-driver opengl3 \
+            --audio-driver Dummy --resolution 1600x720 -- --review-shots "dir=$GITHUB_WORKSPACE/out" 2>&1 \
+            | grep -E "REVIEW|SCRIPT ERROR|ERROR" || true
+          ls -la out
+
+      - name: Save to the showcase branch
+        run: |
+          cd out
+          git init -q -b showcase-videos
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Review screenshots from ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" showcase-videos

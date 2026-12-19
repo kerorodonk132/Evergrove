@@ -63,6 +63,12 @@ const ROUTE_NAMES := {1: "next floor", 5: "risky route", 10: "very risky route"}
 ## Monster level on a tower floor: 13 on floor 1, 520 on floor 200.
 ## The highest floor you can climb to: the demo's last floor, or the top of
 ## the tower in the full game (tests and simulations turn the demo off).
+## Where you climb again from after losing to the Ashen Banner on floor
+## [param f]: the floor after the last Banner floor you beat.
+static func banner_retry_floor(f: int) -> int:
+	return maxi(1, f - (f - 1) % 10)
+
+
 static func top_floor() -> int:
 	return DEMO_TOP_FLOOR if Game.demo else TOWER_TOP_FLOOR
 
@@ -333,7 +339,7 @@ func _spawn_rivals() -> void:
 	if Game.rebirth_active and tower_floor > POWER_FROM:
 		Game.toast.emit("Careful: if you fall above floor 50, you'll be reborn.", Color(1.0, 0.55, 0.5))
 	else:
-		Game.toast.emit("Careful: losing here costs half your gold, all your potions, and sends you back to floor 1.", Color(1.0, 0.55, 0.5))
+		Game.toast.emit("Careful: losing here costs half your gold, all your potions, and sends you back to floor %d." % banner_retry_floor(tower_floor), Color(1.0, 0.55, 0.5))
 
 
 func _on_tower_split(bit) -> void:

@@ -31,11 +31,11 @@ const STAT_NAMES := {
 }
 const STAT_HELP := {
 	"str": "Attack for Swordsman",
-	"agi": "Attack and move speed; attack for Thief. Past 300: damage (other jobs)",
-	"vit": "Max HP (compounds) and defense",
+	"agi": "Attack and move speed; attack for Thief. A lot of it adds damage for other jobs too",
+	"vit": "Max HP and defense",
 	"int": "SP, skill power and healing; attack for Mage and Acolyte",
-	"dex": "Shorter cooldowns; attack for Archer. Past 300: skill damage (other jobs)",
-	"luk": "Crit chance (up to 300) and crit damage (no limit)",
+	"dex": "Shorter cooldowns; attack for Archer. A lot of it adds skill damage for other jobs too",
+	"luk": "Crit chance and crit damage",
 }
 const REFINE_BASE_CHANCE := [100, 90, 75, 60, 50]
 
@@ -1093,10 +1093,16 @@ func _gain_job_xp(amount: int) -> void:
 	if jl >= MAX_JOB_LEVEL:
 		return
 	job_xp[job] = int(job_xp.get(job, 0)) + amount
+	var ups := 0
 	while job_level() < MAX_JOB_LEVEL and int(job_xp[job]) >= job_xp_to_next():
 		job_xp[job] = int(job_xp[job]) - job_xp_to_next()
 		job_levels[job] = job_level() + 1
+		ups += 1
+	if ups > 0:
+		# One message, however many job levels came at once.
 		var msg := "Job level up! %s Job Lv %d. +1 skill point (Menu > Skills)." % [job_name(), job_level()]
+		if ups > 1:
+			msg = "+%d job levels! %s Job Lv %d. +%d skill points (Menu > Skills)." % [ups, job_name(), job_level(), ups]
 		if job_level() == MAX_JOB_LEVEL:
 			msg = "%s mastered (Job Lv %d)! Its skills can now be equipped by your other jobs too." % [job_name(), MAX_JOB_LEVEL]
 		Sfx.play("levelup", 0.0, -3.0, 1.26)
@@ -1144,35 +1150,35 @@ func stat_preview(key: String, amount: int) -> String:
 	stats[key] = mini(MAX_STAT, old + amount)
 	var after := derived()
 	stats[key] = old
+	# What changes, as amounts ("Attack +240") or in words ("Attack speed
+	# up"): never percentages or formulas.
 	var parts: Array = []
-	_preview_pct(parts, "Attack", before, after, "atk")
-	_preview_pct(parts, "Max HP", before, after, "max_hp")
-	_preview_pct(parts, "Healing", before, after, "heal_power")
-	_preview_pct(parts, "Attack speed", before, after, "aspd")
-	_preview_pct(parts, "Skill damage", before, after, "skill_power")
-	_preview_pct(parts, "Crit damage", before, after, "crit_dmg")
-	var crit_gain := (float(after["crit"]) - float(before["crit"])) * 100.0
-	if crit_gain >= 0.05:
-		parts.append("Crit chance +%.1f" % crit_gain + "%")
-	var cd_gain := (1.0 - float(after["cd_mult"]) / float(before["cd_mult"])) * 100.0
-	if cd_gain >= 0.05:
-		parts.append("Cooldowns -%.1f" % cd_gain + "%")
-	_preview_pct(parts, "Max SP", before, after, "max_sp")
-	var def_gain := float(after["def"]) - float(before["def"])
-	if def_gain >= 1.0:
-		parts.append("Defense +%d" % int(def_gain))
+	_preview_gain(parts, "Attack", before, after, "atk")
+	_preview_gain(parts, "Max HP", before, after, "max_hp")
+	_preview_up(parts, "Healing up", before, after, "heal_power")
+	_preview_up(parts, "Attack speed up", before, after, "aspd")
+	_preview_up(parts, "Skill damage up", before, after, "skill_power")
+	_preview_up(parts, "Crit damage up", before, after, "crit_dmg")
+	_preview_up(parts, "Crit chance up", before, after, "crit")
+	if float(after["cd_mult"]) < float(before["cd_mult"]) * 0.9995:
+		parts.append("Shorter cooldowns")
+	_preview_gain(parts, "Max SP", before, after, "max_sp")
+	_preview_gain(parts, "Defense", before, after, "def")
 	if parts.is_empty():
 		return "No change for your job"
 	return ", ".join(parts.slice(0, 3))
 
 
-func _preview_pct(parts: Array, label: String, before: Dictionary, after: Dictionary, key: String) -> void:
+func _preview_gain(parts: Array, label: String, before: Dictionary, after: Dictionary, key: String) -> void:
+	var gain := float(after[key]) - float(before[key])
+	if gain >= 1.0:
+		parts.append("%s +%s" % [Lang.t(label), CombatMath.fmt_short(gain)])
+
+
+func _preview_up(parts: Array, label: String, before: Dictionary, after: Dictionary, key: String) -> void:
 	var b := float(before[key])
-	if b <= 0.0:
-		return
-	var gain := (float(after[key]) / b - 1.0) * 100.0
-	if gain >= 0.05:
-		parts.append("%s +%.1f" % [label, gain] + "%")
+	if b > 0.0 and float(after[key]) > b * 1.0005:
+		parts.append(Lang.t(label))
 
 
 func raise_stat(key: String, amount: int = 1) -> void:

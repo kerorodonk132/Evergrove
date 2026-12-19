@@ -133,3 +133,11 @@ func _draw() -> void:
 			label = "POT %d" % Game.item_count("red_potion")
 		var tc := Color(1.0, 1.0, 1.0, 0.9 if not dimmed else 0.35)
 		draw_string(font, center + Vector2(-r, 6.0), Lang.t(label), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(15.0 * clampf(Settings.touch_scale, 0.85, 1.3)), tc)
+		if action == "menu" and Game.stat_points > 0:
+			# Stat points to spend: a gold badge on MENU.
+			var badge := center + Vector2(r * 0.8, -r * 0.8)
+			var count := str(Game.stat_points) if Game.stat_points < 1000 else "999+"
+			var br2 := maxf(12.0, 6.0 + 4.0 * float(count.length()))
+			draw_circle(badge, br2, Color(1.0, 0.8, 0.3))
+			draw_arc(badge, br2, 0.0, TAU, 24, DrawUtil.OUTLINE, 2.0, true)
+			draw_string(font, badge + Vector2(-br2, 5.0), count, HORIZONTAL_ALIGNMENT_CENTER, br2 * 2.0, 13, Color(0.15, 0.1, 0.05))

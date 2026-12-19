@@ -186,6 +186,7 @@ func _physics_process(delta: float) -> void:
 		if move.length() > 0.2:
 			facing = move.normalized()
 		_handle_actions(move)
+		velocity += body_push()
 	move_with_knockback(delta)
 	if velocity.length() > 20.0:
 		walk_phase += delta * 12.0
@@ -403,15 +404,39 @@ func _hit_circle(r: float, mult: float, knock_force: float, element_override: St
 	return hits
 
 
+## Monsters don't block you (so you never get stuck in a crowd), but you
+## can't stand inside one either: the deeper you are in a monster's body,
+## the harder it pushes you out (rolling goes straight through).
+const BODY_PUSH := 640.0
+
+
+func body_push() -> Vector2:
+	var push := Vector2.ZERO
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var e := n as Entity
+		if e == null or e.is_dead or e.collision_layer == 0 or e.stealth > 0.0:
+			continue
+		var gap := e.radius + radius * 0.5
+		var off := global_position - e.global_position
+		var d2 := off.length_squared()
+		if d2 >= gap * gap:
+			continue
+		var d := sqrt(d2)
+		var dir := off / d if d > 0.5 else -facing
+		push += dir * (1.0 - d / gap) * BODY_PUSH
+	return push
+
+
 func _hit_feel(hits: int, is_skill: bool) -> void:
 	if hits <= 0:
 		return
+	# Basic hits only freeze for a blink (no shake: it tires the eyes on a
+	# phone); skills shake a little; critical hits add their own (Fx.crit_feel).
 	if is_skill:
-		Fx.hitstop(0.08)
-		Fx.shake(5.0)
+		Fx.hitstop(0.07)
+		Fx.shake(3.5)
 	else:
-		Fx.hitstop(0.04)
-		Fx.shake(2.5)
+		Fx.hitstop(0.035)
 
 
 func _deal(target: Entity, mult: float, knock: Vector2, is_skill: bool, element_override: String) -> void:
