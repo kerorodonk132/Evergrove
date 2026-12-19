@@ -249,6 +249,9 @@ func rebuild() -> void:
 		var note := PanelContainer.new()
 		note.add_theme_stylebox_override("panel", Ui.card_style(true))
 		note.add_child(Ui.label("New: " + str(FEATURE_HELP.get(tab, "")), 15, Color(1.0, 0.85, 0.4), true))
+		# Ink even on the Bag's leather page (the note itself is parchment).
+		Ui.ink_all(note)
+		note.set_meta("keep_colors", true)
 		content.add_child(note)
 	match tab:
 		"status":
@@ -698,12 +701,20 @@ func _build_settings() -> void:
 	var fr := _row()
 	fr.add_child(_fixed("", 170.0, 15))
 	fr.add_child(Ui.button("Frame rate: %s" % (str(Settings.frame_rate) if Settings.frame_rate > 0 else Lang.t("Max")), _next_frame_rate, 210.0, 15))
-	fr.add_child(Ui.label("Lower keeps phones cooler and saves battery.", 13, Ui.MUTED, true))
+	var frl := Ui.label("Lower keeps phones cooler and saves battery.", 13, Ui.MUTED, true)
+	frl.custom_minimum_size = Vector2(300.0, 0.0)
+	frl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	fr.add_child(frl)
 	if Updater.can_self_update() and not OS.has_feature("android"):
 		var au := _row()
 		au.add_child(_fixed("", 170.0, 15))
 		au.add_child(Ui.button("Auto-update: %s" % ("On" if Settings.auto_update else "Off"), _toggle_auto_update, 210.0, 15))
-		au.add_child(Ui.label("New versions download by themselves and install when you restart.", 13, Ui.MUTED, true))
+		var aul := Ui.label("New versions download by themselves and install when you restart.", 13, Ui.MUTED, true)
+		aul.custom_minimum_size = Vector2(300.0, 0.0)
+		aul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		aul.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		au.add_child(aul)
 	var lg := _row()
 	lg.add_child(_fixed("", 170.0, 15))
 	lg.add_child(Ui.button("Language: %s" % str(Lang.NAMES[Lang.code]), _next_language, 300.0, 15))
