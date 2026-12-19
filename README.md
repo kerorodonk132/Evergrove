@@ -1,4 +1,4 @@
-# Thistlewake — Demo v0.20
+# Thistlewake — Demo v0.21
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
@@ -115,6 +115,14 @@ be played in the browser", viewport 1280 × 720).
   route (+10) for much more XP. Your route sticks until you change it, and routes never skip a boss floor.
   Skipped floors still count for weapon mastery.
   Monsters learn a new trick every 40 floors.
+- **Tower hazards**: monsters are a nuisance; the ground is the danger. Each biome has its own:
+  explosive barrels (Violet Halls; hit one, step back, and it takes the monsters next to it with it),
+  falling rocks (Mossy Cellars), poison spore mushrooms (Mushroom Grotto), deep water that slows
+  everyone and rises with the tide (Sunken Garden), and lava cracks and fire jets (Ember Forge). Every
+  hazard warns first, hurts by a share of max HP (so out-levelling a floor doesn't make it harmless),
+  hurts monsters too, and a dodge roll gets you through. Each biome gets nastier over its ten floors.
+  The Ashen Banner and your companions step out of danger; ordinary monsters don't. (The full game's
+  other 15 biomes get theirs later.)
 - **The hooded figure** (full game): after floor 50 he turns up alone on random floors and fights
   everything there, the Banner and you included. He's you from a distant future, so he has read every
   habit you have (keeping your distance, rolling, drinking potions, your favourite element) and answers

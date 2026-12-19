@@ -182,6 +182,7 @@ func _physics_process(delta: float) -> void:
 			speed *= 0.45
 		elif swing_time > 0.0:
 			speed *= 0.7
+		speed *= move_mult()
 		velocity = move * speed
 		if move.length() > 0.2:
 			facing = move.normalized()
@@ -361,7 +362,7 @@ func _crit() -> float:
 
 func _hit_arc(dir: Vector2, reach: float, arc: float, mult: float, knock_force: float, is_skill: bool) -> Array:
 	var hits: Array = []
-	for n in get_tree().get_nodes_in_group("enemies"):
+	for n in Fx.player_targets(get_tree()):
 		var e := n as Entity
 		if e == null or e.is_dead:
 			continue
@@ -391,7 +392,7 @@ func _hit_arc(dir: Vector2, reach: float, arc: float, mult: float, knock_force: 
 
 func _hit_circle(r: float, mult: float, knock_force: float, element_override: String) -> Array:
 	var hits: Array = []
-	for n in get_tree().get_nodes_in_group("enemies"):
+	for n in Fx.player_targets(get_tree()):
 		var e := n as Entity
 		if e == null or e.is_dead:
 			continue
@@ -936,7 +937,7 @@ func _frost_wall(aim: Vector2, rk: float) -> void:
 	wall.position = center
 	Fx.add_ground(wall)
 	var hits := 0
-	for n in get_tree().get_nodes_in_group("enemies"):
+	for n in Fx.player_targets(get_tree()):
 		var e := n as Entity
 		if e == null or e.is_dead:
 			continue
@@ -999,6 +1000,9 @@ func _release_snipe() -> void:
 
 func _try_roll(move: Vector2) -> void:
 	if roll_time > 0.0:
+		return
+	if Hazard.in_water(get_tree(), global_position):
+		Fx.text(global_position + Vector2(0.0, -46.0), "Too deep to roll!", Color(0.7, 0.88, 1.0), 14)
 		return
 	var cost := float(s["dodge_cost"])
 	if stamina < cost:

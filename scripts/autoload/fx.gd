@@ -192,6 +192,9 @@ func burst(pos: Vector2, color: Color, radius: float = 30.0, duration: float = 0
 ## own attacks hit everyone but him.
 func victims(tree: SceneTree, group: String, source) -> Array:
 	var list: Array = tree.get_nodes_in_group(group)
+	if group == "enemies":
+		# Your side's attacks also light explosive barrels (see Barrel).
+		list.append_array(tree.get_nodes_in_group("breakables"))
 	var h := HoodedFigure.active
 	if h == null or h.is_dead:
 		return list
@@ -203,6 +206,11 @@ func victims(tree: SceneTree, group: String, source) -> Array:
 	elif group == "player_side":
 		list.append(h)
 	return list
+
+
+## What your own attacks can hit: the monsters and explosive barrels.
+func player_targets(tree: SceneTree) -> Array:
+	return tree.get_nodes_in_group("enemies") + tree.get_nodes_in_group("breakables")
 
 
 ## One of your area skills (only counted once per frame: Thunderstorm's
