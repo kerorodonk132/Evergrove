@@ -8,12 +8,31 @@ var font_size := 16
 var life := 0.85
 var age := 0.0
 var vel := Vector2(0.0, -70.0)
+## Damage numbers (see Fx.number): who was hit, the running total and
+## whether it was a critical hit, so quick hits on one target add up into
+## one number instead of a stack.
+var owner_id := 0
+var amount := 0.0
+var crit := false
+var is_number := false
 
 
 func _ready() -> void:
 	z_index = 50
 	text = Lang.t(text)
 	vel.x = randf_range(-18.0, 18.0)
+
+
+## Another hit on the same target: add it to this number and pop it again
+## where the target is now.
+func merge(pos: Vector2, more: float, txt: String, size: int) -> void:
+	amount += more
+	text = txt
+	font_size = size
+	position = pos
+	age = 0.0
+	vel = Vector2(randf_range(-12.0, 12.0), -70.0)
+	queue_redraw()
 
 
 func _process(delta: float) -> void:

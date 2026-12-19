@@ -13,6 +13,15 @@ var squad: Squad = null
 var hitter = null
 var _area_frame := -1
 var _hitstop := false
+## Damage numbers and effect texts on screen, oldest first (see number, text).
+var _numbers: Array = []
+var _texts: Array = []
+## At most this many damage numbers at once: the oldest go first.
+const MAX_NUMBERS := 10
+## Hits on the same target this close together share one number.
+const MERGE_TIME := 0.45
+const CRIT_FEEL_GAP := 300
+var _last_crit_feel := -100000
 
 
 ## The part of the world the camera shows, updated every frame.
@@ -89,26 +98,84 @@ func add_top(node: Node2D) -> bool:
 	return true
 
 
+## A short floating message (pickups, "Miss", skill names). A new one
+## that would land on top of another recent one moves up above it.
 func text(pos: Vector2, txt: String, color: Color = Color.WHITE, font_size: int = 16) -> void:
+	_texts = _texts.filter(func(n) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion())
+	for n in _texts:
+		var other := n as FloatText
+		if other.age < 0.45 and absf(other.position.x - pos.x) < 70.0 and absf(other.position.y - pos.y) < 20.0:
+			pos.y = other.position.y - 20.0
 	var t := FloatText.new()
 	t.text = txt
 	t.color = color
 	t.font_size = font_size
 	t.position = pos
-	add_top(t)
+	if add_top(t):
+		_texts.append(t)
 
 
-## Damage numbers get bigger as they grow, Disgaea-style.
-func number(pos: Vector2, amount: float, crit: bool, color: Color) -> void:
-	var txt := CombatMath.fmt_full(amount)
-	var digits := str(int(absf(amount))).length()
-	var size := 17 + maxi(0, digits - 3) * 2
-	if crit:
-		text(pos, txt + "!", Color(1.0, 0.85, 0.2), size + 7)
-	else:
-		text(pos, txt, color, size)
+## Damage numbers get bigger as they grow, Disgaea-style, and are shortened
+## (12.4K, 3.10M) so they never cover the fight. Quick hits on the same
+## target add up into one number, and only MAX_NUMBERS show at once.
+func number(pos: Vector2, amount: float, crit: bool, color: Color, target: Object = null) -> void:
+	_numbers = _numbers.filter(func(n) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion())
+	var id := target.get_instance_id() if target != null else 0
+	if id != 0:
+		for n in _numbers:
+			var ft := n as FloatText
+			if ft.owner_id == id and ft.age < MERGE_TIME:
+				# A critical hit in the mix shows the total as critical.
+				var total := ft.amount + amount
+				ft.crit = ft.crit or crit
+				ft.color = Color(1.0, 0.85, 0.2) if ft.crit else ft.color
+				ft.merge(pos, amount, _number_text(total, ft.crit), _number_size(total, ft.crit))
+				return
+	# Don't land on top of a number that's still rising there.
+	for n in _numbers:
+		var other := n as FloatText
+		if other.age < 0.6 and absf(other.position.x - pos.x) < 60.0 and absf(other.position.y - pos.y) < 22.0:
+			pos.y = other.position.y - 22.0
+	while _numbers.size() >= MAX_NUMBERS:
+		var old = _numbers.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+	var t := FloatText.new()
+	t.text = _number_text(amount, crit)
+	t.color = Color(1.0, 0.85, 0.2) if crit else color
+	t.font_size = _number_size(amount, crit)
+	t.position = pos
+	t.is_number = true
+	t.owner_id = id
+	t.amount = amount
+	t.crit = crit
+	if add_top(t):
+		_numbers.append(t)
 	if amount >= 1000000.0:
 		shake(3.0)
+
+
+func _number_text(amount: float, crit: bool) -> String:
+	return CombatMath.fmt_short(amount) + ("!" if crit else "")
+
+
+func _number_size(amount: float, crit: bool) -> int:
+	var digits := str(int(absf(amount))).length()
+	var size := 17 + clampi(digits - 3, 0, 6) * 2
+	return size + 6 if crit else size
+
+
+## A critical hit you land: a brief freeze and a small shake, so big hits
+## feel big (ordinary hits don't shake the screen).
+## At most one every CRIT_FEEL_GAP seconds, so fast critical builds don't
+## stutter.
+func crit_feel() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_crit_feel < CRIT_FEEL_GAP:
+		return
+	_last_crit_feel = now
+	hitstop(0.06)
+	shake(3.0)
 
 
 func burst(pos: Vector2, color: Color, radius: float = 30.0, duration: float = 0.35) -> void:

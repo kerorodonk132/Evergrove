@@ -2,7 +2,17 @@ class_name Hud
 extends Control
 ## Health, SP, stamina, XP, gold, skills, the boss bar and short messages.
 
+## Messages on screen: [text, color, seconds left, times said]. At most
+## SHOWN at once; the rest wait their turn in _waiting, and a message said
+## again while it's showing or waiting just counts up ("x2").
 var toasts: Array = []
+var _waiting: Array = []
+const SHOWN := 2
+const TOAST_TIME := 3.5
+const MAX_WAITING := 6
+## The status and party panels fade when a monster is behind them.
+var _fade := 1.0
+var _alpha := 1.0
 var map_name := ""
 var map_name_time := 0.0
 var hint_time := 0.0
@@ -18,9 +28,29 @@ func _ready() -> void:
 
 
 func add_toast(text: String, color: Color) -> void:
-	toasts.append([text, color, 4.5])
-	while toasts.size() > 4:
-		toasts.pop_front()
+	for t in toasts:
+		if str(t[0]) == text:
+			t[3] = int(t[3]) + 1
+			t[2] = TOAST_TIME
+			return
+	for w in _waiting:
+		if str(w[0]) == text:
+			w[3] = int(w[3]) + 1
+			return
+	_waiting.append([text, color, TOAST_TIME, 1])
+	while _waiting.size() > MAX_WAITING:
+		_waiting.pop_front()
+	_show_waiting()
+
+
+func _show_waiting() -> void:
+	while toasts.size() < SHOWN and not _waiting.is_empty():
+		toasts.append(_waiting.pop_front())
+
+
+## Every message, showing or waiting (for tests).
+func all_toasts() -> Array:
+	return toasts + _waiting
 
 
 func show_map_name(n: String) -> void:
@@ -33,12 +63,60 @@ func show_controls_hint() -> void:
 
 
 func _process(delta: float) -> void:
+	# Messages go a little faster while others wait.
+	var speed := 1.0 if _waiting.is_empty() else 1.6
 	for t in toasts:
-		t[2] = float(t[2]) - delta
+		t[2] = float(t[2]) - delta * speed
 	toasts = toasts.filter(func(t) -> bool: return float(t[2]) > 0.0)
+	_show_waiting()
+	_fade = move_toward(_fade, 0.35 if _monster_behind_panels() else 1.0, delta * 4.0)
 	map_name_time = maxf(0.0, map_name_time - delta)
 	hint_time = maxf(0.0, hint_time - delta)
 	queue_redraw()
+
+
+## Whether a monster is behind the status or party panel (on screen).
+func _monster_behind_panels() -> bool:
+	var vp := get_viewport()
+	if vp == null or Game.main == null or Game.main.player == null:
+		return false
+	var xf := vp.get_canvas_transform()
+	var rects: Array[Rect2] = [_status_rect().grow(16.0)]
+	var party := _party_rect()
+	if party.size.y > 0.0:
+		rects.append(party.grow(16.0))
+	if quest_text != "":
+		rects.append(_quest_rect().grow(16.0))
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var e := n as Node2D
+		if e == null or not e.visible:
+			continue
+		var p: Vector2 = xf * e.global_position
+		for r in rects:
+			if r.has_point(p):
+				return true
+	return false
+
+
+func _quest_rect() -> Rect2:
+	return Rect2(size.x - 346.0, 14.0, 330.0, 54.0)
+
+
+func _status_rect() -> Rect2:
+	return Rect2(16.0, 14.0, 320.0, 140.0)
+
+
+func _party_rect() -> Rect2:
+	var comps: Array = Game.main.companions if Game.main != null else []
+	if comps.is_empty():
+		return Rect2()
+	var y := 178.0
+	if Game.use_touch:
+		# Below the touch MENU button.
+		y = 200.0 + 30.0 * Settings.touch_scale + 14.0
+	elif Game.stat_points > 0:
+		y = 196.0
+	return Rect2(16.0, y, 230.0, 8.0 + 38.0 * float(comps.size()))
 
 
 func _font() -> Font:
@@ -48,23 +126,24 @@ func _font() -> Font:
 func _text(pos: Vector2, txt: String, fsize: int, color: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
 	var f := _font()
 	txt = Lang.t(txt)
-	draw_string_outline(f, pos, txt, align, width, fsize, 4, Color(0.0, 0.0, 0.0, 0.7 * color.a))
-	draw_string(f, pos, txt, align, width, fsize, color)
+	var a := color.a * _alpha
+	draw_string_outline(f, pos, txt, align, width, fsize, 4, Color(0.0, 0.0, 0.0, 0.7 * a))
+	draw_string(f, pos, txt, align, width, fsize, Color(color.r, color.g, color.b, a))
 
 
 func _bar(rect: Rect2, value: float, max_value: float, color: Color, label: String) -> void:
-	draw_rect(rect.grow(2.0), Color(0.0, 0.0, 0.0, 0.55))
-	draw_rect(rect, Color(0.18, 0.18, 0.22))
+	draw_rect(rect.grow(2.0), Color(0.0, 0.0, 0.0, 0.55 * _alpha))
+	draw_rect(rect, Color(0.18, 0.18, 0.22, _alpha))
 	var frac := clampf(value / maxf(1.0, max_value), 0.0, 1.0)
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x * frac, rect.size.y)), color)
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x * frac, rect.size.y * 0.35)), Color(1.0, 1.0, 1.0, 0.18))
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * frac, rect.size.y)), Color(color.r, color.g, color.b, color.a * _alpha))
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * frac, rect.size.y * 0.35)), Color(1.0, 1.0, 1.0, 0.18 * _alpha))
 	if label != "":
 		_text(rect.position + Vector2(6.0, rect.size.y - 3.0), label, 13, Color.WHITE)
 
 
 func _panel(rect: Rect2) -> void:
-	draw_rect(rect, Color(0.08, 0.09, 0.12, 0.72))
-	draw_rect(rect, Color(0.95, 0.85, 0.55, 0.35), false, 2.0)
+	draw_rect(rect, Color(0.08, 0.09, 0.12, 0.72 * _alpha))
+	draw_rect(rect, Color(0.95, 0.85, 0.55, 0.35 * _alpha), false, 2.0)
 
 
 func _draw() -> void:
@@ -72,8 +151,10 @@ func _draw() -> void:
 	if Game.main != null and Game.main.player != null and is_instance_valid(Game.main.player):
 		player = Game.main.player
 	if player != null:
+		_alpha = _fade
 		_draw_status(player)
 		_draw_party()
+		_alpha = 1.0
 		if not Game.use_touch:
 			_draw_skills(player)
 	_draw_boss()
@@ -102,9 +183,10 @@ func _draw() -> void:
 
 
 func _draw_status(player) -> void:
-	var x := 16.0
-	var y := 14.0
-	_panel(Rect2(x, y, 320.0, 140.0))
+	var sr := _status_rect()
+	var x := sr.position.x
+	var y := sr.position.y
+	_panel(sr)
 	_text(Vector2(x + 14.0, y + 26.0), "Lv %d  %s  ·  Job %d" % [Game.level, Game.job_name(), Game.job_level()], 18, Ui.ACCENT)
 	_text(Vector2(x + 14.0, y + 26.0), "%d g" % Game.gold, 17, Color(1.0, 0.85, 0.35), HORIZONTAL_ALIGNMENT_RIGHT, 292.0)
 	var hp: float = player.hp
@@ -123,7 +205,8 @@ func _draw_status(player) -> void:
 	var jxp := float(Game.job_xp.get(Game.job, 0))
 	var jlabel := "JOB MAX" if Game.job_level() >= Game.MAX_JOB_LEVEL else "Job %d / %d" % [int(jxp), int(jneed)]
 	_bar(Rect2(x + 14.0, y + 116.0, 292.0, 12.0), jxp, jneed, Color(0.4, 0.8, 0.95), jlabel)
-	if Game.stat_points > 0:
+	# On touch screens the MENU button shows the count instead (TouchControls).
+	if Game.stat_points > 0 and not Game.use_touch:
 		_text(Vector2(x + 14.0, y + 162.0), "%d stat points to spend (Menu)" % Game.stat_points, 15, Ui.ACCENT)
 
 
@@ -224,10 +307,10 @@ func _draw_party() -> void:
 	var comps: Array = Game.main.companions if Game.main != null else []
 	if comps.is_empty():
 		return
-	var x := 16.0
-	var y := 178.0 if Game.stat_points <= 0 else 196.0
-	var h := 8.0 + 38.0 * float(comps.size())
-	_panel(Rect2(x, y, 230.0, h))
+	var pr := _party_rect()
+	var x := pr.position.x
+	var y := pr.position.y
+	_panel(pr)
 	for i in comps.size():
 		var c := comps[i] as Companion
 		if c == null or not is_instance_valid(c):
@@ -242,13 +325,13 @@ func _draw_party() -> void:
 func _draw_quest() -> void:
 	if quest_text == "":
 		return
-	var w := 330.0
-	var x := size.x - w - 16.0
-	if Game.use_touch:
-		x = size.x - w - 16.0
-	_panel(Rect2(x, 14.0, w, 54.0))
+	var qr := _quest_rect()
+	var x := qr.position.x
+	_alpha = _fade
+	_panel(qr)
 	_text(Vector2(x + 12.0, 34.0), "Quest", 13, Ui.ACCENT)
 	_text(Vector2(x + 12.0, 56.0), quest_text, 14, Ui.TEXT)
+	_alpha = 1.0
 
 
 func _draw_toasts() -> void:
@@ -262,5 +345,8 @@ func _draw_toasts() -> void:
 	for t in toasts:
 		var a := clampf(float(t[2]) / 0.6, 0.0, 1.0)
 		var c: Color = t[1]
-		_text(Vector2(0.0, y), str(t[0]), 18, Color(c.r, c.g, c.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		var txt := Lang.t(str(t[0]))
+		if int(t[3]) > 1:
+			txt += "  x%d" % int(t[3])
+		_text(Vector2(0.0, y), txt, 18, Color(c.r, c.g, c.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		y += 26.0

@@ -90,8 +90,10 @@ func run_climb(jobs: Array) -> void:
 
 ## "climb100": real climbs from floor 1 to 200, one character type per climb
 ## (good or casual, alone or with 2 companions, in turn). Each Banner floor is
-## fought in order. A loss sends you back to floor 1: the floors you already
-## beat are re-cleared far over your level (counted, not fought again), then
+## fought in order. A loss sends you back down (the game now sends you to the
+## floor after the last Banner you beat; the sim still counts the climb from
+## floor 1): the floors you already beat are re-cleared far over your level
+## (counted, not fought again), then
 ## you try the floor that beat you again. A fight that runs past the time cap
 ## (the bot stuck, or still fighting) counts as a win for the climb, since a
 ## player would keep going. shard/shards split the 100 climbs over jobs.
@@ -658,7 +660,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 		while waited < 4.0:
 			await get_tree().physics_frame
 			waited += dt
-	# What a knock-out cost (half the gold, all potions, back to floor 1).
+	# What a knock-out cost (half the gold, all potions, some floors).
 	line["gold_after"] = Game.gold
 	line["potions_after"] = Game.item_count("red_potion")
 	line["floor_after"] = Game.tower_floor

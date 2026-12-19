@@ -225,7 +225,7 @@ func _stats_strip(r: Rect2) -> void:
 		["Defense", _num(float(d["def"]))],
 		["Max HP", _num(float(d["max_hp"]))],
 		["Max SP", _num(float(d["max_sp"]))],
-		["Critical", "%.1f%%" % (float(d["crit"]) * 100.0)],
+		["Crit", str(roundi(float(d["crit"]) * 100.0))],
 		["Element", str(d["element"]).capitalize()],
 	]
 	for c in cells:
@@ -927,20 +927,16 @@ func _jobs_for(wtype: String) -> String:
 
 func _fmt(k: String, v: float) -> String:
 	match k:
-		"crit":
-			return "%.1f%%" % (v * 100.0)
-		"skill_power", "aspd":
-			return "x%.2f" % v
+		"crit", "skill_power", "aspd":
+			return str(roundi(v * 100.0))
 	return _num(v)
 
 
 func _fmt_diff(k: String, d: float) -> String:
 	var sgn := "+" if d >= 0.0 else "-"
 	match k:
-		"crit":
-			return "%s%.1f%%" % [sgn, absf(d) * 100.0]
-		"skill_power", "aspd":
-			return "%s%.2f" % [sgn, absf(d)]
+		"crit", "skill_power", "aspd":
+			return sgn + str(roundi(absf(d) * 100.0))
 	return sgn + _num(absf(d))
 
 

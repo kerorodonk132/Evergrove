@@ -195,7 +195,7 @@ func _build_status() -> void:
 	var pts_color := Ui.ACCENT if Game.stat_points > 0 else Ui.MUTED
 	content.add_child(Ui.label("Stat points to spend: %d" % Game.stat_points, 18, pts_color))
 	var main_key := str(ji["atk_stat"])
-	content.add_child(Ui.label("Your main stat is %s: it adds Attack, and every point past 20 also multiplies it by 1.003 (it compounds). Green = what the next +10 does." % str(Game.STAT_NAMES[main_key]), 14, Ui.MUTED, true))
+	content.add_child(Ui.label("Your main stat is %s: it adds the most Attack, and it gets stronger the higher it goes. Green = what the next +10 does." % str(Game.STAT_NAMES[main_key]), 14, Ui.MUTED, true))
 	for k in Game.STAT_KEYS:
 		var key := str(k)
 		var h := _row()
@@ -219,7 +219,7 @@ func _build_status() -> void:
 	content.add_child(Ui.label(" ", 8))
 	var lines := [
 		"Max HP %s    Max SP %d    Attack %s    Defense %d" % [CombatMath.fmt_full(float(d["max_hp"])), int(d["max_sp"]), CombatMath.fmt_full(float(d["atk"])), int(d["def"])],
-		"Critical %d%% (x%.2f damage)    Attack speed x%.2f    Skill power x%.2f    Element: %s" % [int(float(d["crit"]) * 100.0), float(d["crit_dmg"]), float(d["aspd"]), float(d["skill_power"]), str(d["element"]).capitalize()],
+		"Crit %d    Crit damage %d    Attack speed %d    Skill power %d    Element: %s" % [roundi(float(d["crit"]) * 100.0), roundi(float(d["crit_dmg"]) * 100.0), roundi(float(d["aspd"]) * 100.0), roundi(float(d["skill_power"]) * 100.0), str(d["element"]).capitalize()],
 	]
 	for line in lines:
 		content.add_child(Ui.label(str(line), 16, Ui.TEXT))

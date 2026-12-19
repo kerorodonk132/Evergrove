@@ -12,7 +12,7 @@ var _box: VBoxContainer
 var _update_url := ""
 var _update_btn: Button = null
 var _lang_btn: Button
-var _version_text := "Demo  ·  v0.19"
+var _version_text := "Demo  ·  v0.20"
 
 
 func _ready() -> void:
@@ -198,13 +198,14 @@ func _draw() -> void:
 		var r := 220.0 + float(i) * 140.0 + sin(anim * 0.6 + float(i)) * 12.0
 		draw_circle(Vector2(size.x * 0.5, size.y * 1.15), r, Color(0.25, 0.45, 0.28, 0.12))
 	var font := ThemeDB.fallback_font
-	var cx := size.x * 0.5
 	var top := size.y * 0.5 - 200.0
 	draw_string_outline(font, Vector2(0.0, top + 70.0), "THISTLEWAKE", HORIZONTAL_ALIGNMENT_CENTER, size.x, 76, 10, Color(0.1, 0.12, 0.1))
 	draw_string(font, Vector2(0.0, top + 70.0), "THISTLEWAKE", HORIZONTAL_ALIGNMENT_CENTER, size.x, 76, Color(1.0, 0.88, 0.45))
 	draw_string(font, Vector2(0.0, top + 108.0), _version_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color(0.85, 0.95, 0.85))
+	# Off to the sides, clear of the buttons and the copyright line.
+	var spots := [size.x * 0.1, size.x * 0.2, size.x * 0.88]
 	for i in 3:
-		var x := cx + (float(i) - 1.0) * 220.0
+		var x: float = spots[i]
 		var hop := absf(sin(anim * 3.0 + float(i) * 1.3)) * 14.0
 		var base := Vector2(x, size.y - 70.0)
 		DrawUtil.ellipse(self, base + Vector2(0.0, 6.0), 26.0, 8.0, Color(0.0, 0.0, 0.0, 0.25))

@@ -139,6 +139,8 @@ func _ready() -> void:
 		_soak()
 	elif "--label-shot" in OS.get_cmdline_user_args():
 		_label_shot()
+	elif "--review-shots" in OS.get_cmdline_user_args():
+		_review_shots()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -587,16 +589,18 @@ func on_player_died() -> void:
 		_rebirth_death()
 		return
 	if Game.current_map == "tower" and Game.boss_fight_active():
-		# Losing to the Ashen Banner costs half your gold, every
-		# potion you carry, and your place in the tower (back to floor 1).
+		# Losing to the Ashen Banner costs half your gold, every potion you
+		# carry, and this stretch of the tower: back to the floor after the
+		# last Banner you beat (floor 21 if they beat you on floor 30).
 		var lost := Game.gold / 2
 		Game.gold -= lost
 		for item_id in Game.items.keys():
 			if Data.ITEMS.has(item_id) and Data.ITEMS[item_id].has("heal"):
 				Game.items[item_id] = 0
-		Game.tower_floor = 1
+		var lost_on := int(map.tower_floor) if map != null else Game.tower_floor
+		Game.tower_floor = GameMap.banner_retry_floor(lost_on)
 		Game.tower_route = 1
-		Game.toast.emit("The Ashen Banner beat you! Lost %d gold and all your potions. Back to floor 1." % lost, Ui.BAD)
+		Game.toast.emit("The Ashen Banner beat you! Lost %d gold and all your potions. Back to floor %d." % [lost, Game.tower_floor], Ui.BAD)
 		Cooking.end_meal()
 		Game.save_game()
 	else:
@@ -797,7 +801,14 @@ func on_boss_defeated() -> void:
 	Sfx.play("fanfare")
 	Game.toast.emit("King Mochi defeated!", Ui.ACCENT)
 	Game.save_game()
-	await get_tree().create_timer(3.0, false).timeout
+	var first := not Game.demo_end_shown
+	if first:
+		# The first time: someone in a hood was watching (HoodedWatcher).
+		await get_tree().create_timer(0.8, false).timeout
+		show_watcher()
+		await get_tree().create_timer(HoodedWatcher.STAY + 0.4, false).timeout
+	else:
+		await get_tree().create_timer(3.0, false).timeout
 	if on_title or Game.demo_end_shown:
 		return
 	Game.demo_end_shown = true
@@ -810,6 +821,20 @@ func on_boss_defeated() -> void:
 		{"text": "To the tower!"},
 		{"text": "Back to title", "action": _back_to_title},
 	])
+
+
+## The hooded figure watches from a little way off, then vanishes.
+func show_watcher() -> HoodedWatcher:
+	if player == null or not is_instance_valid(player):
+		return null
+	var w := HoodedWatcher.new()
+	# Level with you, to one side: clear of the HUD panels at the top.
+	var side := 1.0 if randf() < 0.5 else -1.0
+	w.position = player.global_position + Vector2(240.0 * side, 30.0)
+	if not Fx.add_entity(w):
+		return null
+	Game.toast.emit("Someone in a hood was watching the fight.", Color(0.78, 0.75, 0.95))
+	return w
 
 
 # ---------------------------------------------------------------- controller
@@ -1345,7 +1370,7 @@ func _talk_keeper() -> void:
 		if Game.tower_best >= GameMap.top_floor():
 			options.append({"text": "Return to the top floor %d" % GameMap.top_floor(), "action": _set_tower_floor.bind(GameMap.top_floor(), 1)})
 	options.append({"text": "Bye"})
-	var body := (("In this demo you can climb to floor %d." if Game.demo else "The tower goes all the way up to floor %d.") + " Each floor's monsters are a few levels higher than the last, and every 10 floors the tower changes into a new biome with its own monsters. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Careful: if they beat you, you lose half your gold and all your potions, and start again from floor 1. At floor 40 the monsters (and the Banner) learn a new trick. The Banner wears the gear you're expected to have by then, so visit Gaspar: he forges new gear after floor 40.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon mastery for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s).") % [GameMap.top_floor(), Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
+	var body := (("In this demo you can climb to floor %d." if Game.demo else "The tower goes all the way up to floor %d.") + " Each floor's monsters are a few levels higher than the last, and every 10 floors the tower changes into a new biome with its own monsters. Every 10th floor is guarded by the Ashen Banner, a rival party that grows stronger each time you meet them: a real fight where level-ups don't heal you, so bring potions. Careful: if they beat you, you lose half your gold and all your potions, and go back to the floor after the last Banner you beat. At floor 40 the monsters (and the Banner) learn a new trick. The Banner wears the gear you're expected to have by then, so visit Gaspar: he forges new gear after floor 40.\n\nFeeling strong? Take a risky route and jump 5 or 10 floors at a time: tougher monsters, much more XP, and you still get the weapon mastery for floors you skip. Routes stop at the next Ashen Banner floor. After each floor you can switch routes right there in the tower.\n\nYou are level %d (cap %d). Best floor: %d. The gate west of here leads to floor %d (%s).") % [GameMap.top_floor(), Game.level, Game.MAX_LEVEL, Game.tower_best, Game.tower_floor, str(GameMap.ROUTE_NAMES[Game.tower_route])]
 	open_dialog("Nether Keeper Vex", body, options)
 
 
@@ -1620,6 +1645,122 @@ func show_about(page: int = 0) -> void:
 ## A screenshot of text in the world (level labels, names, damage numbers),
 ## for checking it's sharp: see .github/workflows/label-shot.yml. Saves to
 ## the path after shot= (a PNG).
+## Screenshots of the places the v0.19.7 review looked at (title, town,
+## fights, King Mochi, the Status tab, the tower), played by a simple bot:
+## "--review-shots dir=<folder>".
+func _review_shots() -> void:
+	_rv_dir = "/tmp/review"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("dir="):
+			_rv_dir = str(a).substr(4)
+	DirAccess.make_dir_recursive_absolute(_rv_dir)
+	await _wait(1.5)
+	await _rv_shot("01_title")
+	Game.delete_save()
+	Game.new_game()
+	Game.use_touch = true
+	touch.visible = true
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.change_job("swordsman")
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	await change_map("town", "start")
+	dialog.close()
+	await _wait(1.0)
+	await _rv_shot("02_town")
+	Game.level = 4
+	Game.stat_points = 6
+	await change_map("field", "default")
+	dialog.close()
+	await _wait(1.0)
+	await _rv_fight(2.5, 1.2)
+	await _rv_shot("05_meadow_fight")
+	await _rv_fight(1.3, 0.5)
+	await _rv_shot("06_meadow_fight2")
+	Game.stat_points = 0
+	Game.level = 8
+	Game.change_job("mage")
+	await change_map("grove", "default")
+	dialog.close()
+	await _wait(1.0)
+	# Walk into King Mochi and keep casting: he should push you out.
+	await _rv_fight(4.0, 0.8, 0.0)
+	await _rv_shot("08_boss")
+	show_watcher()
+	await _wait(1.4)
+	await _rv_shot("08_boss_watcher")
+	open_menu()
+	menu._set_tab("status")
+	await _wait(0.4)
+	await _rv_shot("09_menu_status")
+	close_menu()
+	Game.quest_done = true
+	Game.boss_kills = 1
+	Game.demo_end_shown = true
+	Game.change_job("archer")
+	for f in [3, 45]:
+		Game.level = int(13 + f * 2.4)
+		_set_tower_floor(f)
+		await change_map("tower", "start")
+		dialog.close()
+		await _wait(1.0)
+		await _rv_fight(3.0, 1.0)
+		await _rv_shot("10_tower_%03d" % f)
+	print("REVIEW DONE")
+	get_tree().quit(0)
+
+
+var _rv_dir := "/tmp/review"
+
+
+func _rv_shot(shot_name: String) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png("%s/%s.png" % [_rv_dir, shot_name])
+	print("REVIEW SHOT ", shot_name)
+
+
+## Fight the nearest monster for a while: walk up to it (to within
+## [param keep] pixels), hold attack and use the first skill now and then.
+func _rv_fight(seconds: float, skill_every: float, keep: float = 70.0) -> void:
+	var t := 0.0
+	var st := 0.0
+	Input.action_press("attack")
+	while t < seconds:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		st += 1.0 / 60.0
+		if player == null or not is_instance_valid(player):
+			break
+		player.hp = player.max_hp
+		var best: Node2D = null
+		var bd := 99999.0
+		for n in get_tree().get_nodes_in_group("enemies"):
+			var e := n as Entity
+			if e == null or e.is_dead:
+				continue
+			var d := player.global_position.distance_to(e.global_position)
+			if d < bd:
+				bd = d
+				best = e
+		if best != null and bd > keep:
+			Game.touch_move = (best.global_position - player.global_position).normalized()
+		else:
+			Game.touch_move = Vector2.ZERO
+		if st >= skill_every and best != null and bd < 260.0:
+			st = 0.0
+			var ids := player.skill_ids()
+			if ids.size() > 0 and str(ids[0]) != "":
+				player.use_skill(str(ids[0]), "skill_1")
+	Input.action_release("attack")
+	Game.touch_move = Vector2.ZERO
+
+
 func _label_shot() -> void:
 	var out := "/tmp/label_shot.png"
 	for a in OS.get_cmdline_user_args():
@@ -2500,6 +2641,81 @@ func _smoke_stability() -> void:
 	print("SMOKE: catcher called by Godot ", ErrorCatcher.calls - calls0, " warning in trail ", trail.contains("smoke check warning"), " direct in trail ", trail.contains("smoke check direct"), " music restarts ", trail.contains("music: town from the top") and Sfx._music.playing)
 	var link := Settings.crash_report_link("trail", "log", "Android: crash (native code) [5]")
 	print("SMOKE: frame rates ", seen, " android exits off android '", CrashTrail.android_exits(), "' report has reason ", link.uri_decode().contains("crash (native code)"))
+
+
+## The fixes from the v0.19.7 review: fewer messages at once, damage numbers
+## that add up, no formulas in the Status tab, a push out of monsters, the
+## softer Banner loss and the hooded figure's early look.
+func _smoke_review() -> void:
+	Game.demo = true
+	Game.delete_save()
+	Game.new_game()
+	Game.prologue_seen = true
+	Game.seen_intro = true
+	Game.tutorial_step = 99
+	Game.level = 20
+	await change_map("field", "default")
+	dialog.close()
+	hud.toasts.clear()
+	hud._waiting.clear()
+	for i in 4:
+		Game.toast.emit("Same message", Ui.TEXT)
+	for i in 5:
+		Game.toast.emit("Message %d" % i, Ui.TEXT)
+	var same_count := 0
+	for t in hud.all_toasts():
+		if str(t[0]) == "Same message":
+			same_count = int(t[3])
+	print("SMOKE: review toasts shown ", hud.toasts.size(), " waiting ", hud._waiting.size(), " repeats counted ", same_count)
+	var emitted: Array = []
+	var count_toast := func(text: String, _c: Color) -> void: emitted.append(text)
+	Game.toast.connect(count_toast)
+	Game._gain_job_xp(Game.job_xp_to_next() * 6)
+	Game.toast.disconnect(count_toast)
+	print("SMOKE: review job level-ups one message ", emitted.size() == 1, " '", emitted[0] if not emitted.is_empty() else "", "'")
+	# Damage numbers: quick hits on one target add up; at most MAX_NUMBERS.
+	var target := _smoke_spawn("mochi", player.global_position + Vector2(300.0, 0.0))
+	for i in 3:
+		Fx.number(target.global_position, 100.0, false, Color.WHITE, target)
+	var merged: Array = []
+	for n in Fx.top_fx.get_children():
+		var ft := n as FloatText
+		if ft != null and ft.is_number and not ft.is_queued_for_deletion() and ft.owner_id == target.get_instance_id():
+			merged.append(ft.text)
+	for i in 30:
+		Fx.number(player.global_position + Vector2(float(i), 0.0), 12345678.0, i % 2 == 0, Color.WHITE)
+	var live := 0
+	for n in Fx.top_fx.get_children():
+		var ft2 := n as FloatText
+		if ft2 != null and ft2.is_number and not ft2.is_queued_for_deletion():
+			live += 1
+	print("SMOKE: review numbers merged ", merged, " on screen ", live, " max ", Fx.MAX_NUMBERS, " short ", Fx._number_text(12345678.0, true))
+	# No formulas or percentages in the Status tab or the +10 previews.
+	open_menu()
+	menu._set_tab("status")
+	await get_tree().process_frame
+	var bad: Array = []
+	for l in menu.content.find_children("*", "Label", true, false):
+		var txt := str((l as Label).text)
+		if txt.contains("%") or txt.contains("1.003") or txt.contains("compound"):
+			bad.append(txt.left(60))
+	close_menu()
+	for k in Game.STAT_KEYS:
+		var pv := Game.stat_preview(str(k), 10)
+		if pv.contains("%"):
+			bad.append(pv)
+	print("SMOKE: review status formulas ", bad)
+	# Standing inside a monster pushes you out.
+	target.global_position = player.global_position + Vector2(3.0, 0.0)
+	var push := player.body_push(Vector2.ZERO)
+	print("SMOKE: review body push ", snappedf(push.length(), 1.0), " away ", push.x < 0.0)
+	target.queue_free()
+	print("SMOKE: review banner retry ", [GameMap.banner_retry_floor(10), GameMap.banner_retry_floor(30), GameMap.banner_retry_floor(200)])
+	var w := show_watcher()
+	await _wait(0.2)
+	print("SMOKE: review watcher shows ", w != null and is_instance_valid(w))
+	await _wait(HoodedWatcher.STAY + 0.3)
+	print("SMOKE: review watcher gone ", not is_instance_valid(w))
 
 
 ## In the full game, nothing calls it a demo: the chapter 1 message, Vex's
@@ -3437,5 +3653,6 @@ func _smoke_test() -> void:
 	await _smoke_hooded()
 	await _smoke_full_texts()
 	_smoke_stability()
+	await _smoke_review()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

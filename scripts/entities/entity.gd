@@ -71,12 +71,14 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 	flash = 0.12
 	hp_bar_timer = 3.0
 	knock_velocity += knock
-	Fx.number(global_position + Vector2(0.0, -radius - 18.0), amount, crit, number_color)
+	Fx.number(global_position + Vector2(0.0, -radius - 18.0), amount, crit, number_color, self)
 	if is_in_group("player"):
 		Sfx.play("hurt", 0.06)
 	elif is_in_group("enemies"):
 		Sfx.play("crit" if crit else "hit", 0.1)
 		Game.note_hit(amount)
+		if crit:
+			Fx.crit_feel()
 	_on_hurt(amount, crit)
 	if hp <= 0.0:
 		hp = 0.0
@@ -91,7 +93,7 @@ func heal(amount: float) -> void:
 	hp = minf(max_hp, hp + amount)
 	var gained := hp - before
 	if gained >= 1.0:
-		Fx.text(global_position + Vector2(0.0, -radius - 18.0), "+" + CombatMath.fmt_full(gained), Color(0.45, 1.0, 0.5), 17)
+		Fx.text(global_position + Vector2(0.0, -radius - 18.0), "+" + CombatMath.fmt_short(gained), Color(0.45, 1.0, 0.5), 17)
 
 
 func die() -> void:
@@ -193,7 +195,7 @@ func true_damage(amount: float, color: Color) -> void:
 		return
 	hp -= amount
 	hp_bar_timer = 3.0
-	Fx.text(global_position + Vector2(0.0, -radius - 18.0), CombatMath.fmt_full(amount), color, 15)
+	Fx.number(global_position + Vector2(0.0, -radius - 18.0), amount, false, color, self)
 	if hp <= 0.0:
 		hp = 0.0
 		die()
