@@ -70,8 +70,27 @@ func hitstop(duration: float = 0.05) -> void:
 	_hitstop = true
 	Engine.time_scale = 0.05
 	await get_tree().create_timer(duration, true, false, true).timeout
-	Engine.time_scale = 1.0
+	Engine.time_scale = _rest_scale()
 	_hitstop = false
+
+
+## Slow motion for [param seconds] of real time (a perfect dodge). A hit-stop
+## during it goes back to slow motion, not full speed.
+const SLOW_SCALE := 0.3
+var _slow_until := 0
+
+
+func slowmo(seconds: float) -> void:
+	_slow_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	if not _hitstop:
+		Engine.time_scale = SLOW_SCALE
+	await get_tree().create_timer(seconds, true, false, true).timeout
+	if not _hitstop and Time.get_ticks_msec() >= _slow_until - 5:
+		Engine.time_scale = 1.0
+
+
+func _rest_scale() -> float:
+	return SLOW_SCALE if Time.get_ticks_msec() < _slow_until else 1.0
 
 
 func add_entity(node: Node2D) -> bool:
