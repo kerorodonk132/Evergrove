@@ -399,9 +399,10 @@ func _draw_above() -> void:
 func _draw_strike() -> void:
 	if phase == "warn":
 		var p := clampf(t / wait, 0.0, 1.0)
-		draw_circle(Vector2.ZERO, radius, Color(0.15, 0.1, 0.05, 0.18 + 0.3 * p))
-		draw_circle(Vector2.ZERO, radius * p, Color(0.1, 0.06, 0.03, 0.25))
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, Color(1.0, 0.45, 0.3, 0.8), 2.0, true)
+		var blink := 0.75 + 0.25 * sin(_anim * 20.0)
+		draw_circle(Vector2.ZERO, radius, Color(0.08, 0.04, 0.02, 0.3 + 0.35 * p))
+		draw_circle(Vector2.ZERO, radius * p, Color(1.0, 0.3, 0.15, 0.3))
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 36, Color(1.0, 0.35, 0.2, blink), 3.0, true)
 	elif phase == "debris":
 		var a := clampf((wait - t) / 1.0, 0.0, 1.0)
 		for i in 5:
@@ -415,8 +416,16 @@ func _draw_mushroom() -> void:
 	if phase == "swell":
 		swell = clampf(t / wait, 0.0, 1.0)
 		# Where the cloud will reach: get out of the ring.
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, Color(0.75, 1.0, 0.4, 0.4 + 0.4 * swell), 2.0, true)
-		draw_circle(Vector2.ZERO, radius, Color(0.6, 0.9, 0.3, 0.08 + 0.12 * swell))
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, Color(0.8, 1.0, 0.3, 0.5 + 0.4 * swell), 3.0, true)
+		draw_circle(Vector2.ZERO, radius, Color(0.6, 0.9, 0.3, 0.1 + 0.15 * swell))
+	else:
+		# Always a faint ring and a few drifting spores, so you can tell the
+		# poisonous ones from the Grotto's ordinary mushrooms.
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, Color(0.75, 1.0, 0.3, 0.16), 2.0, true)
+	for i in 4:
+		var f := fmod(_anim * 0.35 + float(i) * 0.25, 1.0)
+		var sx := sin(float(i) * 2.3 + _anim) * 14.0
+		draw_circle(Vector2(sx, -40.0 - 30.0 * f), 2.5, Color(0.8, 1.0, 0.35, 0.8 * (1.0 - f)))
 	DrawUtil.shadow(self, Vector2(0.0, 6.0), 22.0)
 	draw_rect(Rect2(-6.0, -18.0, 12.0, 22.0), Color(0.92, 0.88, 0.78))
 	draw_rect(Rect2(-6.0, -18.0, 12.0, 22.0), DrawUtil.OUTLINE, false, 2.0)
@@ -425,12 +434,13 @@ func _draw_mushroom() -> void:
 	for i in 17:
 		var a := PI + PI * float(i) / 16.0
 		cap.append(Vector2(cos(a) * cap_r, -16.0 + sin(a) * cap_r * 0.75))
-	draw_colored_polygon(cap, Color(0.62, 0.3, 0.72).lerp(Color(0.85, 0.95, 0.4), swell * 0.6))
+	# Toxic green with dark spots: unlike any of the Grotto's own mushrooms.
+	draw_colored_polygon(cap, Color(0.55, 0.78, 0.2).lerp(Color(0.9, 1.0, 0.45), swell * 0.7))
 	var edge := cap.duplicate()
 	edge.append(cap[0])
 	draw_polyline(edge, DrawUtil.OUTLINE, 2.0, true)
-	for sp in [Vector2(-9.0, -26.0), Vector2(6.0, -30.0), Vector2(12.0, -21.0)]:
-		draw_circle(sp * (cap_r / 24.0) + Vector2(0.0, -16.0 + 16.0 * (cap_r / 24.0)), 3.0, Color(0.95, 0.9, 1.0, 0.9))
+	for sp in [Vector2(-9.0, -26.0), Vector2(6.0, -30.0), Vector2(12.0, -21.0), Vector2(-15.0, -19.0)]:
+		draw_circle(sp * (cap_r / 24.0) + Vector2(0.0, -16.0 + 16.0 * (cap_r / 24.0)), 3.2, Color(0.3, 0.12, 0.35, 0.9))
 
 
 func _draw_water() -> void:
