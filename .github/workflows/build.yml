@@ -41,7 +41,7 @@ jobs:
             printf '%s\n' "$NOTES"
           } > notes.txt
           gh release create "full-build-$BUILD" --draft --repo "$REPO" \
-            --title "Thistlewake v0.20.0 FULL (build $BUILD)" --notes-file notes.txt
+            --title "Thistlewake v0.21.0 FULL (build $BUILD)" --notes-file notes.txt
           # Keep only the 3 newest full-game drafts.
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
             -q '.[] | select(.isDraft) | .tagName' | grep '^full-build-' | sort -t- -k3 -n -r | tail -n +4 | \
@@ -286,7 +286,7 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.20.0 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.21.0 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
           mkdir -p build/android full
           touch build/.gdignore full/.gdignore
@@ -366,7 +366,7 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.20.0 (build $BUILD)" --notes-file notes.txt --latest
+            --repo "$REPO" --title "Thistlewake v0.21.0 (build $BUILD)" --notes-file notes.txt --latest
           # Keep only the 5 newest public demo builds (the full-game drafts are
           # trimmed by the full-draft job).
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
