@@ -141,6 +141,8 @@ func _ready() -> void:
 		_label_shot()
 	elif "--review-shots" in OS.get_cmdline_user_args():
 		_review_shots()
+	elif "--hazard-shots" in OS.get_cmdline_user_args():
+		_hazard_shots()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -2643,6 +2645,158 @@ func _smoke_stability() -> void:
 	print("SMOKE: frame rates ", seen, " android exits off android '", CrashTrail.android_exits(), "' report has reason ", link.uri_decode().contains("crash (native code)"))
 
 
+## Tower hazards (TowerHazards): each demo biome has its own; they hurt by a
+## share of max HP, rolling gets you through, deep water slows you and stops
+## rolls, barrels blow up the monsters next to them, and the Banner steps out
+## of danger.
+func _smoke_hazards() -> void:
+	Game.delete_save()
+	Game.new_game()
+	Game.prologue_seen = true
+	Game.seen_intro = true
+	Game.tutorial_step = 99
+	Game.quest_done = true
+	Game.boss_kills = 1
+	Game.demo_end_shown = true
+	Game.level = 80
+	var counts := {}
+	for f in [5, 15, 25, 35, 48]:
+		_set_tower_floor(f)
+		await change_map("tower", "start")
+		dialog.close()
+		var kinds := {}
+		for n in get_tree().get_nodes_in_group(Hazard.GROUP):
+			var k := str((n as Hazard).kind)
+			kinds[k] = int(kinds.get(k, 0)) + 1
+		var barrels := get_tree().get_nodes_in_group("breakables").size()
+		if barrels > 0:
+			kinds["barrel"] = barrels
+		counts[f] = kinds
+	print("SMOKE: hazards by floor ", counts, " hints ", Game.hazards_seen.size())
+	# Test each one on its own: no monsters, no other hazards.
+	for n in get_tree().get_nodes_in_group("enemies"):
+		n.queue_free()
+	for n in get_tree().get_nodes_in_group(Hazard.GROUP):
+		n.queue_free()
+	await _wait(0.1)
+	map.cleared = true
+	var here := Vector2(650.0, 600.0)
+	player.global_position = here
+	player.hp = player.max_hp
+	player.invuln = 0.0
+	var rock := Hazard.new()
+	rock.kind = "strike"
+	rock.position = here
+	Fx.add_ground(rock)
+	await get_tree().process_frame
+	var steer := Hazard.steer(get_tree(), here + Vector2(12.0, 0.0), 12.0)
+	await _wait(1.3)
+	var took := 1.0 - player.hp / player.max_hp
+	player.hp = player.max_hp
+	var rock2 := Hazard.new()
+	rock2.kind = "strike"
+	rock2.position = here
+	Fx.add_ground(rock2)
+	await _wait(0.7)
+	player.invuln = 1.0
+	await _wait(0.6)
+	print("SMOKE: hazard rock took ", snappedf(took, 0.01), " rolled through ", is_equal_approx(player.hp, player.max_hp), " banner steps away ", steer.x > 0.0)
+	# Lava: erupts along the crack.
+	player.invuln = 0.0
+	player.hp = player.max_hp
+	var lava := Hazard.new()
+	lava.kind = "lava"
+	lava.length = 200.0
+	lava.share_you = 0.16
+	lava.position = here - Vector2(100.0, 0.0)
+	Fx.add_ground(lava)
+	await get_tree().process_frame
+	lava._next("warn", 0.1)
+	await _wait(0.6)
+	print("SMOKE: hazard lava took ", snappedf(1.0 - player.hp / player.max_hp, 0.01))
+	lava.queue_free()
+	# Deep water: slower, and no rolling.
+	player.hp = player.max_hp
+	var pool := Hazard.new()
+	pool.kind = "water"
+	pool.radius = 120.0
+	pool.position = here
+	Fx.add_ground(pool)
+	await _wait(0.2)
+	var slowed := player.move_mult()
+	player.stamina = 999.0
+	player._try_roll(Vector2.RIGHT)
+	print("SMOKE: hazard water slows ", slowed < 1.0, " in water ", Hazard.in_water(get_tree(), here), " no roll ", player.roll_time <= 0.0)
+	pool.queue_free()
+	await _wait(0.2)
+	# A barrel next to a monster: you hit it, it blows up the monster.
+	var mon := _smoke_spawn("mochi", here + Vector2(260.0, 0.0))
+	mon.stun = 5.0
+	var barrel := Barrel.new()
+	barrel.setup_barrel(here + Vector2(300.0, 0.0))
+	Fx.add_entity(barrel)
+	await get_tree().process_frame
+	var targeted := Fx.player_targets(get_tree()).has(barrel)
+	var mon_hp := mon.hp
+	barrel.receive_hit(1.0, "neutral", 0.0, Vector2.ZERO)
+	await _wait(Barrel.FUSE + 0.3)
+	var mon_took := 1.0 if not is_instance_valid(mon) or mon.is_dead else 1.0 - mon.hp / mon_hp
+	print("SMOKE: hazard barrel your target ", targeted, " blew up ", not is_instance_valid(barrel), " monster took ", snappedf(mon_took, 0.01), " you safe ", is_equal_approx(player.hp, player.max_hp))
+	map.cleared = false
+
+
+## Screenshots of each demo biome's hazards: "--hazard-shots dir=<folder>".
+func _hazard_shots() -> void:
+	_rv_dir = "/tmp/hazards"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("dir="):
+			_rv_dir = str(a).substr(4)
+	DirAccess.make_dir_recursive_absolute(_rv_dir)
+	await _wait(1.0)
+	Game.delete_save()
+	Game.new_game()
+	Game.use_touch = true
+	touch.visible = true
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.quest_done = true
+	Game.boss_kills = 1
+	Game.demo_end_shown = true
+	Game.change_job("swordsman")
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	for f in [5, 15, 25, 35, 45, 49]:
+		Game.level = int(13 + f * 2.4)
+		_set_tower_floor(f)
+		await change_map("tower", "start")
+		dialog.close()
+		await _wait(0.8)
+		await _rv_fight(2.5, 1.0)
+		# Show every hazard's warning, then what it does.
+		for n in get_tree().get_nodes_in_group(Hazard.GROUP):
+			var h := n as Hazard
+			match h.kind:
+				"spores":
+					h._next("swell", 0.9)
+				"lava", "firejet":
+					h._next("warn", 0.8)
+				"water":
+					h._next("rising", 1.6)
+		var lit := false
+		for n in get_tree().get_nodes_in_group("breakables"):
+			if not lit:
+				(n as Barrel).light(1.1)
+				lit = true
+		await _wait(0.5)
+		await _rv_shot("floor_%03d_warn" % f)
+		await _wait(0.75)
+		await _rv_shot("floor_%03d_hit" % f)
+	print("REVIEW DONE")
+	get_tree().quit(0)
+
+
 ## The fixes from the v0.19.7 review: fewer messages at once, damage numbers
 ## that add up, no formulas in the Status tab, a push out of monsters, the
 ## softer Banner loss and the hooded figure's early look.
@@ -3654,5 +3808,6 @@ func _smoke_test() -> void:
 	await _smoke_full_texts()
 	_smoke_stability()
 	await _smoke_review()
+	await _smoke_hazards()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

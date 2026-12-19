@@ -19,6 +19,9 @@ var atk := 5.0
 var speed := 60.0
 var xp_reward := 10
 var aggressive := false
+## Steps out of tower hazards (the Ashen Banner, the hooded figure). Normal
+## monsters blunder into them: lure them in.
+var avoids_hazards := false
 var provoked := false
 var body_color := Color.WHITE
 var target = null
@@ -199,6 +202,8 @@ func _physics_process(delta: float) -> void:
 	if waiting and attack_cd <= 0.0 and Fx.squad != null and Fx.squad.has_free_turn():
 		waiting = false
 	velocity += _separation()
+	if avoids_hazards:
+		velocity += Hazard.steer(get_tree(), global_position, radius) * maxf(speed, 120.0) * 1.3
 	velocity *= move_mult()
 	move_with_knockback(delta)
 	_redraw_if_seen()

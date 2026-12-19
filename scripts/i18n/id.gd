@@ -873,4 +873,11 @@ const TEXT := {
 	"Crit damage up": "Damage crit naik",
 	"So that's how you fight.": "Jadi begitu caramu bertarung.",
 	"Someone in a hood was watching the fight.": "Seseorang bertudung mengawasi pertarunganmu.",
+	"Explosive barrels! Hit one and it blows up a moment later: lure monsters next to it, then step back.": "Tong peledak! Pukul satu dan sesaat kemudian ia meledak: pancing monster ke dekatnya, lalu mundur.",
+	"Rocks fall from the ceiling here. When a shadow grows under you, get out (or roll).": "Di sini batu berjatuhan dari langit-langit. Saat bayangan membesar di bawahmu, menyingkirlah (atau berguling).",
+	"Giant mushrooms puff poison spores. When a cap swells, step out of its ring.": "Jamur raksasa menyemburkan spora beracun. Saat tudungnya membengkak, keluarlah dari lingkarannya.",
+	"Deep water slows everyone and you can't roll in it. Watch for the tide: the pools grow.": "Air dalam memperlambat semua orang dan kamu tidak bisa berguling di dalamnya. Awas air pasang: kolamnya membesar.",
+	"Lava cracks glow before they erupt. Stand clear when they brighten (or roll).": "Retakan lava menyala sebelum meletus. Menjauhlah saat mulai terang (atau berguling).",
+	"Fire jets blast along the red lines. Wait for the burst, then run past.": "Semburan api menyembur di sepanjang garis merah. Tunggu semburannya, lalu lari melewatinya.",
+	"Too deep to roll!": "Terlalu dalam untuk berguling!",
 }

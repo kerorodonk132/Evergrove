@@ -353,6 +353,8 @@ static func _tower() -> GameMap:
 	# it and hide (the exit gap at the bottom stays open).
 	m.add_inner_walls(TOWER_INSET_SIDE, TOWER_INSET_TOP, TOWER_INSET_SIDE, TOWER_INSET_BOTTOM, [Rect2(575.0, 880.0, 150.0, 120.0)])
 	_tower_layout(m, rng, str(b["layout"]), str(b["prop"]), b["plaza"], f % 10 == 0)
+	# The ground fights you: barrels, falling rocks, spores, tides, lava.
+	TowerHazards.place(m, f)
 	m.ground.scatter_decor(rng, 260, b["flowers"])
 	# The biome's colour tint and weather.
 	var tint := CanvasModulate.new()

@@ -104,6 +104,8 @@ var demo := not Edition.FULL
 var finale_seen := false
 ## The tower's fighting styles already explained by a hint (see Monster.STYLE_HINTS).
 var styles_seen := {}
+## Tower hazards you've been told about (TowerHazards.HINTS).
+var hazards_seen := {}
 ## Set once the opening scene (the Ashen Banner in Tansybrook) has played.
 var prologue_seen := false
 ## Menu tabs that unlock as you play: id -> true once you've looked at it
@@ -265,6 +267,7 @@ func new_game() -> void:
 	demo_end_shown = false
 	finale_seen = false
 	styles_seen = {}
+	hazards_seen = {}
 	prologue_seen = false
 	features = {}
 	story = {}
@@ -355,7 +358,7 @@ func save_game() -> void:
 		"boss_kills": boss_kills, "rival_wins": rival_wins, "heals_interrupted": heals_interrupted, "rare_kills": rare_kills, "quest_done": quest_done, "hp": hp, "sp": sp,
 		"current_map": current_map, "kills": kills, "play_time": play_time,
 		"demo_end_shown": demo_end_shown, "seen_intro": seen_intro, "tutorial_step": tutorial_step,
-		"finale_seen": finale_seen, "styles_seen": styles_seen, "prologue_seen": prologue_seen, "features": features, "story": story,
+		"finale_seen": finale_seen, "styles_seen": styles_seen, "hazards_seen": hazards_seen, "prologue_seen": prologue_seen, "features": features, "story": story,
 		"rebirth_active": rebirth_active, "rebirths": rebirths, "rebirth_bonus": rebirth_bonus,
 		"record_floor": record_floor, "ghost": ghost,
 		"floors_climbed": floors_climbed, "pages_found": pages_found,
@@ -531,6 +534,8 @@ func load_game() -> bool:
 	finale_seen = bool(data.get("finale_seen", false))
 	var ss = data.get("styles_seen", {})
 	styles_seen = (ss as Dictionary).duplicate() if ss is Dictionary else {}
+	var hs = data.get("hazards_seen", {})
+	hazards_seen = (hs as Dictionary).duplicate() if hs is Dictionary else {}
 	# Older saves skip the opening scene and already have every menu tab.
 	prologue_seen = bool(data.get("prologue_seen", true))
 	var feats = data.get("features", null)

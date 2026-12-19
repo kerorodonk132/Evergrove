@@ -122,6 +122,7 @@ static func intro_text(f: int) -> String:
 func setup_rival(role_id: String, pos: Vector2, lvl: int, floor_no: int, total_share: float) -> void:
 	# Start from the tower boss's numbers at this level, then split them.
 	setup("king_mochi", pos, lvl)
+	avoids_hazards = true
 	role = role_id
 	rfloor = floor_no
 	var rd: Dictionary = ROLES[role]

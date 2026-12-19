@@ -119,6 +119,9 @@ func _physics_process(delta: float) -> void:
 	_use_ability(p)
 	_act(p)
 	velocity += _keep_apart()
+	# Out of tower hazards, and slowed in deep water like everyone else.
+	velocity += Hazard.steer(get_tree(), global_position, radius) * 190.0
+	velocity *= move_mult()
 	move_with_knockback(delta)
 	if velocity.length() > 20.0:
 		walk_phase += delta * 11.0
