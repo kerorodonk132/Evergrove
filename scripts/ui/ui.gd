@@ -8,6 +8,14 @@ const MUTED := Color(0.68, 0.69, 0.74)
 const ACCENT := Color(1.0, 0.82, 0.35)
 const GOOD := Color(0.55, 0.95, 0.6)
 const BAD := Color(1.0, 0.5, 0.5)
+## The storybook menu: a wooden book with a parchment page, written in ink.
+const PAGE := Color(0.96, 0.91, 0.78)
+const INK := Color(0.24, 0.16, 0.09)
+const INK_MUTED := Color(0.46, 0.36, 0.26)
+const WOOD := Color(0.45, 0.28, 0.15)
+const WOOD_DARK := Color(0.28, 0.17, 0.09)
+const GOLD := Color(0.86, 0.68, 0.3)
+const CREAM := Color(1.0, 0.95, 0.84)
 
 
 static func panel_style(bg: Color = BG) -> StyleBoxFlat:
@@ -20,12 +28,17 @@ static func panel_style(bg: Color = BG) -> StyleBoxFlat:
 	return sb
 
 
-static func _button_style(bg: Color, border: Color) -> StyleBoxFlat:
+static func _button_style(bg: Color, border: Color, raised: bool = true) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.set_corner_radius_all(10)
 	sb.set_border_width_all(2)
 	sb.border_color = border
+	if raised:
+		# A darker lip underneath, like a wooden block.
+		sb.shadow_color = Color(0.12, 0.07, 0.03, 0.55)
+		sb.shadow_size = 1
+		sb.shadow_offset = Vector2(0.0, 3.0)
 	sb.content_margin_left = 14.0
 	sb.content_margin_right = 14.0
 	sb.content_margin_top = 6.0
@@ -33,22 +46,87 @@ static func _button_style(bg: Color, border: Color) -> StyleBoxFlat:
 	return sb
 
 
+## A carved wooden button with gold trim that squashes when pressed and
+## springs back.
 static func button(text: String, cb: Callable, min_width: float = 0.0, font_size: int = 18) -> Button:
 	var b := Button.new()
 	b.pressed.connect(Sfx.play.bind("click"))
 	b.text = text
 	b.custom_minimum_size = Vector2(min_width, 44.0)
 	b.add_theme_font_size_override("font_size", font_size)
-	b.add_theme_color_override("font_color", TEXT)
+	b.add_theme_color_override("font_color", CREAM)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color(0.5, 0.5, 0.55))
-	b.add_theme_stylebox_override("normal", _button_style(Color(0.22, 0.24, 0.32), Color(0.4, 0.42, 0.52)))
-	b.add_theme_stylebox_override("hover", _button_style(Color(0.3, 0.33, 0.44), ACCENT))
-	b.add_theme_stylebox_override("pressed", _button_style(Color(0.4, 0.34, 0.2), ACCENT))
-	b.add_theme_stylebox_override("focus", _button_style(Color(0.3, 0.33, 0.44, 0.0), ACCENT))
-	b.add_theme_stylebox_override("disabled", _button_style(Color(0.16, 0.17, 0.2), Color(0.25, 0.26, 0.3)))
+	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.9, 0.6))
+	b.add_theme_color_override("font_focus_color", CREAM)
+	b.add_theme_color_override("font_disabled_color", Color(0.7, 0.64, 0.56))
+	b.add_theme_stylebox_override("normal", _button_style(WOOD, Color(0.72, 0.55, 0.28)))
+	b.add_theme_stylebox_override("hover", _button_style(WOOD.lightened(0.12), GOLD))
+	b.add_theme_stylebox_override("pressed", _button_style(WOOD_DARK, GOLD, false))
+	b.add_theme_stylebox_override("focus", _button_style(Color(0.0, 0.0, 0.0, 0.0), Color(1.0, 0.85, 0.45), false))
+	b.add_theme_stylebox_override("disabled", _button_style(Color(0.4, 0.34, 0.28), Color(0.52, 0.45, 0.36)))
+	b.button_down.connect(func() -> void: squash(b, true))
+	b.button_up.connect(func() -> void: squash(b, false))
 	b.pressed.connect(cb)
 	return b
+
+
+## Press feedback: squash a control a little, or spring it back.
+static func squash(c: Control, down: bool) -> void:
+	if c == null or not c.is_inside_tree():
+		return
+	c.pivot_offset = c.size * 0.5
+	var tw := c.create_tween()
+	if down:
+		tw.tween_property(c, "scale", Vector2(0.92, 0.92), 0.05)
+	else:
+		tw.tween_property(c, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A pop: a control grows a touch and settles (a number that changed).
+static func pop(c: Control) -> void:
+	if c == null or not c.is_inside_tree():
+		return
+	c.pivot_offset = c.size * 0.5
+	c.scale = Vector2(1.25, 1.25)
+	c.create_tween().tween_property(c, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A slightly darker card on the parchment page (gold-edged when it matters).
+static func card_style(gold: bool = false) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.92, 0.85, 0.69)
+	sb.set_corner_radius_all(10)
+	sb.set_border_width_all(2 if gold else 1)
+	sb.border_color = GOLD if gold else Color(0.66, 0.53, 0.36)
+	sb.set_content_margin_all(10.0)
+	return sb
+
+
+## The ink colour for text written on the parchment page: light text colours
+## become dark ones of the same hue, so they stay readable.
+static func ink(c: Color) -> Color:
+	if c.v <= 0.6 or c.a < 0.05:
+		return c
+	if c.s < 0.2:
+		return INK if c.v > 0.85 else INK_MUTED
+	var out := Color.from_hsv(c.h, clampf(c.s * 1.15, 0.5, 0.95), 0.62, c.a)
+	while out.get_luminance() > 0.14 and out.v > 0.15:
+		out.v -= 0.03
+	return out
+
+
+## Turns every label under [param node] to ink (buttons keep their wood
+## look; anything marked "keep_colors" is left as it is).
+static func ink_all(node: Node) -> void:
+	for c in node.get_children():
+		if c.has_meta("keep_colors"):
+			continue
+		if c is Button:
+			continue
+		if c is Label:
+			var l := c as Label
+			l.add_theme_color_override("font_color", ink(l.get_theme_color("font_color")))
+		ink_all(c)
 
 
 static func label(text: String, font_size: int = 18, color: Color = TEXT, wrap: bool = false) -> Label:

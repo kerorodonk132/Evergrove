@@ -882,4 +882,6 @@ const TEXT := {
 	"Too deep to roll!": "Terlalu dalam untuk berguling!",
 	"Perfect!": "Sempurna!",
 	"Perfect dodge! Roll just as a hit lands: time slows, and your next attack is a sure critical hit.": "Dodge sempurna! Berguling tepat saat serangan mendarat: waktu melambat, dan serangan berikutnya pasti critical.",
+	"Stat points": "Poin stat",
+	"Main stat": "Stat utama",
 }
