@@ -81,8 +81,13 @@ static func everyone(tree: SceneTree) -> Array:
 ## A hazard hits [param e]: a share of its max HP, skipping defense. Rolling
 ## (invulnerable) avoids it. Monsters take [param monster_share]; the Ashen
 ## Banner and the hooded figure take half that.
-static func hurt(e: Entity, you_share: float, monster_share: float, color: Color, push: Vector2 = Vector2.ZERO) -> bool:
-	if e == null or e.is_dead or e.invuln > 0.0 or not e.is_inside_tree():
+static func hurt(e: Entity, you_share: float, monster_share: float, color: Color, push: Vector2 = Vector2.ZERO, dodgeable: bool = true) -> bool:
+	if e == null or e.is_dead or not e.is_inside_tree():
+		return false
+	if e.invuln > 0.0:
+		# Rolled through a rock, an eruption or a blast: maybe a perfect dodge.
+		if dodgeable and e is Player:
+			(e as Player).dodged()
 		return false
 	var share := you_share
 	if e.is_in_group("enemies"):
@@ -268,7 +273,7 @@ func _tick_spores(delta: float) -> void:
 				_ticks[id] = float(_ticks.get(id, 0.0)) - delta
 				if float(_ticks[id]) <= 0.0:
 					_ticks[id] = 0.5
-					hurt(e, share_you, share_monster, Color(0.7, 1.0, 0.45))
+					hurt(e, share_you, share_monster, Color(0.7, 1.0, 0.45), Vector2.ZERO, false)
 			if t >= wait:
 				_next("idle", lerpf(5.0, 3.0, ramp) * _rng.randf_range(0.8, 1.2))
 

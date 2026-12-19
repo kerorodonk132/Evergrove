@@ -62,7 +62,12 @@ func _apply() -> void:
 	var yours := target_group == "enemies" and (source == null or source is Player)
 	for n in Fx.victims(get_tree(), target_group, source):
 		var e := n as Entity
-		if e == null or e.is_dead or e.invuln > 0.0 or e == source:
+		if e == null or e.is_dead or e == source:
+			continue
+		if e.invuln > 0.0:
+			# Rolled through it: maybe a perfect dodge.
+			if e is Player and contains(e.global_position, e.radius * 0.6):
+				(e as Player).dodged()
 			continue
 		if contains(e.global_position, e.radius * 0.6):
 			var push := e.global_position - global_position

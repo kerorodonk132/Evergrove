@@ -57,7 +57,11 @@ func _physics_process(delta: float) -> void:
 		return
 	for n in Fx.victims(get_tree(), target_group, null):
 		var e := n as Entity
-		if e == null or e.is_dead or e.invuln > 0.0:
+		if e == null or e.is_dead:
+			continue
+		if e.invuln > 0.0:
+			if e is Player and e.global_position.distance_to(global_position) < radius + e.radius:
+				(e as Player).dodged()
 			continue
 		if pierce and _pierced.has(e.get_instance_id()):
 			continue

@@ -2751,6 +2751,59 @@ func _smoke_hazards() -> void:
 	map.cleared = false
 
 
+## Perfect dodge: rolling just as a hit lands slows time, gives the roll's
+## stamina back and makes your next attack a sure crit; rolling too early
+## only dodges. Works on monsters' attacks and on hazards.
+func _smoke_perfect() -> void:
+	var here := Vector2(650.0, 600.0)
+	player.global_position = here
+	player.knock_velocity = Vector2.ZERO
+	player.hp = player.max_hp
+	player.perfect_crit = 0.0
+	player._last_perfect = -100000
+	var before := Player.perfect_dodges
+	player.stamina = player.max_stamina * 0.5
+	var stamina_before: float = player.stamina
+	# A monster's attack lands 0.1 s after you start rolling.
+	Fx.telegraph_circle(here, 130.0, 0.1, 50.0, "neutral", "player_side", null)
+	player._try_roll(Vector2.RIGHT)
+	await _wait(0.15)
+	var perfect := Player.perfect_dodges == before + 1
+	var slowed := Engine.time_scale < 1.0
+	var refunded := player.stamina >= stamina_before - 1.0
+	var sure := player._crit() == 1.0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var spent := is_zero_approx(player.perfect_crit)
+	await _wait(0.8)
+	print("SMOKE: perfect dodge ", perfect, " slow ", slowed, " back to speed ", is_equal_approx(Engine.time_scale, 1.0), " stamina back ", refunded, " sure crit ", sure, " spent ", spent, " unhurt ", is_equal_approx(player.hp, player.max_hp), " tip ", Game.tips_seen.has("perfect_dodge"))
+	# Too early: the hit lands near the end of the roll. Dodged, not perfect.
+	player.global_position = here
+	player._last_perfect = -100000
+	player.stamina = player.max_stamina
+	before = Player.perfect_dodges
+	Fx.telegraph_circle(here, 130.0, 0.23, 50.0, "neutral", "player_side", null)
+	player._try_roll(Vector2.RIGHT)
+	await _wait(0.4)
+	print("SMOKE: perfect early roll not perfect ", Player.perfect_dodges == before, " unhurt ", is_equal_approx(player.hp, player.max_hp))
+	# A falling rock, rolled through at the last moment.
+	player.global_position = here
+	player._last_perfect = -100000
+	player.stamina = player.max_stamina
+	before = Player.perfect_dodges
+	var rock := Hazard.new()
+	rock.kind = "strike"
+	rock.radius = 130.0
+	rock.position = here
+	Fx.add_ground(rock)
+	while is_instance_valid(rock) and rock.t < rock.wait - 0.08:
+		await get_tree().physics_frame
+	player._try_roll(Vector2.RIGHT)
+	await _wait(0.3)
+	print("SMOKE: perfect dodge on a hazard ", Player.perfect_dodges == before + 1, " unhurt ", is_equal_approx(player.hp, player.max_hp))
+	await _wait(0.8)
+
+
 ## Screenshots of each demo biome's hazards: "--hazard-shots dir=<folder>".
 func _hazard_shots() -> void:
 	_rv_dir = "/tmp/hazards"
@@ -3815,5 +3868,6 @@ func _smoke_test() -> void:
 	_smoke_stability()
 	await _smoke_review()
 	await _smoke_hazards()
+	await _smoke_perfect()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

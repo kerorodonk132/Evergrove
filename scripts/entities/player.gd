@@ -24,6 +24,12 @@ const SKILL_SOUNDS := {
 }
 const ATTACK_SOUNDS := {"bolt": "magic", "arrow": "bow"}
 const ROLL_TIME := 0.26
+## Perfect dodge: a hit that lands within this long of starting a roll (so
+## you rolled at the last moment) slows time for a moment, refunds the roll's
+## stamina, and makes your next attack within PERFECT_CRIT_TIME a sure crit.
+const PERFECT_WINDOW := 0.18
+const PERFECT_SLOW := 0.5
+const PERFECT_CRIT_TIME := 2.0
 ## Chance that a hit misses a Thief completely (evasion).
 const THIEF_EVADE := 0.15
 const SWING_TIME := 0.2
@@ -65,6 +71,12 @@ var bless_time := 0.0
 var bless_amount := 0.15
 var bless_cut := 0.15
 var riposte_time := 0.0
+## Seconds left on a perfect dodge's sure crit (see dodged).
+var perfect_crit := 0.0
+var _perfect_used := false
+var _last_perfect := -100000
+## Perfect dodges this session (for tests).
+static var perfect_dodges := 0
 var riposte_active := false
 var ambush_mult := 1.5
 ## Remodel state: Guard's form, Smoke Bomb (no ambush), Cyclone and Snipe.
@@ -220,6 +232,12 @@ func _tick_timers(delta: float) -> void:
 	guard_time = maxf(0.0, guard_time - delta)
 	bless_time = maxf(0.0, bless_time - delta)
 	riposte_time = maxf(0.0, riposte_time - delta)
+	# The sure crit is spent by the first attack that uses it (every target
+	# that one swing hits).
+	if _perfect_used:
+		perfect_crit = 0.0
+		_perfect_used = false
+	perfect_crit = maxf(0.0, perfect_crit - delta)
 	counter_cd = maxf(0.0, counter_cd - delta)
 	_tick_cyclone(delta)
 	_tick_charge(delta)
@@ -331,6 +349,8 @@ func _raw(mult: float, is_skill: bool) -> float:
 
 ## Guard, Blessing and defensive passives reduce damage before defense.
 func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: Vector2, crit_mult: float = 1.4) -> float:
+	if invuln > 0.0 and not is_dead:
+		dodged()
 	# Thief: nimble enough that some hits miss outright.
 	if job == "thief" and not is_dead and invuln <= 0.0 and randf() < THIEF_EVADE:
 		Fx.text(global_position + Vector2(0.0, -46.0), "Miss", Color(0.85, 0.95, 1.0), 15)
@@ -357,7 +377,33 @@ func receive_hit(raw: float, attack_element: String, crit_chance: float, knock: 
 
 
 func _crit() -> float:
+	if perfect_crit > 0.0:
+		_perfect_used = true
+		return 1.0
 	return 1.0 if ambush else float(s["crit"])
+
+
+## Something would have hit you, but you were rolling (invulnerable). If the
+## roll started only a moment ago, it's a perfect dodge.
+func dodged() -> void:
+	if is_dead or roll_time <= 0.0 or ROLL_TIME - roll_time > PERFECT_WINDOW:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_perfect < 800:
+		return
+	_last_perfect = now
+	perfect_dodges += 1
+	perfect_crit = PERFECT_CRIT_TIME
+	_perfect_used = false
+	stamina = minf(max_stamina, stamina + float(s["dodge_cost"]))
+	Fx.slowmo(PERFECT_SLOW)
+	Fx.burst(global_position, Color(0.6, 0.9, 1.0), 70.0, 0.35)
+	Fx.text(global_position + Vector2(0.0, -52.0), "Perfect!", Color(0.65, 0.92, 1.0), 20)
+	Sfx.play("magic", 0.0, -2.0, 1.7)
+	Settings.buzz(20)
+	if not Game.tips_seen.has("perfect_dodge"):
+		Game.tips_seen["perfect_dodge"] = true
+		Game.toast.emit("Perfect dodge! Roll just as a hit lands: time slows, and your next attack is a sure critical hit.", Color(0.65, 0.92, 1.0))
 
 
 func _hit_arc(dir: Vector2, reach: float, arc: float, mult: float, knock_force: float, is_skill: bool) -> Array:
@@ -1116,6 +1162,10 @@ func _draw() -> void:
 		DrawUtil.circle_outlined(self, Vector2(-16.0, 4.0), 8.0, SKIN)
 		return
 	var side := 1.0 if facing.x >= 0.0 else -1.0
+	if perfect_crit > 0.0:
+		# A sure crit is ready: a pale blue glow at your feet.
+		var glow := 0.55 + 0.45 * sin(float(Time.get_ticks_msec()) * 0.012)
+		draw_arc(Vector2(0.0, 10.0), 19.0, 0.0, TAU, 32, Color(0.6, 0.9, 1.0, 0.8 * glow), 3.0, true)
 	if roll_time > 0.0:
 		var spin := (1.0 - roll_time / ROLL_TIME) * TAU * side
 		draw_set_transform(Vector2(0.0, -4.0), spin, Vector2.ONE)

@@ -1,4 +1,4 @@
-# Thistlewake — Demo v0.21
+# Thistlewake — Demo v0.22
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
@@ -81,7 +81,9 @@ be played in the browser", viewport 1280 × 720).
   away; `sim/remodels.py` keeps every one within 15% of its base skill where it's strong.
   Skills borrowed from a mastered job always use their base form.
 - Each job has its own job level and weapon; base level, stats and armor are shared. Free stat points
-  (STR, AGI, VIT, INT, DEX, LUK) and a dodge roll with i-frames.
+  (STR, AGI, VIT, INT, DEX, LUK) and a dodge roll with i-frames. **Perfect dodge:** roll just as a hit
+  lands (a monster's attack or a tower hazard) and time slows for a moment, the roll's stamina comes back,
+  and your next attack within 2 seconds is a sure critical hit (a blue glow at your feet and on ATK).
 - 14 monsters with telegraphed attacks (hop slam, thorn shot, fan shot, dash, poison cloud, ground smash,
   targeted blasts) and the King Mochi boss (slam, roll, summon; faster in phase 2). Twin Mochi splits in two.
 - **Level cap 500, Disgaea-style.** Big damage numbers (thousands, millions and up), multi-level jumps,

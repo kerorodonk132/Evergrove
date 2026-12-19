@@ -880,4 +880,6 @@ const TEXT := {
 	"Lava cracks glow before they erupt. Stand clear when they brighten (or roll).": "Retakan lava menyala sebelum meletus. Menjauhlah saat mulai terang (atau berguling).",
 	"Fire jets blast along the red lines. Wait for the burst, then run past.": "Semburan api menyembur di sepanjang garis merah. Tunggu semburannya, lalu lari melewatinya.",
 	"Too deep to roll!": "Terlalu dalam untuk berguling!",
+	"Perfect!": "Sempurna!",
+	"Perfect dodge! Roll just as a hit lands: time slows, and your next attack is a sure critical hit.": "Dodge sempurna! Berguling tepat saat serangan mendarat: waktu melambat, dan serangan berikutnya pasti critical.",
 }

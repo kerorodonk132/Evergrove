@@ -133,6 +133,10 @@ func _draw() -> void:
 			label = "POT %d" % Game.item_count("red_potion")
 		var tc := Color(1.0, 1.0, 1.0, 0.9 if not dimmed else 0.35)
 		draw_string(font, center + Vector2(-r, 6.0), Lang.t(label), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(15.0 * clampf(Settings.touch_scale, 0.85, 1.3)), tc)
+		if action == "attack" and player != null and float(player.perfect_crit) > 0.0:
+			# A perfect dodge's sure crit is ready.
+			var pulse := 0.6 + 0.4 * sin(float(Time.get_ticks_msec()) * 0.012)
+			draw_arc(center, r + 6.0, 0.0, TAU, 40, Color(0.6, 0.9, 1.0, pulse), 4.0, true)
 		if action == "menu" and Game.stat_points > 0:
 			# Stat points to spend: a gold badge on MENU.
 			var badge := center + Vector2(r * 0.8, -r * 0.8)
