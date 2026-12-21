@@ -2842,11 +2842,10 @@ func _looks_shots() -> void:
 	Game.toast.emit("Lost 120 gold.", Ui.BAD)
 	await _rv_fight(1.5, 0.8)
 	await _rv_shot("looks_fight")
-	hud.tutorial_label = "Tutorial 3 / 6"
-	hud.tutorial_text = "Hold ATK to keep attacking. Roll through red circles to dodge them."
+	Game.tutorial_step = 2
 	await _wait(0.3)
 	await _rv_shot("looks_tutorial")
-	hud.tutorial_text = ""
+	Game.tutorial_step = 99
 	for j in ["swordsman", "mage", "archer", "acolyte", "thief"]:
 		Game.change_job(j)
 		Game.job_levels[j] = 10

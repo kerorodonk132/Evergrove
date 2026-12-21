@@ -133,7 +133,7 @@ func _draw() -> void:
 		var ic := Color(Ui.CREAM.r, Ui.CREAM.g, Ui.CREAM.b, minf(1.0, 0.95 * maxf(op, 0.6)) if not dimmed else 0.35)
 		var k := r / 40.0
 		var icon_at := center + (Vector2(0.0, -6.0) * k if sid != "" else Vector2.ZERO)
-		ActionIcon.draw(self, ActionIcon.for_action(action, sid), icon_at, k * (0.85 if sid != "" else 1.0), ic)
+		ActionIcon.draw(self, ActionIcon.for_action(action, sid), icon_at, k * (1.15 if sid != "" else 1.4), ic)
 		if sid != "":
 			draw_string(font, center + Vector2(-r, r * 0.62), Lang.t(Game.skill_label(sid, true)), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(11.0 * clampf(Settings.touch_scale, 0.9, 1.3)), ic)
 		if action == "potion":
