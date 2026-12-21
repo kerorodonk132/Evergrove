@@ -126,6 +126,27 @@ static func plaque_style() -> StyleBoxFlat:
 	return sb
 
 
+## A parchment ribbon with forked tails behind it (messages, area names,
+## the logo's version).
+static func draw_ribbon(ci: CanvasItem, r: Rect2, alpha: float) -> void:
+	var tail := minf(24.0, r.size.y * 0.85)
+	var mid := r.position.y + r.size.y * 0.5 + 5.0
+	var back := Color(0.76, 0.62, 0.42, alpha)
+	var edge := Color(0.5, 0.34, 0.18, alpha)
+	for side in [-1.0, 1.0]:
+		var x0 := r.position.x + 10.0 if side < 0.0 else r.end.x - 10.0
+		var x1 := r.position.x - tail if side < 0.0 else r.end.x + tail
+		var xm := r.position.x - tail * 0.45 if side < 0.0 else r.end.x + tail * 0.45
+		var t := PackedVector2Array([Vector2(x0, r.position.y + 6.0), Vector2(x1, r.position.y + 6.0), Vector2(xm, mid), Vector2(x1, r.end.y + 6.0), Vector2(x0, r.end.y + 6.0)])
+		ci.draw_colored_polygon(t, back)
+		var te := t.duplicate()
+		te.append(t[0])
+		ci.draw_polyline(te, edge, 1.5, true)
+	ci.draw_rect(r, Color(PAGE.r, PAGE.g, PAGE.b, alpha))
+	ci.draw_rect(r, edge, false, 2.0)
+	ci.draw_line(r.position + Vector2(6.0, 4.0), Vector2(r.end.x - 6.0, r.position.y + 4.0), Color(1.0, 1.0, 1.0, 0.35 * alpha), 1.0)
+
+
 ## A slightly darker card on the parchment page (gold-edged when it matters).
 static func card_style(gold: bool = false) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()

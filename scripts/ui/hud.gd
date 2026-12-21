@@ -22,7 +22,15 @@ var tutorial_text := ""
 var tutorial_label := ""
 
 
+var _frame := StyleBoxFlat.new()
+var _trough := StyleBoxFlat.new()
+var _fill := StyleBoxFlat.new()
+
+
 func _ready() -> void:
+	_frame.set_corner_radius_all(12)
+	_frame.set_border_width_all(3)
+	_trough.set_border_width_all(1)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -53,9 +61,12 @@ func all_toasts() -> Array:
 	return toasts + _waiting
 
 
+const MAP_NAME_TIME := 2.8
+
+
 func show_map_name(n: String) -> void:
 	map_name = n
-	map_name_time = 2.8
+	map_name_time = MAP_NAME_TIME
 
 
 func show_controls_hint() -> void:
@@ -131,19 +142,40 @@ func _text(pos: Vector2, txt: String, fsize: int, color: Color, align: int = HOR
 	draw_string(f, pos, txt, align, width, fsize, Color(color.r, color.g, color.b, a))
 
 
+## A rounded bar in a dark wooden groove, with a shine on top.
 func _bar(rect: Rect2, value: float, max_value: float, color: Color, label: String) -> void:
-	draw_rect(rect.grow(2.0), Color(0.0, 0.0, 0.0, 0.55 * _alpha))
-	draw_rect(rect, Color(0.18, 0.18, 0.22, _alpha))
+	var rad := int(minf(6.0, rect.size.y * 0.5))
+	_trough.set_corner_radius_all(rad)
+	_trough.bg_color = Color(0.07, 0.04, 0.03, 0.85 * _alpha)
+	_trough.border_color = Color(0.55, 0.4, 0.22, 0.9 * _alpha)
+	draw_style_box(_trough, rect.grow(1.5))
 	var frac := clampf(value / maxf(1.0, max_value), 0.0, 1.0)
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x * frac, rect.size.y)), Color(color.r, color.g, color.b, color.a * _alpha))
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x * frac, rect.size.y * 0.35)), Color(1.0, 1.0, 1.0, 0.18 * _alpha))
+	if frac > 0.0:
+		var fw := maxf(float(rad) * 2.0, rect.size.x * frac)
+		_fill.set_corner_radius_all(rad)
+		_fill.bg_color = Color(color.r, color.g, color.b, color.a * _alpha)
+		draw_style_box(_fill, Rect2(rect.position, Vector2(fw, rect.size.y)))
+		_fill.bg_color = Color(1.0, 1.0, 1.0, 0.22 * _alpha)
+		draw_style_box(_fill, Rect2(rect.position + Vector2(2.0, 1.0), Vector2(maxf(0.0, fw - 4.0), rect.size.y * 0.38)))
 	if label != "":
-		_text(rect.position + Vector2(6.0, rect.size.y - 3.0), label, 13, Color.WHITE)
+		_text(rect.position + Vector2(8.0, rect.size.y - 3.0), label, 13, Color.WHITE)
 
 
+## A dark wooden panel with a gold inlay and studs at the corners: readable
+## over the world, matching the storybook menu.
 func _panel(rect: Rect2) -> void:
-	draw_rect(rect, Color(0.08, 0.09, 0.12, 0.72 * _alpha))
-	draw_rect(rect, Color(0.95, 0.85, 0.55, 0.35 * _alpha), false, 2.0)
+	_frame.bg_color = Color(0.12, 0.075, 0.045, 0.8 * _alpha)
+	_frame.border_color = Color(0.48, 0.3, 0.15, 0.95 * _alpha)
+	draw_style_box(_frame, rect)
+	var gold := Color(Ui.GOLD.r, Ui.GOLD.g, Ui.GOLD.b, 0.5 * _alpha)
+	draw_rect(rect.grow(-6.0), gold, false, 1.0)
+	for c in [rect.position + Vector2(6.0, 6.0), Vector2(rect.end.x - 6.0, rect.position.y + 6.0), rect.end - Vector2(6.0, 6.0), Vector2(rect.position.x + 6.0, rect.end.y - 6.0)]:
+		draw_circle(c, 3.0, Color(Ui.GOLD.r, Ui.GOLD.g, Ui.GOLD.b, _alpha))
+
+
+## Text written in ink, for parchment ribbons (no dark outline).
+func _ink(pos: Vector2, txt: String, fsize: int, color: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
+	draw_string(_font(), pos, Lang.t(txt), align, width, fsize, color)
 
 
 func _draw() -> void:
@@ -163,15 +195,15 @@ func _draw() -> void:
 	if tutorial_text != "":
 		var tw := minf(640.0, size.x - 80.0)
 		var box := Rect2((size.x - tw) * 0.5, 54.0, tw, 62.0)
-		draw_rect(box, Color(0.08, 0.06, 0.14, 0.82))
-		draw_rect(box, Color(1.0, 0.85, 0.35, 0.9), false, 2.0)
-		_text(box.position + Vector2(12.0, 20.0), tutorial_label, 13, Color(1.0, 0.85, 0.35))
-		_text(box.position + Vector2(12.0, 46.0), tutorial_text, 16, Ui.TEXT, HORIZONTAL_ALIGNMENT_LEFT, tw - 24.0)
+		var paper := Ui.page_style()
+		paper.shadow_size = 6
+		draw_style_box(paper, box)
+		_ink(box.position + Vector2(14.0, 21.0), tutorial_label, 13, Color(0.6, 0.32, 0.06))
+		_ink(box.position + Vector2(14.0, 47.0), tutorial_text, 16, Ui.INK, HORIZONTAL_ALIGNMENT_LEFT, tw - 28.0)
 	if Settings.show_fps:
 		_text(Vector2(0.0, size.y - 8.0), "FPS %d" % Engine.get_frames_per_second(), 14, Color(0.7, 1.0, 0.7), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 12.0)
 	if map_name_time > 0.0:
-		var a := clampf(map_name_time / 0.8, 0.0, 1.0)
-		_text(Vector2(0.0, size.y * 0.32), map_name, 40, Color(1.0, 0.95, 0.8, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		_draw_area_banner()
 	if hint_time > 0.0:
 		var a2 := clampf(hint_time / 2.0, 0.0, 1.0)
 		var hint := "Move: WASD   Attack: J / click   Roll: Space   Skills: U, I   Potion: Q   Talk: E   Menu: Tab"
@@ -182,29 +214,59 @@ func _draw() -> void:
 		_text(Vector2(0.0, size.y - 24.0), hint, 15, Color(1.0, 1.0, 1.0, a2), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
 
+## Entering an area: its name on a big storybook ribbon that drops in,
+## then fades.
+func _draw_area_banner() -> void:
+	var shown := MAP_NAME_TIME - map_name_time
+	var a := clampf(map_name_time / 0.8, 0.0, 1.0) * clampf(shown / 0.25, 0.0, 1.0)
+	var drop := (1.0 - clampf(shown / 0.3, 0.0, 1.0)) * -24.0
+	var font := _font()
+	var txt := Lang.t(map_name)
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 34).x
+	var rw := tw + 120.0
+	var y := size.y * 0.26 + drop
+	var r := Rect2((size.x - rw) * 0.5, y - 36.0, rw, 52.0)
+	Ui.draw_ribbon(self, r, 0.96 * a)
+	for side in [-1.0, 1.0]:
+		var d := Vector2(size.x * 0.5 + side * (tw * 0.5 + 30.0), y - 10.0)
+		draw_colored_polygon(PackedVector2Array([d + Vector2(0.0, -7.0), d + Vector2(7.0, 0.0), d + Vector2(0.0, 7.0), d + Vector2(-7.0, 0.0)]), Color(Ui.GOLD.r, Ui.GOLD.g, Ui.GOLD.b, a))
+	draw_string(font, Vector2(r.position.x, y), txt, HORIZONTAL_ALIGNMENT_CENTER, rw, 34, Color(Ui.INK.r, Ui.INK.g, Ui.INK.b, a))
+
+
 func _draw_status(player) -> void:
 	var sr := _status_rect()
 	var x := sr.position.x
 	var y := sr.position.y
 	_panel(sr)
-	_text(Vector2(x + 14.0, y + 26.0), "Lv %d  %s  ·  Job %d" % [Game.level, Game.job_name(), Game.job_level()], 18, Ui.ACCENT)
-	_text(Vector2(x + 14.0, y + 26.0), "%d g" % Game.gold, 17, Color(1.0, 0.85, 0.35), HORIZONTAL_ALIGNMENT_RIGHT, 292.0)
+	# Your level on a medallion; your job and gold beside it.
+	var med := Vector2(x + 44.0, y + 48.0)
+	draw_circle(med + Vector2(0.0, 2.0), 30.0, Color(0.0, 0.0, 0.0, 0.3 * _alpha))
+	draw_circle(med, 30.0, Color(Ui.GOLD.r, Ui.GOLD.g, Ui.GOLD.b, _alpha))
+	draw_circle(med, 25.0, Color(0.5, 0.17, 0.12, _alpha))
+	draw_arc(med, 21.5, 0.0, TAU, 32, Color(0.9, 0.65, 0.35, 0.5 * _alpha), 1.0, true)
+	_text(med + Vector2(-30.0, -6.0), "Lv", 11, Ui.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+	_text(med + Vector2(-30.0, 15.0), str(Game.level), 20 if Game.level < 1000 else 15, Ui.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+	_text(Vector2(x + 84.0, y + 28.0), "%s  ·  Job %d" % [Game.job_name(), Game.job_level()], 16, Ui.ACCENT)
+	var coin := Vector2(x + 300.0, y + 22.0)
+	draw_circle(coin, 7.0, Color(1.0, 0.82, 0.3, _alpha))
+	draw_arc(coin, 7.0, 0.0, TAU, 16, Color(0.6, 0.4, 0.1, _alpha), 1.5, true)
+	_text(Vector2(x + 84.0, y + 28.0), CombatMath.fmt_short(float(Game.gold)), 15, Color(1.0, 0.85, 0.35), HORIZONTAL_ALIGNMENT_RIGHT, 206.0)
 	var hp: float = player.hp
 	var mhp: float = player.max_hp
 	var sp: float = player.sp
 	var msp: float = player.max_sp
 	var st: float = player.stamina
 	var mst: float = player.max_stamina
-	_bar(Rect2(x + 14.0, y + 38.0, 292.0, 18.0), hp, mhp, Color(0.9, 0.3, 0.32), "HP %s / %s" % [CombatMath.fmt_short(hp), CombatMath.fmt_short(mhp)])
-	_bar(Rect2(x + 14.0, y + 62.0, 292.0, 14.0), sp, msp, Color(0.35, 0.6, 1.0), "SP %d / %d" % [int(sp), int(msp)])
-	_bar(Rect2(x + 14.0, y + 82.0, 292.0, 8.0), st, mst, Color(0.95, 0.85, 0.35), "")
+	_bar(Rect2(x + 84.0, y + 36.0, 222.0, 20.0), hp, mhp, Color(0.88, 0.27, 0.3), "HP %s / %s" % [CombatMath.fmt_short(hp), CombatMath.fmt_short(mhp)])
+	_bar(Rect2(x + 84.0, y + 61.0, 222.0, 15.0), sp, msp, Color(0.32, 0.56, 0.98), "SP %d / %d" % [int(sp), int(msp)])
+	_bar(Rect2(x + 84.0, y + 81.0, 222.0, 7.0), st, mst, Color(0.98, 0.84, 0.32), "")
 	var need := float(Game.xp_to_next())
 	var xp_label := "MAX LEVEL" if Game.level >= Game.MAX_LEVEL else "XP %s / %s" % [CombatMath.fmt_short(float(Game.xp)), CombatMath.fmt_short(need)]
-	_bar(Rect2(x + 14.0, y + 98.0, 292.0, 12.0), float(Game.xp), need, Color(0.7, 0.5, 0.95), xp_label)
+	_bar(Rect2(x + 14.0, y + 96.0, 292.0, 13.0), float(Game.xp), need, Color(0.68, 0.48, 0.95), xp_label)
 	var jneed := float(Game.job_xp_to_next())
 	var jxp := float(Game.job_xp.get(Game.job, 0))
 	var jlabel := "JOB MAX" if Game.job_level() >= Game.MAX_JOB_LEVEL else "Job %d / %d" % [int(jxp), int(jneed)]
-	_bar(Rect2(x + 14.0, y + 116.0, 292.0, 12.0), jxp, jneed, Color(0.4, 0.8, 0.95), jlabel)
+	_bar(Rect2(x + 14.0, y + 115.0, 292.0, 13.0), jxp, jneed, Color(0.36, 0.78, 0.92), jlabel)
 	# On touch screens the MENU button shows the count instead (TouchControls).
 	if Game.stat_points > 0 and not Game.use_touch:
 		_text(Vector2(x + 14.0, y + 162.0), "%d stat points to spend (Menu)" % Game.stat_points, 15, Ui.ACCENT)
@@ -342,11 +404,18 @@ func _draw_toasts() -> void:
 		y = 120.0
 	elif not Game.rivals.is_empty():
 		y = 128.0
+	# Each message on a parchment ribbon, written in ink of its colour.
+	var font := _font()
 	for t in toasts:
 		var a := clampf(float(t[2]) / 0.6, 0.0, 1.0)
-		var c: Color = t[1]
+		var c: Color = Ui.ink(t[1])
 		var txt := Lang.t(str(t[0]))
 		if int(t[3]) > 1:
 			txt += "  x%d" % int(t[3])
-		_text(Vector2(0.0, y), txt, 18, Color(c.r, c.g, c.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-		y += 26.0
+		var fs := 16
+		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x
+		var rw := minf(tw + 40.0, size.x - 120.0)
+		var r := Rect2((size.x - rw) * 0.5, y - 20.0, rw, 28.0)
+		Ui.draw_ribbon(self, r, 0.94 * a)
+		draw_string(font, Vector2(r.position.x, y), txt, HORIZONTAL_ALIGNMENT_CENTER, rw, fs, Color(c.r, c.g, c.b, a))
+		y += 36.0
