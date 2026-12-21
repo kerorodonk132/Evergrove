@@ -14,7 +14,7 @@ var _update_btn: Button = null
 var _lang_btn: Button
 ## The wooden signboard the buttons hang on (the logo sits above it).
 var _board: PanelContainer
-var _version_text := "Demo  ·  v0.23"
+var _version_text := "Demo  ·  v0.24"
 
 
 func _ready() -> void:
