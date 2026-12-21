@@ -147,12 +147,12 @@ func play_music(track: String) -> void:
 	_start_feed()
 
 
+## A fresh, empty stream for the track (a playing one can't be emptied, so
+## switching tracks starts a new one).
 func _start_feed() -> void:
-	if not _music.playing:
-		_music.play()
+	_music.stop()
+	_music.play()
 	_feed = _music.get_stream_playback() as AudioStreamGeneratorPlayback
-	if _feed != null:
-		_feed.clear_buffer()
 	_feed_music()
 
 
