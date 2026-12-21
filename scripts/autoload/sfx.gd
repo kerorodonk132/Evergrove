@@ -18,6 +18,19 @@ var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _last_played := {}
 var _music: AudioStreamPlayer
+## Music is fed to the phone's audio by the game itself, a little at a time,
+## as one endless stream. On a Galaxy S25 Ultra the game was killed while
+## music played (at the moments a track ended and started over), and with
+## music off it ran fine; fed this way, a track never ends or loops inside the
+## engine.
+const MUSIC_BUFFER := 0.5
+var _raw := {}
+var _gen: AudioStreamGenerator
+var _feed: AudioStreamGeneratorPlayback
+var _track_bytes := PackedByteArray()
+var _pos := 0
+## How many times the music has gone round (for crash reports).
+var music_loops := 0
 
 
 func _ready() -> void:
@@ -26,14 +39,49 @@ func _ready() -> void:
 		_streams[n] = _load(str(n), false)
 	for n in TRACKS:
 		_streams[n] = _load(str(n), true)
+		var path := "res://assets/audio/%s.pcm" % str(n)
+		_raw[n] = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
 	for i in 10:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
 	_music = AudioStreamPlayer.new()
+	_gen = AudioStreamGenerator.new()
+	_gen.mix_rate = RATE
+	_gen.buffer_length = MUSIC_BUFFER
+	_music.stream = _gen
 	add_child(_music)
 	_music.finished.connect(_on_music_finished)
 	apply_volumes()
+
+
+func _process(_delta: float) -> void:
+	_feed_music()
+
+
+## Tops up the music stream with the next bit of the track, going round to
+## the start seamlessly.
+func _feed_music() -> void:
+	if _feed == null or _track_bytes.size() < 4 or not _music.playing:
+		return
+	var n := _feed.get_frames_available()
+	if n <= 0:
+		return
+	var buf := PackedVector2Array()
+	buf.resize(n)
+	var end := _track_bytes.size() - 1
+	var wrapped := false
+	for i in n:
+		var v := float(_track_bytes.decode_s16(_pos)) / 32768.0
+		buf[i] = Vector2(v, v)
+		_pos += 2
+		if _pos >= end:
+			_pos = 0
+			wrapped = true
+	_feed.push_buffer(buf)
+	if wrapped:
+		music_loops += 1
+		CrashTrail.note("music: %s round again (%d)" % [current_track, music_loops])
 
 
 func _load(sound_name: String, _loop: bool) -> AudioStreamWAV:
@@ -75,12 +123,13 @@ func play(sound_name: String, jitter: float = 0.0, volume_db: float = 0.0, pitch
 	p.play()
 
 
-## The track ended: start it again from the top.
+## The stream stopped (it shouldn't): start the track again from the top.
 func _on_music_finished() -> void:
 	if current_track == "" or not Settings.music_on:
 		return
 	CrashTrail.note("music: %s from the top" % current_track)
-	_music.play()
+	_pos = 0
+	_start_feed()
 
 
 func play_music(track: String) -> void:
@@ -88,13 +137,28 @@ func play_music(track: String) -> void:
 		return
 	current_track = track
 	if not Settings.music_on:
-		_music.stop()
+		_stop_music()
 		return
-	var s: AudioStreamWAV = _streams.get(track)
-	if s == null:
+	var b: PackedByteArray = _raw.get(track, PackedByteArray())
+	if b.size() < 4:
 		return
-	_music.stream = s
+	_track_bytes = b
+	_pos = 0
+	_start_feed()
+
+
+## A fresh, empty stream for the track (a playing one can't be emptied, so
+## switching tracks starts a new one).
+func _start_feed() -> void:
+	_music.stop()
 	_music.play()
+	_feed = _music.get_stream_playback() as AudioStreamGeneratorPlayback
+	_feed_music()
+
+
+func _stop_music() -> void:
+	_music.stop()
+	_feed = null
 
 
 ## How many sound effects are playing right now (for crash reports).
@@ -132,7 +196,7 @@ func set_music_on(on: bool) -> void:
 		current_track = ""
 		play_music(t)
 	else:
-		_music.stop()
+		_stop_music()
 	Settings.save_settings()
 
 
