@@ -147,6 +147,8 @@ func _ready() -> void:
 		_menu_shots()
 	elif "--dialog-shots" in OS.get_cmdline_user_args():
 		_dialog_shots()
+	elif "--looks-shots" in OS.get_cmdline_user_args():
+		_looks_shots()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -2806,6 +2808,57 @@ func _smoke_perfect() -> void:
 	await _wait(0.3)
 	print("SMOKE: perfect dodge on a hazard ", Player.perfect_dodges == before + 1, " unhurt ", is_equal_approx(player.hp, player.max_hp))
 	await _wait(0.8)
+
+
+## Screenshots of the title screen, the HUD with messages and the area
+## banner, the tutorial box, and every job's touch buttons:
+## "--looks-shots dir=<folder>".
+func _looks_shots() -> void:
+	_rv_dir = "/tmp/looks"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("dir="):
+			_rv_dir = str(a).substr(4)
+	DirAccess.make_dir_recursive_absolute(_rv_dir)
+	await _wait(2.0)
+	await _rv_shot("looks_title")
+	Game.delete_save()
+	Game.new_game()
+	Game.use_touch = true
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.change_job("swordsman")
+	Game.level = 12
+	Game.gold = 1250
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	await change_map("field", "default")
+	dialog.close()
+	await _wait(0.5)
+	await _rv_shot("looks_area_banner")
+	await _wait(2.5)
+	Game.toast.emit("Achievement: First Steps! New title: Rookie (Menu > Album)", Ui.ACCENT)
+	Game.toast.emit("Lost 120 gold.", Ui.BAD)
+	await _rv_fight(1.5, 0.8)
+	await _rv_shot("looks_fight")
+	Game.tutorial_step = 2
+	await _wait(0.3)
+	await _rv_shot("looks_tutorial")
+	Game.tutorial_step = 99
+	for j in ["swordsman", "mage", "archer", "acolyte", "thief"]:
+		Game.change_job(j)
+		Game.job_levels[j] = 10
+		await _wait(0.3)
+		await _rv_shot("looks_buttons_%s" % j)
+	Settings.language = "id"
+	Lang.apply("id")
+	await change_map("town", "start")
+	dialog.close()
+	await _wait(0.6)
+	await _rv_shot("looks_area_banner_id")
+	print("REVIEW DONE")
+	get_tree().quit(0)
 
 
 ## Screenshots of the talk windows: the elder, the shop, Gaspar's forge, the

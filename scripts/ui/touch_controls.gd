@@ -115,8 +115,11 @@ func _draw() -> void:
 			if idx < ids.size():
 				sid = str(ids[idx])
 				dimmed = not Game.skill_unlocked(sid)
-		draw_circle(center, r, Color(0.1, 0.1, 0.15, alpha if not dimmed else 0.15))
-		draw_arc(center, r, 0.0, TAU, 40, Color(1.0, 0.9, 0.6, minf(1.0, 0.7 * op) if not dimmed else 0.25), 3.0, true)
+		# A wooden disc with a gold rim, like the menu's buttons.
+		var wood := Ui.WOOD_DARK.lerp(Ui.WOOD, 0.55 if pressed else 0.25)
+		draw_circle(center, r, Color(wood.r, wood.g, wood.b, (alpha + 0.15) if not dimmed else 0.18))
+		draw_arc(center, r - 4.0, 0.0, TAU, 40, Color(Ui.GOLD.r, Ui.GOLD.g, Ui.GOLD.b, minf(1.0, 0.35 * op) if not dimmed else 0.12), 1.5, true)
+		draw_arc(center, r, 0.0, TAU, 40, Color(Ui.GOLD.r, Ui.GOLD.g, Ui.GOLD.b, minf(1.0, 0.8 * op) if not dimmed else 0.25), 3.0, true)
 		if action == highlight:
 			var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)
 			draw_arc(center, r + 8.0 + 4.0 * pulse, 0.0, TAU, 40, Color(1.0, 0.85, 0.3, 0.6 + 0.4 * pulse), 4.0, true)
@@ -126,13 +129,18 @@ func _draw() -> void:
 				var full := Game.skill_cooldown(sid, float(player.s.get("cd_mult", 1.0)))
 				var frac := clampf(cd / maxf(0.1, full), 0.0, 1.0)
 				draw_arc(center, r - 5.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 32, Color(0.0, 0.0, 0.0, 0.6), 8.0, true)
-		var label := str(b[1])
+		# A drawn icon; skills also show their short name, the potion its count.
+		var ic := Color(Ui.CREAM.r, Ui.CREAM.g, Ui.CREAM.b, minf(1.0, 0.95 * maxf(op, 0.6)) if not dimmed else 0.35)
+		var k := r / 40.0
+		var icon_at := center + (Vector2(0.0, -6.0) * k if sid != "" else Vector2.ZERO)
+		ActionIcon.draw(self, ActionIcon.for_action(action, sid), icon_at, k * (1.15 if sid != "" else 1.4), ic)
 		if sid != "":
-			label = Game.skill_label(sid, true)
+			draw_string(font, center + Vector2(-r, r * 0.62), Lang.t(Game.skill_label(sid, true)), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(11.0 * clampf(Settings.touch_scale, 0.9, 1.3)), ic)
 		if action == "potion":
-			label = "POT %d" % Game.item_count("red_potion")
-		var tc := Color(1.0, 1.0, 1.0, 0.9 if not dimmed else 0.35)
-		draw_string(font, center + Vector2(-r, 6.0), Lang.t(label), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(15.0 * clampf(Settings.touch_scale, 0.85, 1.3)), tc)
+			var pc := center + Vector2(r * 0.72, r * 0.62)
+			draw_circle(pc, 10.0, Color(0.15, 0.09, 0.05, 0.9))
+			draw_arc(pc, 10.0, 0.0, TAU, 16, Ui.GOLD, 1.5, true)
+			draw_string(font, pc + Vector2(-12.0, 5.0), str(Game.item_count("red_potion")), HORIZONTAL_ALIGNMENT_CENTER, 24.0, 13, Ui.CREAM)
 		if action == "attack" and player != null and float(player.perfect_crit) > 0.0:
 			# A perfect dodge's sure crit is ready.
 			var pulse := 0.6 + 0.4 * sin(float(Time.get_ticks_msec()) * 0.012)

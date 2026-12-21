@@ -38,6 +38,16 @@ var _say_cd := 0.0
 var _face := 1.0
 
 
+## The speech bubble's parchment (rounded, brown edge).
+static var _bubble: StyleBoxFlat = null
+
+
+static func _make_bubble() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(8)
+	sb.set_border_width_all(2)
+	return sb
+
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 1
@@ -136,8 +146,16 @@ func _draw() -> void:
 		var font := ThemeDB.fallback_font
 		var w := font.get_string_size(_say, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		var top := -60.0 * k
-		var rect := Rect2(-w * 0.5 - 7.0, top, w + 14.0, 21.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(-5.0, top + 20.0), Vector2(5.0, top + 20.0), Vector2(0.0, top + 28.0)]), Color(1.0, 1.0, 1.0, 0.94 * a2))
-		draw_rect(rect, Color(1.0, 1.0, 1.0, 0.94 * a2))
-		draw_rect(rect, Color(DrawUtil.OUTLINE.r, DrawUtil.OUTLINE.g, DrawUtil.OUTLINE.b, a2), false, 1.5)
-		draw_string(font, Vector2(-w * 0.5, top + 15.0), _say, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.15, 0.12, 0.1, a2), 3, 0, 0, DrawUtil.text_oversampling(self))
+		var rect := Rect2(-w * 0.5 - 8.0, top, w + 16.0, 22.0)
+		# A rounded parchment bubble, like the talk windows.
+		var edge := Color(0.55, 0.38, 0.2, a2)
+		var paper := Color(Ui.PAGE.r, Ui.PAGE.g, Ui.PAGE.b, 0.96 * a2)
+		if _bubble == null:
+			_bubble = _make_bubble()
+		_bubble.bg_color = paper
+		_bubble.border_color = edge
+		draw_style_box(_bubble, rect)
+		draw_colored_polygon(PackedVector2Array([Vector2(-5.0, top + 20.5), Vector2(5.0, top + 20.5), Vector2(0.0, top + 28.0)]), paper)
+		draw_line(Vector2(-5.0, top + 21.0), Vector2(0.0, top + 28.0), edge, 1.5, true)
+		draw_line(Vector2(5.0, top + 21.0), Vector2(0.0, top + 28.0), edge, 1.5, true)
+		draw_string(font, Vector2(-w * 0.5, top + 15.5), _say, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Ui.INK.r, Ui.INK.g, Ui.INK.b, a2), 3, 0, 0, DrawUtil.text_oversampling(self))
