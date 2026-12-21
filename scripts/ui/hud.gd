@@ -404,6 +404,9 @@ func _draw_toasts() -> void:
 		y = 120.0
 	elif not Game.rivals.is_empty():
 		y = 128.0
+	# Below the tutorial box while it shows.
+	if tutorial_text != "":
+		y = maxf(y, 146.0)
 	# Each message on a parchment ribbon, written in ink of its colour.
 	var font := _font()
 	for t in toasts:

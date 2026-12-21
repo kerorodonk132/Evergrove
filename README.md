@@ -1,4 +1,4 @@
-# Thistlewake — Demo v0.23
+# Thistlewake — Demo v0.24
 
 A cute, Ragnarok-style action RPG demo made in Godot 4. Single-player, offline,
 free to play. All art is drawn with code for now, so the project has no asset
@@ -182,6 +182,12 @@ tab is written on a parchment page (the Bag sits on a leather inset), and the bo
 the pages slide in. The Status tab is a character sheet: a level medallion, an XP bar, a card per
 stat with its own colour, and your totals counting up. Buttons everywhere are carved wood that
 squash when you press them.
+The title screen is a painted dusk: Tansybrook's roofs and chimney smoke, the Nether Tower on the
+horizon, thistles and drifting thistle seeds, with the buttons on a wooden signboard under the logo.
+In play, the HUD is dark wood with a gold inlay and your level on a medallion; the touch buttons are
+wooden discs with drawn icons (a sword, a roll, a potion with its count, a speech bubble, and a
+symbol for each skill). Messages sit on parchment ribbons, each new area's name drops in on a big
+banner, and townsfolk chatter in parchment bubbles.
 Talk windows (townsfolk, the shop, Gaspar's forge, the Job Guild, warnings) are sheets of parchment
 with the speaker's name on a wooden plaque; they pop up and their words write themselves in (tap to
 show it all at once).
