@@ -3892,6 +3892,13 @@ func _smoke_test() -> void:
 	menu._toggle_sounds()
 	close_menu()
 	print("SMOKE: audio ", Sfx.SOUNDS.size() + Sfx.TRACKS.size() - missing, " loaded, music ", Sfx.current_track)
+	# Music is fed by the game as an endless stream, going round seamlessly.
+	Sfx.play_music("town")
+	var fed_before: int = Sfx._pos
+	Sfx._pos = Sfx._track_bytes.size() - 64
+	var loops_before: int = Sfx.music_loops
+	await _wait(1.0)
+	print("SMOKE: music stream fed ", Sfx._feed != null, " playing ", Sfx._music.playing, " moved ", Sfx._pos != fed_before, " went round ", Sfx.music_loops > loops_before)
 
 	# Android back gesture opens/closes the menu instead of quitting; app pause saves.
 	_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
