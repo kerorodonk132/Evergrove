@@ -2077,7 +2077,7 @@ func _bench_breakdown() -> void:
 		if n is Prop:
 			parts["props"].append(n)
 	for part in parts:
-		var nodes: Array = parts[part]
+		var nodes: Array = (parts[part] as Array).filter(func(x) -> bool: return is_instance_valid(x))
 		for n in nodes:
 			(n as Node).process_mode = Node.PROCESS_MODE_DISABLED
 			(n as CanvasItem).visible = false
@@ -2103,7 +2103,7 @@ func _bench_town_breakdown() -> void:
 		elif n is Prop:
 			parts["animated props" if (n as Prop).is_processing() else "still props"].append(n)
 	for part in parts:
-		var nodes: Array = parts[part]
+		var nodes: Array = (parts[part] as Array).filter(func(x) -> bool: return is_instance_valid(x))
 		for n in nodes:
 			(n as Node).process_mode = Node.PROCESS_MODE_DISABLED
 			(n as CanvasItem).visible = false
