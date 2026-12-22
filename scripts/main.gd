@@ -2760,6 +2760,20 @@ func _smoke_hazards() -> void:
 ## Perfect dodge: rolling just as a hit lands slows time, gives the roll's
 ## stamina back and makes your next attack a sure crit; rolling too early
 ## only dodges. Works on monsters' attacks and on hazards.
+## The full game updates from the newest published "full-build-" release, the
+## demo from "build-" ones; drafts don't count.
+func _smoke_full_updates() -> void:
+	var list := [
+		{"tag_name": "build-120", "draft": false},
+		{"tag_name": "full-build-118", "draft": false},
+		{"tag_name": "full-build-121", "draft": true},
+		{"tag_name": "full-build-119", "draft": false},
+	]
+	var full = Updater.newest_release(list, "full-build-")
+	var demo = Updater.newest_release(list, "build-")
+	print("SMOKE: updates full picks ", full["tag_name"] if full != null else "none", " demo picks ", demo["tag_name"] if demo != null else "none")
+
+
 func _smoke_perfect() -> void:
 	var here := Vector2(650.0, 600.0)
 	player.global_position = here
@@ -4024,5 +4038,6 @@ func _smoke_test() -> void:
 	await _smoke_review()
 	await _smoke_hazards()
 	await _smoke_perfect()
+	_smoke_full_updates()
 	print("SMOKE TEST OK")
 	get_tree().quit(0)

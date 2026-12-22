@@ -34,6 +34,11 @@ phone or tablet.
 3. When it finishes, download **thistlewake-windows**, **thistlewake-linux** or
    **thistlewake-web** from the run's *Artifacts* section.
 
+Every build on `main` is also published on the repository's **Releases** page twice: the demo as
+"Thistlewake vX (build N)" and the full game as "Thistlewake vX FULL (build N)" (files named
+`Thistlewake-full-…`). Both are public, and each copy of the game updates itself from its own
+releases: the demo from the demo's, the full game from the full game's.
+
 The **android** build (`thistlewake-android`) is an APK: copy it to your phone, open it and allow
 "install unknown apps" for your browser or file manager. It is signed with a test key
 (`tools/test-signing.keystore`, password `android`) so new versions install over old ones and keep

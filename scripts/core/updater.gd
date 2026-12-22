@@ -23,8 +23,9 @@ extends Node
 ## setting, and when they come back the installer opens by itself. The new APK
 ## is signed with the same key, so it installs over this one and keeps the save.
 ## (Apps from Google Play may not do this: a Play version must drop it.)
-## The full game never checks: its builds are private drafts the public
-## GitHub API can't see (and the latest public release is the demo).
+## The demo and the full game update separately: the demo follows the
+## "build-<number>" releases (GitHub's "latest"), the full game the
+## "full-build-<number>" ones (see FULL_ASSETS, tag_prefix).
 
 signal update_found(build: int, url: String, notes: String)
 signal download_progress(frac: float)
@@ -50,6 +51,11 @@ const ASSETS := {
 	"linux": "Thistlewake-linux.zip",
 	"android": "Thistlewake.apk",
 }
+const FULL_ASSETS := {
+	"windows": "Thistlewake-full-windows.zip",
+	"linux": "Thistlewake-full-linux.zip",
+	"android": "Thistlewake-full.apk",
+}
 
 var local_build := 0
 var latest_build := 0
@@ -70,22 +76,28 @@ static func read_local_build() -> int:
 
 
 static func platform_asset() -> String:
+	var table: Dictionary = FULL_ASSETS if Edition.FULL else ASSETS
 	if OS.has_feature("android"):
-		return str(ASSETS["android"])
+		return str(table["android"])
 	if OS.has_feature("windows"):
-		return str(ASSETS["windows"])
+		return str(table["windows"])
 	if OS.has_feature("linuxbsd"):
-		return str(ASSETS["linux"])
+		return str(table["linux"])
 	return ""
 
 
-## Whether this copy can update itself: an Android demo, or a Windows or
-## Linux demo in a folder it may write to (not, say, Program Files).
+## The tag this edition's releases use: "build-110" or "full-build-110".
+static func tag_prefix() -> String:
+	return "full-build-" if Edition.FULL else "build-"
+
+
+## Whether this copy can update itself: on Android, or on Windows or Linux
+## in a folder it may write to (not, say, Program Files).
 static func can_self_update() -> bool:
 	if _can_self != -1:
 		return _can_self == 1
 	_can_self = 0
-	if Edition.FULL or OS.has_feature("editor"):
+	if OS.has_feature("editor"):
 		return false
 	if OS.has_feature("android"):
 		_can_self = 1
@@ -105,14 +117,17 @@ static func can_self_update() -> bool:
 func check() -> void:
 	local_build = read_local_build()
 	_clear_leftovers()
-	if Edition.FULL or local_build <= 0 or platform_asset() == "" or OS.has_feature("web"):
+	if local_build <= 0 or platform_asset() == "" or OS.has_feature("web"):
 		return
 	_http = HTTPRequest.new()
 	_http.timeout = 10.0
 	add_child(_http)
 	_http.request_completed.connect(_on_done)
 	var headers := PackedStringArray(["Accept: application/vnd.github+json", "User-Agent: Thistlewake-updater"])
-	if _http.request("https://api.github.com/repos/%s/releases/latest" % REPO, headers) != OK:
+	# The demo's releases are GitHub's "latest"; the full game picks the
+	# newest "full-build-" release from the list.
+	var url := "https://api.github.com/repos/%s/releases%s" % [REPO, "?per_page=30" if Edition.FULL else "/latest"]
+	if _http.request(url, headers) != OK:
 		_http.queue_free()
 
 
@@ -124,12 +139,14 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		return
 	var data = JSON.parse_string(body.get_string_from_utf8())
+	if typeof(data) == TYPE_ARRAY:
+		data = newest_release(data, tag_prefix())
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	var tag := str(data.get("tag_name", ""))
-	if not tag.begins_with("build-"):
+	if not tag.begins_with(tag_prefix()):
 		return
-	var newest := tag.trim_prefix("build-").to_int()
+	var newest := tag.trim_prefix(tag_prefix()).to_int()
 	if newest <= local_build:
 		return
 	var want := platform_asset()
@@ -147,6 +164,24 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 	if OS.has_feature("android") and _saved_apk_build() == newest:
 		state = "ready"
 	update_found.emit(newest, url, notes)
+
+
+## The published (not draft) release with the highest build number whose tag
+## starts with [param prefix], or null.
+static func newest_release(list: Array, prefix: String) -> Variant:
+	var best: Variant = null
+	var best_n := -1
+	for r in list:
+		if typeof(r) != TYPE_DICTIONARY or bool(r.get("draft", false)):
+			continue
+		var tag := str(r.get("tag_name", ""))
+		if not tag.begins_with(prefix):
+			continue
+		var n := tag.trim_prefix(prefix).to_int()
+		if n > best_n:
+			best_n = n
+			best = r
+	return best
 
 
 # ---------------------------------------------------------------- self-update
