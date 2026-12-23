@@ -151,6 +151,8 @@ func _ready() -> void:
 		_looks_shots()
 	elif "--fix-shots" in OS.get_cmdline_user_args():
 		_fix_shots()
+	elif "--bar-shots" in OS.get_cmdline_user_args():
+		_bar_shots()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -2980,6 +2982,64 @@ func _fix_shots() -> void:
 	await _wait(1.0)
 	print("REVIEW Yes goes to title: %s" % on_title)
 	await _rv_shot("fix_title_after_yes")
+	print("REVIEW DONE")
+	get_tree().quit(0)
+
+
+## The hooded figure barring the way up after the Banner falls, then the way
+## opening when his time runs out: "--bar-shots dir=<folder>".
+func _bar_shots() -> void:
+	_rv_dir = "/tmp/bar"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("dir="):
+			_rv_dir = str(a).substr(4)
+	DirAccess.make_dir_recursive_absolute(_rv_dir)
+	await _wait(1.0)
+	Game.delete_save()
+	Game.new_game()
+	Game.demo = false
+	Game.use_touch = true
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.quest_done = true
+	Game.boss_kills = 1
+	Game.rebirth_active = true
+	Game.change_job("swordsman")
+	Game.level = 160
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	_set_tower_floor(60)
+	await change_map("tower", "start")
+	dialog.close()
+	touch.visible = true
+	player.invuln = 99999.0
+	player.global_position = map.bounds.get_center() + Vector2(0.0, 150.0)
+	player.camera.reset_smoothing()
+	var h := map.spawn_hooded()
+	h.global_position = player.global_position + Vector2(300.0, -200.0)
+	await _wait(1.0)
+	for i in 4:
+		for r in Game.rivals.duplicate():
+			var e := r as Entity
+			if e != null and is_instance_valid(e) and not e.is_dead:
+				e.invuln = 0.0
+				e.receive_hit(1.0e18, "neutral", 0.0, Vector2.ZERO)
+		await _wait(0.5)
+	await _wait(1.0)
+	print("REVIEW banner down: cleared %s, waiting %s, route portals %d, he leaves in %.0f s" % [map.cleared, map.routes_waiting, _smoke_route_portals(), h.time_left()])
+	await _rv_shot("bar_banner_down")
+	Settings.language = "id"
+	Lang.apply("id")
+	await _wait(0.4)
+	await _rv_shot("bar_banner_down_id")
+	Settings.language = "en"
+	Lang.apply("en")
+	h._time_up()
+	await _wait(1.2)
+	print("REVIEW time up: waiting %s, route portals %d" % [map.routes_waiting, _smoke_route_portals()])
+	await _rv_shot("bar_way_open")
 	print("REVIEW DONE")
 	get_tree().quit(0)
 
