@@ -46,12 +46,16 @@ func set_layers(p_entities: Node2D, p_ground: Node2D, p_top: Node2D) -> void:
 	top_fx = p_top
 
 
+## The game's normal speed: 1, except when a video speeds a fight up.
+var base_scale := 1.0
+
+
 func clear_layers() -> void:
 	entities = null
 	ground_fx = null
 	top_fx = null
 	squad = null
-	Engine.time_scale = 1.0
+	Engine.time_scale = base_scale
 	_hitstop = false
 	shake_strength = 0.0
 
@@ -86,11 +90,11 @@ func slowmo(seconds: float) -> void:
 		Engine.time_scale = SLOW_SCALE
 	await get_tree().create_timer(seconds, true, false, true).timeout
 	if not _hitstop and Time.get_ticks_msec() >= _slow_until - 5:
-		Engine.time_scale = 1.0
+		Engine.time_scale = base_scale
 
 
 func _rest_scale() -> float:
-	return SLOW_SCALE if Time.get_ticks_msec() < _slow_until else 1.0
+	return SLOW_SCALE if Time.get_ticks_msec() < _slow_until else base_scale
 
 
 func add_entity(node: Node2D) -> bool:

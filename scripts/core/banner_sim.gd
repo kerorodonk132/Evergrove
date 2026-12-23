@@ -209,6 +209,13 @@ func run_hooded(jobs: Array, from: int, to: int, count: int, step: int = 25) -> 
 
 
 var _keep_journal := {}
+## Recording the journey video (JourneyVideo): stories play and dialogs stay
+## open for the video to read, the clock stops while they're open, a fixed
+## party, a shorter clip for regular floors and a safety net on HP.
+var journey := false
+var fixed_party: Array = []
+var floor_cap := FLOOR_TIME_CAP
+var hp_floor := 0.0
 ## Filming: he stands between you and the exit, so kiting doesn't take you
 ## out of the floor.
 var show_mode := false
@@ -404,10 +411,16 @@ func _setup(job: String, f: int, mode: String) -> void:
 	Game.items["red_potion"] = POTIONS
 	Game.gold = GOLD
 	Game.party = []
-	if mode == "party":
+	if mode == "party" and not fixed_party.is_empty():
+		Game.party = fixed_party.duplicate()
+	elif mode == "party":
 		var pool: Array = ["brann", "sena", "kit"]
 		pool.remove_at(rng.randi_range(0, 2))
 		Game.party = pool
+	if journey:
+		# Past floor 50 the tower has marked you (rebirth, the hooded figure).
+		Game.prologue_seen = true
+		Game.rebirth_active = f > GameMap.DEMO_TOP_FLOOR
 	Game.tower_floor = f
 	Game.tower_route = 1
 	if hooded_test:
@@ -431,7 +444,8 @@ func _fight(job: String, f: int, mode: String) -> void:
 		await main.change_map(field_test, "default")
 	else:
 		await main.change_map("tower", "start")
-	main.dialog.close()
+	if not journey:
+		main.dialog.close()
 	if field_test != "":
 		for n in get_tree().get_nodes_in_group("enemies"):
 			(n as Node).queue_free()
@@ -512,12 +526,17 @@ func _fight(job: String, f: int, mode: String) -> void:
 	var fight_map: Node = main.map
 	while true:
 		await get_tree().physics_frame
+		if journey and get_tree().paused:
+			# A story page is open: the fight hasn't started (or waits).
+			continue
 		t += dt
 		if main.map != fight_map or p == null or not is_instance_valid(p):
 			# Stepped on the exit portal: the fight is over without a result.
 			result = "left"
 			break
 		var before := p.global_position
+		if hp_floor > 0.0 and p.hp < p.max_hp * hp_floor:
+			p.hp = p.max_hp * hp_floor
 		rolls += _bot_step(p, dt)
 		if Game.touch_move.length() > 0.5:
 			push_time += dt
@@ -596,7 +615,7 @@ func _fight(job: String, f: int, mode: String) -> void:
 		elif banner and Game.rivals_alive() == 0 or not banner and main.map.cleared:
 			result = "won"
 			break
-		if t >= (FB_TIME_CAP if field_test != "" else time_cap if banner or ghost_test or hooded_test else FLOOR_TIME_CAP):
+		if t >= (FB_TIME_CAP if field_test != "" else time_cap if banner or ghost_test or hooded_test else floor_cap):
 			break
 	Game.touch_move = Vector2.ZERO
 	var spots := {}

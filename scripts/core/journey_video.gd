@@ -1,0 +1,410 @@
+class_name JourneyVideo
+extends Node
+## Records the whole game for a video, in chapters that can be filmed side by
+## side ("--journey-video chapter=N", see .github/workflows/journey-video.yml):
+##   0: the title screen, New Game, the opening scene, picking a first job, the
+##      tutorial, Elder Mira, Brann, Mochi Meadow, King Mochi and Vex.
+##   1-5: forty tower floors each, every floor in turn, up to floor 200.
+## A bot plays (BannerSim's), with the gear planned for each floor, and it
+## can't go below a share of its HP. Story pages and other windows are read
+## for a few seconds and then answered, as a player would.
+
+const CHAPTERS := [[0, 0], [1, 40], [41, 80], [81, 120], [121, 160], [161, 200]]
+const JOBS := ["swordsman", "swordsman", "mage", "archer", "acolyte", "thief"]
+## Seconds of play on each regular floor (the floor is cut there if it isn't
+## cleared yet), and Ashen Banner fights: faster, and cut after this much.
+const FLOOR_CLIP := 6.0
+const BANNER_SPEED := 2.0
+const BANNER_CAP := 150.0
+## Answers picked in windows, in this order of preference (else the first).
+const PREFER := ["Swordsman", "I'm on it", "Join me", "Start at floor 1", "To the tower", "Thank you", "Keep it", "Climb again"]
+## Under a window with this title, the caption says what it is.
+const DIALOG_CAPTIONS := {
+	"Guild Master Lio": "Creating your character: pick a first job (you can switch any time)",
+}
+
+var main: Node
+var sim: BannerSim
+var _layer: CanvasLayer
+var _caption: Label
+var _card: PanelContainer
+var _card_text: Label
+var _read := 0.0
+var _seen := ""
+var _cap_before := ""
+
+
+func run(chapter: int) -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_overlay()
+	sim = BannerSim.new()
+	sim.main = main
+	add_child(sim)
+	main.story_in_tests = true
+	Game.demo = false
+	Settings.hints = true
+	await _wait(1.0)
+	if chapter <= 0:
+		await _chapter_start()
+	else:
+		await _chapter_tower(chapter)
+	print("JOURNEY DONE chapter %d" % chapter)
+	get_tree().quit(0)
+
+
+# ---------------------------------------------------------------- reading windows
+
+func _process(delta: float) -> void:
+	var real := delta / maxf(0.01, Engine.time_scale)
+	var d: DialogBox = main.dialog
+	if d == null or not d.is_open:
+		_read = 0.0
+		if _seen != "":
+			_seen = ""
+			if _caption.text != _cap_before and DIALOG_CAPTIONS.values().has(_caption.text):
+				_caption.text = _cap_before
+		return
+	var key := d.title_lbl.text + "|" + d.body_lbl.text
+	if key != _seen:
+		_seen = key
+		_read = 0.0
+		if DIALOG_CAPTIONS.has(d.title_lbl.text):
+			_cap_before = _caption.text
+			_caption.text = str(DIALOG_CAPTIONS[d.title_lbl.text])
+	_read += real
+	if _read >= _read_time(d):
+		_read = 0.0
+		_seen = ""
+		_answer(d)
+
+
+## Long enough to read: a couple of seconds, plus time for the words.
+func _read_time(d: DialogBox) -> float:
+	var n := d.body_lbl.text.length()
+	if d.title_lbl.text == "Guild Master Lio":
+		return 9.0
+	return clampf(1.8 + float(n) / 30.0, 2.5, 9.0)
+
+
+func _answer(d: DialogBox) -> void:
+	var buttons: Array = []
+	for b in d.options_box.get_children():
+		if b is Button and not (b as Button).disabled:
+			buttons.append(b)
+	if buttons.is_empty():
+		d.close()
+		return
+	var pick: Button = _preferred(buttons)
+	print("JOURNEY window \"%s\": %s" % [d.title_lbl.text, pick.text])
+	pick.pressed.emit()
+
+
+func _preferred(buttons: Array) -> Button:
+	for want in PREFER:
+		for b in buttons:
+			if str((b as Button).text).find(str(want)) >= 0:
+				return b as Button
+	return buttons[0] as Button
+
+
+# ---------------------------------------------------------------- chapter 0
+
+func _chapter_start() -> void:
+	Game.delete_save()
+	_say("The title screen  (full game, v%s)" % str(ProjectSettings.get_setting("application/config/version")))
+	await _wait(5.0)
+	_say("")
+	main._start(false)
+	# The opening scene, then picking a first job.
+	await _until_quiet(2.0, 240.0)
+	_say("The tutorial")
+	await _walk_to(Vector2(720.0, 520.0))
+	await _walk_to(Vector2(600.0, 440.0))
+	await _until_step(1, 3.0)
+	var p: Player = main.player
+	p._basic_attack()
+	await _until_step(2, 2.0)
+	p._try_roll(Vector2.RIGHT)
+	await _until_step(3, 2.0)
+	if Game.tutorial_step == 3:
+		_use_first_skill()
+		await _until_step(4, 1.5)
+		if Game.tutorial_step == 3:
+			# No skill yet: learn the job's first one, then use it.
+			Game.learn_skill(str(BannerSim.SKILLS[Game.job][0][0]))
+			await _wait(0.3)
+			_use_first_skill()
+	await _until_step(4, 2.0)
+	await _wait(0.8)
+	main.open_menu()
+	await _wait(1.5)
+	_say("Spending stat points, then learning a skill")
+	await _spend_points(0.25)
+	await _wait(1.0)
+	main.menu._set_tab("skills")
+	await _wait(1.2)
+	var first := str(BannerSim.SKILLS[Game.job][0][0])
+	if Game.skill_rank(first) < 1:
+		Game.learn_skill(first)
+	await _wait(2.0)
+	main.close_menu()
+	await _until_step(6, 2.0)
+	_say("Elder Mira gives the first quest")
+	await _talk("elder")
+	_say("Brann joins the party")
+	await _talk("brann")
+	_say("Off to Mochi Meadow")
+	await _walk_to(Vector2(1195.0, 470.0), 16.0)
+	await _until_map("field", 6.0)
+	if main.map == null or main.map.map_id != "field":
+		await main.change_map("field", "west")
+	await _until_quiet(1.0, 20.0)
+	_say("Mochi Meadow")
+	await _fight_here(50.0, false)
+	_say("Fast-forward: a few more minutes in the Meadow, up to level 6")
+	await _wait(1.5)
+	while Game.level < 6:
+		Game.gain_xp(Game.xp_to_next() - Game.xp)
+		await _wait(0.6)
+	await _spend_points(0.05)
+	await _wait(2.0)
+	_say("The Grove of the King")
+	await main.change_map("grove", "south")
+	await _until_quiet(1.0, 20.0)
+	_say("King Mochi, with Brann")
+	await _fight_here(300.0, true)
+	_say("")
+	# The hooded figure watches, then "Chapter 1 complete!" opens.
+	if main.player != null and is_instance_valid(main.player):
+		main.player.invuln = 30.0
+	await _wait(HoodedWatcher.STAY + 2.0)
+	await _until_quiet(2.0, 60.0)
+	_say("Back to Tansybrook: Elder Mira's reward, then Vex opens the tower")
+	await main.change_map("town", "east")
+	await _until_quiet(1.0, 20.0)
+	await _talk("elder")
+	await _talk("keeper")
+	_say("Into the Nether Tower")
+	await _walk_to(Vector2(140.0, 470.0), 16.0)
+	await _until_map("tower", 6.0)
+	await _wait(3.0)
+
+
+# ---------------------------------------------------------------- chapters 1-5
+
+func _chapter_tower(n: int) -> void:
+	var from := int(CHAPTERS[n][0])
+	var to := int(CHAPTERS[n][1])
+	var job := str(JOBS[n])
+	main.hooded_in_tests = true
+	Player.film_no_death = true
+	sim.journey = true
+	sim.style = "good"
+	sim.hp_floor = 0.3
+	sim.floor_cap = FLOOR_CLIP
+	sim.time_cap = BANNER_CAP
+	# An acolyte heals, so she brings Kit to hit things.
+	sim.fixed_party = ["brann", "kit"] if job == "acolyte" else ["brann", "sena"]
+	main.title.visible = false
+	main.on_title = false
+	Game.in_game = true
+	var job_name := str(Data.job(job)["name"])
+	for f in range(from, to + 1):
+		var banner := f % 10 == 0
+		sim.rng.seed = hash(["journey", f])
+		Fx.base_scale = BANNER_SPEED if banner else 1.0
+		_say("Ashen Banner, floor %d  (2x speed)" % f if banner else "")
+		if f == from:
+			_card_soon("Floors %d to %d\nas a %s, with %s" % [from, to, job_name, " and ".join(_party_names())], 1.2)
+		await sim._fight(job, f, "party")
+		Fx.base_scale = 1.0
+		Engine.time_scale = 1.0
+		print("JOURNEY floor %d %s %.1fs" % [f, sim.last_result, float(sim.last_line.get("time", 0.0))])
+		if sim.last_result == "won":
+			_say("")
+			await _wait(3.0 if banner else 1.2)
+		elif banner:
+			_say("Cut: this Banner fight ran long, so the video moves on")
+			await _wait(2.5)
+			_say("")
+		else:
+			_say("")
+		# Story pages, the floor 50 scene and trips to town.
+		await _until_quiet(1.0, 120.0)
+	if to >= GameMap.TOWER_TOP_FLOOR:
+		_card_soon("Floor 200: the top of the Nether Tower", 0.0)
+		await _wait(6.0)
+
+
+func _party_names() -> Array:
+	var names: Array = []
+	for cid in sim.fixed_party:
+		names.append(str(Data.COMPANIONS[str(cid)]["name"]))
+	return names
+
+
+# ---------------------------------------------------------------- helpers
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t, true, false, true).timeout
+
+
+## Waits until no window, scene or map change has been going on for [param quiet] seconds.
+func _until_quiet(quiet: float, cap: float) -> void:
+	var calm := 0.0
+	var t := 0.0
+	while calm < quiet and t < cap:
+		await get_tree().process_frame
+		var dt := get_process_delta_time() / maxf(0.01, Engine.time_scale)
+		t += dt
+		if main.dialog.is_open or main.cutscene or main.changing or main.menu.is_open:
+			calm = 0.0
+		else:
+			calm += dt
+
+
+func _until_step(step: int, cap: float) -> void:
+	var t := 0.0
+	while Game.tutorial_step < step and t < cap:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+
+
+func _until_map(id: String, cap: float) -> void:
+	var t := 0.0
+	while t < cap:
+		if not main.changing and main.map != null and is_instance_valid(main.map) and main.map.map_id == id:
+			return
+		await get_tree().process_frame
+		t += get_process_delta_time()
+
+
+func _walk_to(to: Vector2, cap: float = 12.0) -> void:
+	var t := 0.0
+	var still := 0.0
+	var last := Vector2.ZERO
+	while t < cap:
+		await get_tree().physics_frame
+		if get_tree().paused:
+			continue
+		var p: Player = main.player
+		if p == null or not is_instance_valid(p) or main.changing:
+			break
+		if p.global_position.distance_to(to) <= 16.0:
+			break
+		Game.touch_move = (to - p.global_position).normalized()
+		t += 1.0 / 60.0
+		still += 1.0 / 60.0
+		if still >= 1.0:
+			if p.global_position.distance_to(last) < 10.0:
+				# Stuck on something: hop a little closer.
+				p.global_position += (to - p.global_position).normalized() * 24.0
+			last = p.global_position
+			still = 0.0
+	Game.touch_move = Vector2.ZERO
+
+
+## Walks up to someone in town and talks to them; waits for the talk to end.
+func _talk(npc_id: String) -> void:
+	var npc: Npc = main._find_npc(npc_id)
+	if npc == null:
+		return
+	await _walk_to(npc.global_position + Vector2(0.0, 44.0))
+	await _wait(0.3)
+	main.interact(npc)
+	await _until_quiet(1.2, 60.0)
+
+
+func _use_first_skill() -> void:
+	var p: Player = main.player
+	if p == null or not is_instance_valid(p):
+		return
+	var ids := p.skill_ids()
+	if ids.size() > 0 and str(ids[0]) != "":
+		p.use_skill(str(ids[0]), "skill_1")
+
+
+## Spends stat points like the bot's characters: mostly the job's main stat,
+## then VIT, then a second stat.
+func _spend_points(gap: float) -> void:
+	var main_key := str(Data.job(Game.job)["atk_stat"])
+	var second := str(BannerSim.SECOND_STAT.get(Game.job, "agi"))
+	var i := 0
+	while Game.stat_points > 0 and i < 400:
+		var key := main_key
+		if i % 4 == 2:
+			key = "vit"
+		elif i % 4 == 3:
+			key = second
+		Game.raise_stat(key, 1)
+		i += 1
+		if gap > 0.0:
+			await _wait(gap)
+
+
+## Fights whatever is near with BannerSim's bot, for [param seconds] or (with
+## [param until_boss]) until King Mochi is beaten.
+func _fight_here(seconds: float, until_boss: bool) -> void:
+	sim._plans.clear()
+	sim._target = null
+	sim.avoid_exit = true
+	var t := 0.0
+	while t < seconds:
+		await get_tree().physics_frame
+		if get_tree().paused:
+			continue
+		var p: Player = main.player
+		if p == null or not is_instance_valid(p) or main.changing:
+			break
+		t += 1.0 / 60.0
+		if p.hp < p.max_hp * 0.4:
+			p.hp = p.max_hp * 0.4
+		sim._bot_step(p, 1.0 / 60.0)
+		if until_boss and Game.boss_kills > 0:
+			break
+	Game.touch_move = Vector2.ZERO
+
+
+# ---------------------------------------------------------------- captions
+
+func _build_overlay() -> void:
+	_layer = CanvasLayer.new()
+	_layer.layer = 50
+	_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_layer)
+	_caption = Label.new()
+	_caption.position = Vector2(24.0, 668.0)
+	_caption.add_theme_font_size_override("font_size", 24)
+	_caption.add_theme_color_override("font_color", Color(1.0, 0.95, 0.8))
+	_caption.add_theme_color_override("font_outline_color", Color.BLACK)
+	_caption.add_theme_constant_override("outline_size", 8)
+	_layer.add_child(_caption)
+	_card = PanelContainer.new()
+	_card.add_theme_stylebox_override("panel", Ui.page_style())
+	_card.visible = false
+	_layer.add_child(_card)
+	_card_text = Label.new()
+	_card_text.add_theme_font_size_override("font_size", 30)
+	_card_text.add_theme_color_override("font_color", Ui.INK)
+	_card_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card.add_child(_card_text)
+
+
+func _say(text: String) -> void:
+	_caption.text = text
+
+
+## A parchment title card in the middle of the screen for a few seconds.
+func _card_soon(text: String, delay: float) -> void:
+	await _wait(delay)
+	_card_text.text = text
+	_card.visible = true
+	_card.reset_size()
+	var vp := _layer.get_viewport().get_visible_rect().size
+	_card.position = Vector2((vp.x - _card.size.x) * 0.5, vp.y * 0.36 - _card.size.y * 0.5)
+	_card.modulate.a = 0.0
+	var tw := _card.create_tween()
+	tw.tween_property(_card, "modulate:a", 1.0, 0.4)
+	tw.tween_interval(3.6)
+	tw.tween_property(_card, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(_card.hide)

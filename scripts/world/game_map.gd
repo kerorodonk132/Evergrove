@@ -282,7 +282,7 @@ func _spawn_tower_floor() -> void:
 ## The hooded figure may turn up (see HoodedFigure): never in tests unless
 ## a test asks for him.
 func _maybe_spawn_hooded() -> void:
-	if Game.main != null and Game.main.testing:
+	if Game.main != null and Game.main.testing and not Game.main.hooded_in_tests:
 		return
 	if not HoodedFigure.may_appear(tower_floor):
 		return
