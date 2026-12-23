@@ -14,8 +14,12 @@ const JOBS := ["swordsman", "swordsman", "mage", "archer", "acolyte", "thief"]
 ## Seconds of play on each regular floor (the floor is cut there if it isn't
 ## cleared yet), and Ashen Banner fights: faster, and cut after this much.
 const FLOOR_CLIP := 6.0
-const BANNER_SPEED := 2.0
+const BANNER_SPEED := 1.5
 const BANNER_CAP := 150.0
+## Past floor 80 the character carries stats from past lives (rebirth), up to
+## this share of its own stats by floor 200. A first run walls around floor
+## 100 by design; this stands in for the lives it takes to get further.
+const BOOST_TOP := 1.2
 ## Answers picked in windows, in this order of preference (else the first).
 const PREFER := ["Swordsman", "I'm on it", "Join me", "Start at floor 1", "To the tower", "Thank you", "Keep it", "Climb again"]
 ## Under a window with this title, the caption says what it is.
@@ -54,7 +58,7 @@ func run(chapter: int) -> void:
 		await _chapter_start()
 	else:
 		await _chapter_tower(chapter)
-	print("JOURNEY DONE chapter %d" % chapter)
+	print("JOURNEY DONE chapter %d, %s long" % [chapter, _clock()])
 	get_tree().quit(0)
 
 
@@ -202,30 +206,25 @@ func _chapter_tower(n: int) -> void:
 	var from := int(CHAPTERS[n][0])
 	var to := int(CHAPTERS[n][1])
 	var job := str(JOBS[n])
-	main.hooded_in_tests = true
-	Player.film_no_death = true
-	sim.journey = true
-	sim.style = "good"
-	sim.hp_floor = 0.3
-	sim.floor_cap = FLOOR_CLIP
-	sim.time_cap = BANNER_CAP
+	_setup_tower_bot()
 	# An acolyte heals, so she brings Kit to hit things.
 	sim.fixed_party = ["brann", "kit"] if job == "acolyte" else ["brann", "sena"]
-	main.title.visible = false
-	main.on_title = false
-	Game.in_game = true
 	var job_name := str(Data.job(job)["name"])
+	var card := "Floors %d to %d\nas a %s, with %s" % [from, to, job_name, " and ".join(_party_names())]
+	if to > 80:
+		card += "\ncarrying stats from past lives (rebirth)"
 	for f in range(from, to + 1):
 		var banner := f % 10 == 0
 		sim.rng.seed = hash(["journey", f])
+		sim.rebirth_boost = boost_for(f, BOOST_TOP)
 		Fx.base_scale = BANNER_SPEED if banner else 1.0
-		_say("Ashen Banner, floor %d  (2x speed)" % f if banner else "")
+		_say("Ashen Banner, floor %d  (1.5x speed)" % f if banner else "")
 		if f == from:
-			_card_soon("Floors %d to %d\nas a %s, with %s" % [from, to, job_name, " and ".join(_party_names())], 1.2)
+			_card_soon(card, 1.2)
 		await sim._fight(job, f, "party")
 		Fx.base_scale = 1.0
 		Engine.time_scale = 1.0
-		print("JOURNEY floor %d %s %.1fs" % [f, sim.last_result, float(sim.last_line.get("time", 0.0))])
+		print("JOURNEY floor %d %s %.1fs, video at %s" % [f, sim.last_result, float(sim.last_line.get("time", 0.0)), _clock()])
 		if sim.last_result == "won":
 			_say("")
 			await _wait(3.0 if banner else 1.2)
@@ -243,9 +242,9 @@ func _chapter_tower(n: int) -> void:
 
 
 ## The rebirth bonus for floor [param f] when it reaches [param top] by
-## floor 200: nothing up to floor 90, then growing steadily.
+## floor 200: nothing up to floor 80, then growing steadily.
 static func boost_for(f: int, top: float) -> float:
-	return top * clampf(float(f - 90) / 110.0, 0.0, 1.0)
+	return top * clampf(float(f - 80) / 120.0, 0.0, 1.0)
 
 
 ## Tries every Banner floor from 90 to 200 with a rebirth bonus that reaches
@@ -432,6 +431,14 @@ func _build_overlay() -> void:
 
 func _say(text: String) -> void:
 	_caption.text = text
+	if text != "":
+		print("JOURNEY at %s: %s" % [_clock(), text])
+
+
+## Where the video is now (it's filmed at 30 frames a second).
+func _clock() -> String:
+	var s := int(float(Engine.get_process_frames()) / 30.0)
+	return "%d:%02d" % [s / 60, s % 60]
 
 
 ## A parchment title card in the middle of the screen for a few seconds.
