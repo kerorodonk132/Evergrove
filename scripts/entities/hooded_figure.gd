@@ -35,8 +35,14 @@ extends Rival
 ## blow would knock you out, he leaves you at 1 HP instead and takes some of
 ## your gold. From floor 201 (past the tower's top) he fights to the end, and
 ## losing to him is a real fall.
+##
+## While he's on a floor, the way up stays shut: clearing the floor (the
+## Banner too) opens only the exit, and the next-floor portals open once he's
+## gone (GameMap.on_hooded_gone). He stays STAY_TIME at most from when he
+## appears, then teleports away with nothing left behind.
 
 const FINAL_FROM := 201
+const STAY_TIME := 150.0
 const FLEE_AT := 0.25
 const GOLD_TAKEN := 0.25
 const CARD_CHANCE := 0.3
@@ -83,6 +89,7 @@ const SKILL_CD := {"whirl": 6.0, "storm": 8.0, "rain": 9.0, "holy": 4.5, "cloak"
 const SKILL_GAP := 1.6
 const SKILL_COLOR := Color(0.8, 0.7, 1.0)
 var _back_spot := Vector2.ZERO
+var _stay: SceneTreeTimer = null
 ## Damage he's taken lately (fades over a couple of seconds): when it's a lot,
 ## he's losing the exchange and slips away behind you.
 var _recent_dmg := 0.0
@@ -136,6 +143,29 @@ func _ready() -> void:
 	Game.rivals.erase(self)
 	add_to_group("hooded")
 	active = self
+	# The clock stops while the game is paused (menus, story pages).
+	_stay = get_tree().create_timer(STAY_TIME, false)
+	_stay.timeout.connect(_time_up)
+
+
+## Whether he's on the floor right now (not driven off, beaten or gone).
+static func present() -> bool:
+	return active != null and is_instance_valid(active) and not active._left and not active.is_dead
+
+
+## Seconds until he teleports away.
+func time_left() -> float:
+	return _stay.time_left if _stay != null and not _left else 0.0
+
+
+## His time is up: he teleports away, leaving nothing.
+func _time_up() -> void:
+	if _left or is_dead or not is_inside_tree():
+		return
+	_speak("Another time.")
+	Game.hooded["timed_out"] = int(Game.hooded.get("timed_out", 0)) + 1
+	Game.toast.emit("The hooded figure teleports away.", Color(0.78, 0.75, 0.95))
+	_vanish()
 
 
 func _exit_tree() -> void:
@@ -661,6 +691,10 @@ func _vanish() -> void:
 	active = null if active == self else active
 	if Fx.squad != null:
 		Fx.squad.forget(self)
+	# He no longer bars the way up.
+	var m: Node = Game.main.map if Game.main != null else null
+	if m != null and is_instance_valid(m) and m.has_method("on_hooded_gone"):
+		m.on_hooded_gone.call_deferred()
 	Fx.burst(global_position, Color(0.3, 0.26, 0.4), 70.0, 0.7)
 	Fx.burst(global_position, Color(0.72, 0.86, 1.0), 30.0, 0.4)
 	queue_free()

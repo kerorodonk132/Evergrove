@@ -973,6 +973,9 @@ func _update_quest() -> void:
 	if map != null and is_instance_valid(map) and map.is_tower:
 		if map.cleared and map.tower_floor >= GameMap.top_floor():
 			hud.quest_text = "Floor %d cleared! You're at the top: take the exit back to town." % map.tower_floor
+		elif map.cleared and map.routes_waiting and HoodedFigure.present():
+			var left := int(ceilf(HoodedFigure.active.time_left()))
+			hud.quest_text = "Floor %d cleared. The hooded figure bars the way up: drive him off, or he leaves in %d:%02d. The exit is open." % [map.tower_floor, left / 60, left % 60]
 		elif map.cleared:
 			hud.quest_text = "Floor %d cleared! Pick a portal: next floor or jump ahead." % map.tower_floor
 		else:
@@ -2623,8 +2626,35 @@ func _smoke_hooded() -> void:
 	h2.receive_hit(h2.max_hp * 0.04 / (1.4 * maxf(0.01, 1.0 - h2.gear_cut)), "neutral", 1.0, Vector2.ZERO)
 	await get_tree().physics_frame
 	print("SMOKE: hooded driven off ", not is_instance_valid(h2) or h2.is_dead, " xp gained ", Game.xp != xp0 or Game.level != lvl0, " driven ", Game.hooded.get("driven"), " achievement ", Game.has_achievement("not_yet"))
+	# He bars the way up: clearing the floor while he's here opens only the
+	# exit, and the next-floor portals open once he's gone (here: his time
+	# runs out, 2.5 minutes after he appeared).
 	_smoke_clear_enemies()
 	await get_tree().physics_frame
+	var h3 := map.spawn_hooded()
+	h3.global_position = at + Vector2(0.0, -420.0)
+	await get_tree().physics_frame
+	var clock_ok := absf(h3.time_left() - HoodedFigure.STAY_TIME) < 2.0
+	map.alive = 1
+	map.cleared = false
+	map._on_tower_monster_died(null)
+	await get_tree().physics_frame
+	var shut := map.cleared and map.routes_waiting and _smoke_route_portals() == 0
+	h3._time_up()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	print("SMOKE: hooded bars the way up ", shut, " clock ", clock_ok, " gone ", HoodedFigure.active == null, " way up open ", not map.routes_waiting and _smoke_route_portals() > 0, " timed out ", Game.hooded.get("timed_out"))
+	_smoke_clear_enemies()
+	await get_tree().physics_frame
+
+
+func _smoke_route_portals() -> int:
+	var n := 0
+	for c in map.ground_fx.get_children():
+		var p := c as Portal
+		if p != null and p.target_map == "tower_goto":
+			n += 1
+	return n
 
 
 ## Phone stability helpers: the frame-rate setting cycles 60 -> 30 -> max and

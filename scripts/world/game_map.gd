@@ -29,6 +29,8 @@ var tower_level := 1
 var tower_spots: Array = []
 var alive := 0
 var cleared := false
+## Cleared while the hooded figure was here: the way up opens once he's gone.
+var routes_waiting := false
 
 const TOWER_KINDS := [
 	"mochi", "fire_mochi", "thornling", "buzzbee", "hopkin", "twin_mochi", "shroomp", "pebblet",
@@ -235,6 +237,7 @@ func _spawn_tower_floor() -> void:
 	rng.seed = 7000 + tower_floor
 	alive = 0
 	cleared = false
+	routes_waiting = false
 	var count := 6 + mini(6, tower_floor / 5)
 	if tower_floor % 10 == 0:
 		# Boss floors are the tower's real fights: the Ashen Banner, a rival
@@ -372,6 +375,10 @@ func _on_tower_monster_died(_m) -> void:
 			Game.main.floor_50_story.call_deferred()
 		else:
 			Game.toast.emit("You reached the top of the Nether Tower!", Ui.ACCENT)
+	elif HoodedFigure.present():
+		# He bars the way up: only the exit is open until he's gone.
+		routes_waiting = true
+		Game.toast.emit("The hooded figure bars the way up. Drive him off or outlast him; the exit is open.", Color(0.78, 0.75, 0.95))
 	else:
 		_add_route_portals()
 		if tower_floor == DEMO_TOP_FLOOR:
@@ -383,6 +390,18 @@ func _on_tower_monster_died(_m) -> void:
 		# A torn page of the hooded figure's journal drifts down.
 		LootDrop.spawn(bounds.get_center() + Vector2(0.0, -90.0), "page", "", page)
 		Game.toast.emit("A torn page drifts down...", Color(0.85, 0.8, 0.65))
+	Game.save_game()
+
+
+## The hooded figure left (driven off, beaten, or out of time): if the floor
+## was cleared while he was here, the way up opens now.
+func on_hooded_gone() -> void:
+	if not routes_waiting or not cleared or HoodedFigure.present() or not is_inside_tree():
+		return
+	routes_waiting = false
+	_add_route_portals()
+	Sfx.play("fanfare")
+	Game.toast.emit("The hooded figure is gone. The way up is open.", Ui.ACCENT)
 	Game.save_game()
 
 
