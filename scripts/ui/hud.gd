@@ -103,8 +103,8 @@ func _update_fades(delta: float) -> void:
 	_quest_fade = move_toward(_quest_fade, 0.35 if _any_inside(pts, quest) else 1.0, delta * 4.0)
 
 
-## On-screen points that panels shouldn't hide: monsters, and townsfolk with
-## both ends of the name above their head.
+## On-screen points that panels shouldn't hide: monsters, and townsfolk whose
+## name is showing (their body and both ends of the name).
 func _things_behind() -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	var vp := get_viewport()
@@ -117,7 +117,8 @@ func _things_behind() -> PackedVector2Array:
 			pts.append(xf * e.global_position)
 	for n in get_tree().get_nodes_in_group("interactable"):
 		var npc := n as Npc
-		if npc == null or not npc.visible:
+		# Only while their name is showing (when you're near them).
+		if npc == null or not npc.visible or not (npc.highlight or npc._player_near()):
 			continue
 		var name_y := -96.0 if npc.hide_body else -30.0
 		for off: Vector2 in [Vector2.ZERO, Vector2(-50.0, name_y), Vector2(50.0, name_y)]:
