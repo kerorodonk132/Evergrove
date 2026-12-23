@@ -2912,7 +2912,7 @@ func _fix_shots() -> void:
 		player.camera.reset_smoothing()
 		await _wait(3.2)
 		await _rv_shot(str(spot[0]))
-	print("REVIEW quest lines %d, panel fade %.2f" % [hud._quest_wrapped().size(), hud._fade])
+	print("REVIEW quest lines %d, status fade %.2f, quest fade %.2f" % [hud._quest_wrapped().size(), hud._fade, hud._quest_fade])
 	Settings.language = "id"
 	Lang.apply("id")
 	await _wait(0.4)
