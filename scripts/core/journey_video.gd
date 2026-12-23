@@ -19,7 +19,7 @@ const BANNER_CAP := 150.0
 ## Past floor 80 the character carries stats from past lives (rebirth), up to
 ## this share of its own stats by floor 200. A first run walls around floor
 ## 100 by design; this stands in for the lives it takes to get further.
-const BOOST_TOP := 1.2
+const BOOST_TOP := 1.0
 ## Answers picked in windows, in this order of preference (else the first).
 const PREFER := ["Swordsman", "I'm on it", "Join me", "Start at floor 1", "To the tower", "Thank you", "Keep it", "Climb again"]
 ## Under a window with this title, the caption says what it is.
