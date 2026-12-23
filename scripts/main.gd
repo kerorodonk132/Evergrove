@@ -149,6 +149,8 @@ func _ready() -> void:
 		_dialog_shots()
 	elif "--looks-shots" in OS.get_cmdline_user_args():
 		_looks_shots()
+	elif "--fix-shots" in OS.get_cmdline_user_args():
+		_fix_shots()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -2871,6 +2873,83 @@ func _looks_shots() -> void:
 	dialog.close()
 	await _wait(0.6)
 	await _rv_shot("looks_area_banner_id")
+	print("REVIEW DONE")
+	get_tree().quit(0)
+
+
+## The fixes from Jack's 15-minute phone test: a long quest that wraps, the
+## status panel fading over Vex's name, the tower sign clear of the edge and
+## the MENU button, tabs that open at the top, and Return to title moved into
+## Settings with a Yes/No: "--fix-shots dir=<folder>".
+func _fix_shots() -> void:
+	_rv_dir = "/tmp/fixes"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("dir="):
+			_rv_dir = str(a).substr(4)
+	DirAccess.make_dir_recursive_absolute(_rv_dir)
+	await _wait(1.0)
+	Game.delete_save()
+	Game.new_game()
+	Game.use_touch = true
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.quest_done = true
+	Game.boss_kills = 1
+	Game.tower_best = 0
+	Game.change_job("thief")
+	Game.level = 7
+	Game.stat_points = 8
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	await change_map("town", "west")
+	dialog.close()
+	touch.visible = true
+	# Vex behind the status panel, then the tower sign level with MENU.
+	for spot in [["fix_town_vex", Vector2(300.0, 570.0)], ["fix_town_sign", Vector2(300.0, 526.0)]]:
+		player.global_position = spot[1]
+		player.camera.reset_smoothing()
+		await _wait(3.2)
+		await _rv_shot(str(spot[0]))
+	print("REVIEW quest lines %d, panel fade %.2f" % [hud._quest_wrapped().size(), hud._fade])
+	Settings.language = "id"
+	Lang.apply("id")
+	await _wait(0.4)
+	await _rv_shot("fix_town_id")
+	Settings.language = "en"
+	Lang.apply("en")
+	open_menu()
+	await _wait(0.6)
+	menu._scroll.scroll_vertical = 500
+	await _wait(0.3)
+	await _rv_shot("fix_menu_status_scrolled")
+	menu._set_tab("skills")
+	await _wait(0.5)
+	print("REVIEW skills tab opens at %d" % menu._scroll.scroll_vertical)
+	await _rv_shot("fix_menu_skills_top")
+	menu._set_tab("settings")
+	await _wait(0.5)
+	menu._scroll.scroll_vertical = 100000
+	await _wait(0.3)
+	await _rv_shot("fix_menu_settings")
+	menu._ask_title_first()
+	await _wait(0.3)
+	await _rv_shot("fix_menu_settings_ask")
+	menu._cancel_title()
+	await _wait(0.2)
+	close_menu()
+	await _wait(0.3)
+	open_menu()
+	await _wait(0.5)
+	print("REVIEW menu reopens at %d on %s" % [menu._scroll.scroll_vertical, menu.tab])
+	menu._set_tab("settings")
+	menu._ask_title_first()
+	await _wait(0.2)
+	menu._on_title()
+	await _wait(1.0)
+	print("REVIEW Yes goes to title: %s" % on_title)
+	await _rv_shot("fix_title_after_yes")
 	print("REVIEW DONE")
 	get_tree().quit(0)
 

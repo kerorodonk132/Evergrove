@@ -33,6 +33,8 @@ var _tween: Tween
 ## Numbers count up when a tab opens, not on every refresh.
 var _animate := false
 var _last_stats := {}
+## Settings is asking "Return to the title screen?".
+var _ask_title := false
 
 
 func _ready() -> void:
@@ -79,7 +81,6 @@ func _ready() -> void:
 	_scroll.add_child(content)
 	_bottom = Ui.hbox(10)
 	_bottom.add_child(Ui.button("Save", _on_save, 110.0, 17))
-	_bottom.add_child(Ui.button("Title screen", _on_title, 150.0, 17))
 	_bottom.add_child(Ui.button("Resume", _on_resume, 130.0, 17))
 	_book.add_child(_bottom)
 	_close = CloseSeal.new()
@@ -120,7 +121,9 @@ func open() -> void:
 	_layout()
 	_animate = true
 	_last_stats = {}
+	_ask_title = false
 	rebuild()
+	_scroll.scroll_vertical = 0
 	# The book pops open.
 	if _tween != null:
 		_tween.kill()
@@ -155,7 +158,18 @@ func _hide_if_closed() -> void:
 
 
 func _on_title() -> void:
+	_ask_title = false
 	title_pressed.emit()
+
+
+func _ask_title_first() -> void:
+	_ask_title = true
+	rebuild()
+
+
+func _cancel_title() -> void:
+	_ask_title = false
+	rebuild()
 
 
 func _on_resume() -> void:
@@ -173,8 +187,11 @@ func _set_tab(t: String) -> void:
 	tab = t
 	if changed:
 		_animate = true
+		_ask_title = false
 	rebuild()
 	if changed:
+		# Every page opens at the top.
+		_scroll.scroll_vertical = 0
 		# The new page slides in.
 		var base := _book.page.position + Vector2(24.0, 70.0)
 		_scroll.position = base + Vector2(26.0, 0.0)
@@ -718,6 +735,7 @@ func _build_settings() -> void:
 	var lg := _row()
 	lg.add_child(_fixed("", 170.0, 15))
 	lg.add_child(Ui.button("Language: %s" % str(Lang.NAMES[Lang.code]), _next_language, 300.0, 15))
+	_title_row()
 	content.add_child(Ui.label("Feedback", 17, Ui.ACCENT))
 	var f := _row()
 	var fl := Ui.label("Found a bug or have an idea? This opens a form in your browser with your build number filled in.", 14, Ui.MUTED, true)
@@ -731,6 +749,29 @@ func _build_settings() -> void:
 		c.add_child(cl)
 		c.add_child(Ui.button("Why did it close?", _show_closes, 200.0, 16))
 	content.add_child(Ui.label("Build %d" % Updater.read_local_build() if Updater.read_local_build() > 0 else "Build: made on this PC", 13, Ui.MUTED))
+
+
+## "Return to title", which asks first (it used to sit next to Resume and
+## was easy to tap by accident).
+func _title_row() -> void:
+	var r := _row()
+	r.add_child(_fixed("", 170.0, 15))
+	if not _ask_title:
+		r.add_child(Ui.button("Return to title", _ask_title_first, 210.0, 15))
+		var note := Ui.label("Your game is saved first.", 13, Ui.MUTED, true)
+		note.custom_minimum_size = Vector2(300.0, 0.0)
+		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		r.add_child(note)
+		return
+	var q := Ui.label("Return to the title screen?", 16, Ui.TEXT, true)
+	q.custom_minimum_size = Vector2(210.0, 0.0)
+	q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	r.add_child(q)
+	r.add_child(Ui.button("Yes", _on_title, 100.0, 15))
+	var no := Ui.button("No", _cancel_title, 100.0, 15)
+	r.add_child(no)
+	no.grab_focus.call_deferred()
 
 
 func _slider_row(label: String, value: float, lo: float, hi: float, cb: Callable, extra: Button) -> void:
