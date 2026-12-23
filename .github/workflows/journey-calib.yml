@@ -1,0 +1,38 @@
+name: Journey video calibration
+
+# Plays every Ashen Banner floor from 90 to 200 fast (no filming) with a few
+# sizes of rebirth bonus, to pick the one the journey video uses.
+
+on:
+  push:
+    branches: ["video/journey-calib"]
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  calib:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        top: [1, 2, 4, 8]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot
+        run: |
+          BASE=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          wget -q "$BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+      - name: The full game
+        run: sed -i 's/^const FULL := false/const FULL := true/' scripts/core/edition.gd
+      - name: Import project
+        run: ./godot --headless --import || true
+      - name: Play
+        run: |
+          timeout 3000 ./godot --headless --path . --fixed-fps 30 -- --journey-video calib=${{ matrix.top }} > rec.log 2>&1 || true
+          grep -E "SCRIPT ERROR|Parse Error|ERROR:" rec.log | sort | uniq -c | head -20 || true
+          grep -E "JOURNEY calib" rec.log || true

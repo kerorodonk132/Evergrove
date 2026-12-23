@@ -44,7 +44,13 @@ func run(chapter: int) -> void:
 	Game.demo = false
 	Settings.hints = true
 	await _wait(1.0)
-	if chapter <= 0:
+	var calib := -1.0
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("calib="):
+			calib = float(str(a).substr(6))
+	if calib >= 0.0:
+		await _calibrate(calib)
+	elif chapter <= 0:
 		await _chapter_start()
 	else:
 		await _chapter_tower(chapter)
@@ -234,6 +240,40 @@ func _chapter_tower(n: int) -> void:
 	if to >= GameMap.TOWER_TOP_FLOOR:
 		_card_soon("Floor 200: the top of the Nether Tower", 0.0)
 		await _wait(6.0)
+
+
+## The rebirth bonus for floor [param f] when it reaches [param top] by
+## floor 200: nothing up to floor 90, then growing steadily.
+static func boost_for(f: int, top: float) -> float:
+	return top * clampf(float(f - 90) / 110.0, 0.0, 1.0)
+
+
+## Tries every Banner floor from 90 to 200 with a rebirth bonus that reaches
+## [param top] at floor 200, to choose the video's bonus.
+func _calibrate(top: float) -> void:
+	_setup_tower_bot()
+	for f in range(90, 201, 10):
+		var n := clampi((f - 1) / 40 + 1, 1, 5)
+		var job := str(JOBS[n])
+		sim.fixed_party = ["brann", "kit"] if job == "acolyte" else ["brann", "sena"]
+		sim.rebirth_boost = boost_for(f, top)
+		sim.rng.seed = hash(["journey", f])
+		await sim._fight(job, f, "party")
+		print("JOURNEY calib top %.1f floor %d %s boost %.2f %s %.1fs" % [top, f, job, sim.rebirth_boost, sim.last_result, float(sim.last_line.get("time", 0.0))])
+		await _until_quiet(1.0, 120.0)
+
+
+func _setup_tower_bot() -> void:
+	main.hooded_in_tests = true
+	Player.film_no_death = true
+	sim.journey = true
+	sim.style = "good"
+	sim.hp_floor = 0.3
+	sim.floor_cap = FLOOR_CLIP
+	sim.time_cap = BANNER_CAP
+	main.title.visible = false
+	main.on_title = false
+	Game.in_game = true
 
 
 func _party_names() -> Array:

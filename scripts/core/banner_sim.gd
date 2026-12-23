@@ -216,6 +216,9 @@ var journey := false
 var fixed_party: Array = []
 var floor_cap := FLOOR_TIME_CAP
 var hp_floor := 0.0
+## Stats carried over from past lives (Game.rebirth_bonus), as a share of
+## the character's own stats: what rebirths would have built up by then.
+var rebirth_boost := 0.0
 ## Filming: he stands between you and the exit, so kiting doesn't take you
 ## out of the floor.
 var show_mode := false
@@ -421,6 +424,10 @@ func _setup(job: String, f: int, mode: String) -> void:
 		# Past floor 50 the tower has marked you (rebirth, the hooded figure).
 		Game.prologue_seen = true
 		Game.rebirth_active = f > GameMap.DEMO_TOP_FLOOR
+		Game.rebirth_bonus = {}
+		if rebirth_boost > 0.0:
+			for k in Game.REBIRTH_STATS:
+				Game.rebirth_bonus[k] = float(Game.stats.get(k, 1)) * rebirth_boost
 	Game.tower_floor = f
 	Game.tower_route = 1
 	if hooded_test:
