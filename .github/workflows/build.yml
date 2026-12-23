@@ -3,14 +3,12 @@ name: Build demo and full game
 # Builds Windows, Linux, Web and Android versions of the game every time you
 # push to main, or when you press "Run workflow" on the Actions tab.
 #
-# Two versions come out of every push to main:
-# - The DEMO (tower capped at floor 50) is published as a public release.
-# - The FULL GAME (all 200 floors) goes into a DRAFT release named
-#   "full-build-<number>". Drafts are only visible to people who can push to
-#   this repo, so only you see it, on the Releases page while signed in.
-#   Never press "Publish" on it unless you mean to give the full game away.
-#   It is never uploaded as an Actions artifact (anyone can download those).
-#   Note the source code itself is public: anyone could still build it.
+# Two versions come out of every push to main, both public:
+# - The DEMO (tower capped at floor 50): release "build-<number>", marked
+#   as the latest release.
+# - The FULL GAME (all 200 floors): release "full-build-<number>". It starts
+#   as a draft and the release job publishes it (not as latest). Each game
+#   updates itself from its own kind of release.
 
 on:
   push:
@@ -43,7 +41,7 @@ jobs:
             printf '%s\n' "$NOTES"
           } > notes.txt
           gh release create "full-build-$BUILD" --draft --repo "$REPO" \
-            --title "Thistlewake v0.24.2 FULL (build $BUILD)" --notes-file notes.txt
+            --title "Thistlewake v0.24.3 FULL (build $BUILD)" --notes-file notes.txt
           # Drafts left over from builds that failed: keep only the 3 newest.
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
             -q '.[] | select(.isDraft) | .tagName' | grep '^full-build-' | sort -t- -k3 -n -r | tail -n +4 | \
@@ -288,7 +286,7 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.24.2 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.24.3 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
           mkdir -p build/android full
           touch build/.gdignore full/.gdignore
@@ -367,7 +365,7 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.24.2 (build $BUILD)" --notes-file notes.txt --latest
+            --repo "$REPO" --title "Thistlewake v0.24.3 (build $BUILD)" --notes-file notes.txt --latest
           # The full game goes public alongside it (not "latest": older demos look there).
           gh release edit "full-build-$BUILD" --repo "$REPO" --draft=false --latest=false
           # Keep only the 5 newest public builds of each (leftover full-game

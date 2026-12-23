@@ -10,8 +10,10 @@ var _waiting: Array = []
 const SHOWN := 2
 const TOAST_TIME := 3.5
 const MAX_WAITING := 6
-## The status and party panels fade when a monster is behind them.
+## The status, party and quest panels fade when a monster, or a townsperson
+## and their name, is behind them.
 var _fade := 1.0
+var _quest_fade := 1.0
 var _alpha := 1.0
 var map_name := ""
 var map_name_time := 0.0
@@ -80,37 +82,93 @@ func _process(delta: float) -> void:
 		t[2] = float(t[2]) - delta * speed
 	toasts = toasts.filter(func(t) -> bool: return float(t[2]) > 0.0)
 	_show_waiting()
-	_fade = move_toward(_fade, 0.35 if _monster_behind_panels() else 1.0, delta * 4.0)
+	_update_fades(delta)
 	map_name_time = maxf(0.0, map_name_time - delta)
 	hint_time = maxf(0.0, hint_time - delta)
 	queue_redraw()
 
 
-## Whether a monster is behind the status or party panel (on screen).
-func _monster_behind_panels() -> bool:
-	var vp := get_viewport()
-	if vp == null or Game.main == null or Game.main.player == null:
-		return false
-	var xf := vp.get_canvas_transform()
-	var rects: Array[Rect2] = [_status_rect().grow(16.0)]
+## Fades the status and party panels, and the quest box, on their own when
+## a monster or a townsperson's name is behind them.
+func _update_fades(delta: float) -> void:
+	var pts := _things_behind()
+	var left: Array[Rect2] = [_status_rect().grow(16.0)]
 	var party := _party_rect()
 	if party.size.y > 0.0:
-		rects.append(party.grow(16.0))
+		left.append(party.grow(16.0))
+	var quest: Array[Rect2] = []
 	if quest_text != "":
-		rects.append(_quest_rect().grow(16.0))
+		quest.append(_quest_rect().grow(16.0))
+	_fade = move_toward(_fade, 0.35 if _any_inside(pts, left) else 1.0, delta * 4.0)
+	_quest_fade = move_toward(_quest_fade, 0.35 if _any_inside(pts, quest) else 1.0, delta * 4.0)
+
+
+## On-screen points that panels shouldn't hide: monsters, and townsfolk whose
+## name is showing (their body and both ends of the name).
+func _things_behind() -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var vp := get_viewport()
+	if vp == null or Game.main == null or Game.main.player == null:
+		return pts
+	var xf := vp.get_canvas_transform()
 	for n in get_tree().get_nodes_in_group("enemies"):
 		var e := n as Node2D
-		if e == null or not e.visible:
+		if e != null and e.visible:
+			pts.append(xf * e.global_position)
+	for n in get_tree().get_nodes_in_group("interactable"):
+		var npc := n as Npc
+		# Only while their name is showing (when you're near them).
+		if npc == null or not npc.visible or not (npc.highlight or npc._player_near()):
 			continue
-		var p: Vector2 = xf * e.global_position
-		for r in rects:
+		var name_y := -96.0 if npc.hide_body else -30.0
+		for off: Vector2 in [Vector2.ZERO, Vector2(-50.0, name_y), Vector2(50.0, name_y)]:
+			pts.append(xf * (npc.global_position + off))
+	return pts
+
+
+func _any_inside(pts: PackedVector2Array, rects: Array[Rect2]) -> bool:
+	for r in rects:
+		for p in pts:
 			if r.has_point(p):
 				return true
 	return false
 
 
+const QUEST_W := 330.0
+const QUEST_LINE := 20.0
+var _quest_key := ""
+var _quest_lines := PackedStringArray()
+
+
 func _quest_rect() -> Rect2:
-	return Rect2(size.x - 346.0, 14.0, 330.0, 54.0)
+	var n := maxi(1, _quest_wrapped().size())
+	return Rect2(size.x - QUEST_W - 16.0, 14.0, QUEST_W, 54.0 + QUEST_LINE * float(n - 1))
+
+
+## The quest text, translated and broken into lines that fit the box.
+func _quest_wrapped() -> PackedStringArray:
+	var key := quest_text + "|" + Lang.code
+	if key != _quest_key:
+		_quest_key = key
+		_quest_lines = _wrap(Lang.t(quest_text), QUEST_W - 24.0, 14)
+	return _quest_lines
+
+
+## Breaks text into lines no wider than max_w (whole words only).
+func _wrap(txt: String, max_w: float, fsize: int) -> PackedStringArray:
+	var f := _font()
+	var lines := PackedStringArray()
+	var line := ""
+	for word: String in txt.split(" ", false):
+		var longer: String = word if line == "" else line + " " + word
+		if line != "" and f.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fsize).x > max_w:
+			lines.append(line)
+			line = word
+		else:
+			line = longer
+	if line != "":
+		lines.append(line)
+	return lines
 
 
 func _status_rect() -> Rect2:
@@ -135,8 +193,12 @@ func _font() -> Font:
 
 
 func _text(pos: Vector2, txt: String, fsize: int, color: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
+	_text_raw(pos, Lang.t(txt), fsize, color, align, width)
+
+
+## Like _text, for text that is already translated.
+func _text_raw(pos: Vector2, txt: String, fsize: int, color: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
 	var f := _font()
-	txt = Lang.t(txt)
 	var a := color.a * _alpha
 	draw_string_outline(f, pos, txt, align, width, fsize, 4, Color(0.0, 0.0, 0.0, 0.7 * a))
 	draw_string(f, pos, txt, align, width, fsize, Color(color.r, color.g, color.b, a))
@@ -389,10 +451,12 @@ func _draw_quest() -> void:
 		return
 	var qr := _quest_rect()
 	var x := qr.position.x
-	_alpha = _fade
+	_alpha = _quest_fade
 	_panel(qr)
 	_text(Vector2(x + 12.0, 34.0), "Quest", 13, Ui.ACCENT)
-	_text(Vector2(x + 12.0, 56.0), quest_text, 14, Ui.TEXT)
+	var lines := _quest_wrapped()
+	for i in lines.size():
+		_text_raw(Vector2(x + 12.0, 56.0 + QUEST_LINE * float(i)), lines[i], 14, Ui.TEXT)
 	_alpha = 1.0
 
 

@@ -126,7 +126,9 @@ static func _town() -> GameMap:
 	m.add_portal(Vector2(1195.0, 470.0), "field", "west", "Mochi Meadow")
 	m.add_npc("keeper", "Nether Keeper Vex", Vector2(165.0, 395.0), Color(0.4, 0.25, 0.55), Color(0.85, 0.3, 0.45))
 	if Game.boss_kills > 0:
-		m.add_portal(Vector2(60.0, 470.0), "tower", "start", "Nether Tower  (Floor %d)" % Game.tower_floor)
+		# Far enough in that its sign isn't cut off by the map's edge or hidden
+		# under the touch MENU button.
+		m.add_portal(Vector2(140.0, 470.0), "tower", "start", "Nether Tower  (Floor %d)" % Game.tower_floor)
 
 	# Townsfolk going about their day, and the animals.
 	_villager(m, Rect2(480.0, 560.0, 280.0, 110.0), Color(0.55, 0.7, 0.45), Color(0.45, 0.3, 0.18), "straw", false, 34.0)
@@ -150,7 +152,8 @@ static func _town() -> GameMap:
 		"start": Vector2(620.0, 590.0),
 		"respawn": Vector2(620.0, 590.0),
 		"east": Vector2(1110.0, 530.0),
-		"west": Vector2(175.0, 530.0),
+		# Back from the tower: a few steps clear of its portal.
+		"west": Vector2(215.0, 520.0),
 		# Not an entry point: where the tower gate is (the opening scene uses it).
 		"gate": Vector2(60.0, 470.0),
 	}
