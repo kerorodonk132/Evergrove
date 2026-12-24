@@ -2837,9 +2837,9 @@ func _smoke_deep_hazards() -> void:
 		if barrels > 0:
 			kinds["barrels"] = barrels
 		report.append("%d %s %s" % [f, str(map.biome.get("name", "?")), str(kinds)])
-		# Run them fast: every quarter second, skip each one's wait.
+		# Run them fast: every fifth of a second, skip each one's wait.
 		var hp0: float = player.max_hp
-		for i in 10:
+		for i in 6:
 			if changing or map.map_id != "tower":
 				break
 			# Stay in the middle (a shove mustn't carry you into a portal).
@@ -2848,11 +2848,11 @@ func _smoke_deep_hazards() -> void:
 				var h := n as Hazard
 				h.t = h.wait
 				# Put yourself in a few of them.
-				if i == 6 and (h.kind == "spikes" or h.kind == "geyser" or h.kind == "saw"):
+				if i == 3 and (h.kind == "spikes" or h.kind == "geyser" or h.kind == "saw"):
 					player.global_position = h.global_position + (h._blade() if h.kind == "saw" else Vector2.ZERO)
 			if player.knock_velocity.length() > 60.0:
 				pushed = true
-			await _wait(0.25)
+			await _wait(0.2)
 			if player.hp < hp0:
 				hurt_any = true
 			player.hp = player.max_hp
