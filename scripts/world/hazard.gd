@@ -1259,25 +1259,31 @@ func _draw_gust() -> void:
 	var snow := look == "snow"
 	if phase == "warn":
 		var p := clampf(t / wait, 0.0, 1.0)
-		# Arrows around you: which way it's about to blow.
+		# Big arrows round you, outlined so they show on snow too: which
+		# way it's about to blow.
 		for i in 3:
-			var at := pc + wind * (70.0 + 30.0 * float(i)) + Vector2(0.0, -24.0)
-			_chevron(at, wind, 14.0, warn_color(Color(1.0, 0.97, 0.9, (0.35 + 0.55 * p) * (0.65 + 0.35 * sin(_anim * 12.0 - float(i))))))
-		_streaks(pc, 10, 0.12 + 0.2 * p, snow)
+			var at := pc + wind * (80.0 + 40.0 * float(i)) + Vector2(0.0, -24.0)
+			var a := (0.45 + 0.55 * p) * (0.7 + 0.3 * sin(_anim * 12.0 - float(i) * 1.2))
+			_chevron(at, wind, 22.0, warn_color(Color(1.0, 0.55, 0.2, a)))
+		_streaks(pc, 12, 0.15 + 0.25 * p, snow)
 	elif phase == "blow":
 		var fade := clampf(minf(t / 0.4, (wait - t) / 0.5), 0.0, 1.0)
 		if snow:
-			_above.draw_rect(Rect2(pc - Vector2(620.0, 380.0), Vector2(1240.0, 760.0)), Color(0.92, 0.95, 1.0, 0.18 * fade))
-		_streaks(pc, 30, 0.45 * fade, snow)
+			# A whiteout, greyed a little so it shows on white ground.
+			_above.draw_rect(Rect2(pc - Vector2(620.0, 380.0), Vector2(1240.0, 760.0)), Color(0.78, 0.84, 0.95, 0.22 * fade))
+		_streaks(pc, 34, 0.6 * fade, snow)
 		for i in 2:
-			_chevron(pc + wind * (60.0 + 34.0 * float(i)) + Vector2(0.0, -24.0), wind, 12.0, Color(1.0, 1.0, 1.0, 0.5 * fade))
+			_chevron(pc + wind * (70.0 + 44.0 * float(i)) + Vector2(0.0, -24.0), wind, 18.0, Color(1.0, 1.0, 1.0, 0.7 * fade))
 
 
+## An arrowhead pointing along [param d], with a dark outline.
 func _chevron(at: Vector2, d: Vector2, s: float, c: Color) -> void:
 	var back := -d * s
 	var side := d.orthogonal() * s * 0.8
-	_above.draw_line(at + back + side, at, c, 4.0, true)
-	_above.draw_line(at + back - side, at, c, 4.0, true)
+	var edge := Color(DrawUtil.OUTLINE.r, DrawUtil.OUTLINE.g, DrawUtil.OUTLINE.b, c.a)
+	for w in [[9.0, edge], [5.0, c]]:
+		_above.draw_line(at + back + side, at, w[1], w[0], true)
+		_above.draw_line(at + back - side, at, w[1], w[0], true)
 
 
 ## Streaks (and snowflakes) blowing across the view around [param pc].
@@ -1287,6 +1293,10 @@ func _streaks(pc: Vector2, count: int, alpha: float, snow: bool) -> void:
 		var lane := (float((i * 7919) % 97) / 97.0 - 0.5) * 760.0
 		var run := fmod(_anim * (520.0 + float(i % 5) * 60.0) + float(i) * 137.0, 1300.0) - 650.0
 		var at := pc + side * lane + wind * run
+		var tail := at - wind * (34.0 + float(i % 4) * 14.0)
+		# A dark edge under each white streak: it shows on snow and on stone.
+		_above.draw_line(at, tail, Color(0.2, 0.26, 0.38, alpha * 0.55), 4.5, true)
+		_above.draw_line(at, tail, Color(1.0, 1.0, 1.0, alpha), 2.0, true)
 		if snow:
-			_above.draw_circle(at, 2.5 + float(i % 3), Color(1.0, 1.0, 1.0, alpha * 1.4))
-		_above.draw_line(at, at - wind * (30.0 + float(i % 4) * 12.0), Color(1.0, 1.0, 1.0, alpha), 2.0, true)
+			_above.draw_circle(at, 3.0 + float(i % 3), Color(0.3, 0.38, 0.52, alpha * 0.6))
+			_above.draw_circle(at, 2.0 + float(i % 3), Color(1.0, 1.0, 1.0, minf(1.0, alpha * 1.4)))

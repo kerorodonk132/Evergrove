@@ -2819,9 +2819,14 @@ func _smoke_deep_hazards() -> void:
 	var hurt_any := false
 	var pushed := false
 	for f in range(55, 200, 10):
+		while changing:
+			await _wait(0.1)
 		_set_tower_floor(f)
 		await change_map("tower", "start")
 		dialog.close()
+		if map.map_id != "tower":
+			report.append("%d: not a tower floor (%s)" % [f, map.map_id])
+			continue
 		var kinds := {}
 		for n in get_tree().get_nodes_in_group(Hazard.GROUP):
 			var h := n as Hazard
@@ -2831,10 +2836,14 @@ func _smoke_deep_hazards() -> void:
 		var barrels := get_tree().get_nodes_in_group("breakables").size()
 		if barrels > 0:
 			kinds["barrels"] = barrels
-		report.append("%d %s %s" % [f, str(map.biome["name"]), str(kinds)])
+		report.append("%d %s %s" % [f, str(map.biome.get("name", "?")), str(kinds)])
 		# Run them fast: every quarter second, skip each one's wait.
 		var hp0: float = player.max_hp
 		for i in 10:
+			if changing or map.map_id != "tower":
+				break
+			# Stay in the middle (a shove mustn't carry you into a portal).
+			player.global_position = Vector2(650.0, 600.0)
 			for n in get_tree().get_nodes_in_group(Hazard.GROUP):
 				var h := n as Hazard
 				h.t = h.wait
