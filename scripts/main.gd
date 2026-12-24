@@ -3237,6 +3237,20 @@ func _deep_shots() -> void:
 	await _rv_shot("controls_left_handed")
 	Settings.touch_left = false
 	Settings.save_settings()
+	# The error log, with an error and its call chain.
+	var catcher := ErrorCatcher.new()
+	catcher._log_error("_tick_saw", "res://scripts/world/hazard.gd", 512, "", "Invalid access to property or key 'radius' on a base object of type 'Nil'.", false, Logger.ERROR_TYPE_SCRIPT, Engine.capture_script_backtraces())
+	ErrorLog.flush()
+	open_menu()
+	menu._set_tab("settings")
+	await _wait(0.3)
+	menu._scroll.scroll_vertical = 100000
+	await _wait(0.3)
+	await _rv_shot("error_settings_row")
+	menu._show_errors()
+	await _wait(0.8)
+	await _rv_shot("error_log")
+	dialog.close()
 	print("REVIEW DONE")
 	get_tree().quit(0)
 
