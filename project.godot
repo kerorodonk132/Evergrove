@@ -37,6 +37,7 @@ window/handheld/orientation=0
 [debug]
 
 file_logging/enable_file_logging=true
+settings/gdscript/always_track_call_stacks=true
 
 [rendering]
 

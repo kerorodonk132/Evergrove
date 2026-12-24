@@ -30,6 +30,10 @@ var autosave_time := 0.0
 ## Started with command-line arguments (smoke test, benchmark, simulation):
 ## story scenes stay out of the way unless a test asks for them.
 var testing := false
+## Errors: gathered into ErrorLog every couple of seconds; the first new one
+## of a session gets one quiet note.
+var _error_flush := 0.0
+var _told_errors := false
 var story_in_tests := false
 ## A story scene is playing: the player can't move or open the menu.
 var cutscene := false
@@ -162,6 +166,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_error_flush += delta
+	if _error_flush >= 2.0:
+		_error_flush = 0.0
+		_flush_errors()
 	if on_title or touch.editing:
 		return
 	_update_tutorial()
@@ -304,6 +312,15 @@ func _set_run_flag() -> void:
 func _clear_run_flag() -> void:
 	if FileAccess.file_exists(RUN_FLAG):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(RUN_FLAG))
+
+
+## Errors the game ran into and kept going: saved (ErrorLog). The first new
+## one of a session gets one quiet note pointing at Settings > Error log.
+func _flush_errors() -> void:
+	var fresh := ErrorLog.flush()
+	if fresh > 0 and not _told_errors and not on_title and not testing:
+		_told_errors = true
+		Game.toast.emit("The game hit a snag (it kept going). It's noted in Menu > Settings > Error log, if you'd like to send it.", Color(1.0, 0.8, 0.5))
 
 
 ## If the game didn't close normally last time, keep the end of that session's
@@ -2693,6 +2710,20 @@ func _smoke_stability() -> void:
 	push_warning("smoke check warning")
 	var direct := ErrorCatcher.new()
 	direct._log_error("f", "res://smoke.gd", 1, "", "smoke check direct", false, Logger.ERROR_TYPE_SCRIPT, [])
+	# The error log: kept with its call chain, repeats counted, shown in Settings.
+	var entries0 := ErrorLog.entries.size()
+	direct._log_error("g", "res://smoke.gd", 2, "", "smoke check logged", false, Logger.ERROR_TYPE_SCRIPT, Engine.capture_script_backtraces())
+	direct._log_error("g", "res://smoke.gd", 2, "", "smoke check logged", false, Logger.ERROR_TYPE_SCRIPT, Engine.capture_script_backtraces())
+	ErrorLog.flush()
+	var newest: Dictionary = ErrorLog.entries[ErrorLog.entries.size() - 1] if not ErrorLog.entries.is_empty() else {}
+	var stack_ok := (newest.get("stack", []) as Array).size() > 0 and str((newest.get("stack", []) as Array)[0]).contains("main.gd")
+	open_menu()
+	menu._set_tab("settings")
+	menu._show_errors()
+	await _wait(0.1)
+	var shown := dialog.is_open and dialog.body_lbl.text.contains("smoke check logged")
+	dialog.close()
+	print("SMOKE: error log kept %s, call chain %s, repeats counted %s, shown %s, link %s" % [ErrorLog.entries.size() > entries0, stack_ok, int(newest.get("count", 0)) == 2, shown, ErrorLog.report_link().contains("smoke%20check%20logged")])
 	Sfx.play_music("town")
 	Sfx._music.finished.emit()
 	var trail := FileAccess.get_file_as_string(CrashTrail.PATH)

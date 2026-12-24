@@ -132,8 +132,11 @@ func next_frame_rate() -> void:
 
 
 func crash_report_link(trail: String, log_tail: String, exit_info: String = "") -> String:
+	var errors := ErrorLog.summary(2, true)
 	var body := "What were you doing when it closed?\n\n\n**Build %d, %s, %s**\n\nWhy Android closed it:\n```\n%s\n```\n\nLast steps:\n```\n%s\n```\n\nEnd of log:\n```\n%s\n```\n" % [
-		Updater.read_local_build(), OS.get_name(), OS.get_model_name(), exit_info.left(1000) if exit_info != "" else "(not available)", trail.left(2400), log_tail.left(1000)]
+		Updater.read_local_build(), OS.get_name(), OS.get_model_name(), exit_info.left(1000) if exit_info != "" else "(not available)", trail.left(2000), log_tail.left(1000)]
+	if errors != "":
+		body += "\nErrors before (newest first):\n```\n%s\n```\n" % errors.left(800)
 	return FEEDBACK_URL + "?title=" + "Crash report".uri_encode() + "&labels=crash&body=" + body.uri_encode()
 
 

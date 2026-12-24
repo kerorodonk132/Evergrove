@@ -74,6 +74,17 @@ static func previous_tail(count: int) -> String:
 	return "\n".join(out)
 
 
+## The last [param count] steps of this session (for error reports).
+static func recent_tail(count: int) -> String:
+	if not FileAccess.file_exists(PATH):
+		return ""
+	var lines := FileAccess.get_file_as_string(PATH).strip_edges().split("\n")
+	var out: Array = []
+	for i in range(maxi(0, lines.size() - count), lines.size()):
+		out.append(lines[i].strip_edges().left(140))
+	return "\n".join(out)
+
+
 ## A status line: where you are and how the game is holding up (frame rate,
 ## nodes, objects, memory). Main writes one every HEARTBEAT seconds, so a
 ## crash report shows when and where it happened, and whether something was
