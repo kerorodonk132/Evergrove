@@ -2930,6 +2930,12 @@ func _smoke_full_updates() -> void:
 
 func _smoke_perfect() -> void:
 	print("SMOKE: perfect setup paused %s dialog %s menu %s map %s floor %d" % [get_tree().paused, dialog.is_open, menu.is_open, map.map_id, map.tower_floor])
+	# Only the test's own hits: clear the floor's hazards (lava erupting
+	# nearby would muddle "unhurt").
+	for n in get_tree().get_nodes_in_group(Hazard.GROUP) + get_tree().get_nodes_in_group("breakables"):
+		n.queue_free()
+	_smoke_clear_enemies()
+	await get_tree().physics_frame
 	var here := Vector2(650.0, 600.0)
 	player.global_position = here
 	player.knock_velocity = Vector2.ZERO
