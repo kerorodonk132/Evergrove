@@ -35,6 +35,8 @@ var testing := false
 var _error_flush := 0.0
 var _told_errors := false
 var story_in_tests := false
+## A test or video that wants the hooded figure's random visits.
+var hooded_in_tests := false
 ## A story scene is playing: the player can't move or open the menu.
 var cutscene := false
 const AUTOSAVE_EVERY := 90.0
@@ -161,6 +163,8 @@ func _ready() -> void:
 		_bar_shots()
 	elif "--deep-shots" in OS.get_cmdline_user_args():
 		_deep_shots()
+	elif "--journey-video" in OS.get_cmdline_user_args():
+		_journey_video()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -1990,6 +1994,19 @@ func _hooded_video() -> void:
 		{"job": "mage", "floor": 125},
 		{"job": "archer", "floor": 150},
 	], cap)
+
+
+## Records the whole game in chapters (see JourneyVideo and
+## .github/workflows/journey-video.yml): "--journey-video chapter=<0-5>".
+func _journey_video() -> void:
+	var ch := 0
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("chapter="):
+			ch = int(str(a).substr(8))
+	var jv := JourneyVideo.new()
+	jv.main = self
+	add_child(jv)
+	jv.run(ch)
 
 
 ## Records the town (see .github/workflows/town-tour.yml): the whole map from
