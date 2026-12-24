@@ -99,7 +99,7 @@ func _ready() -> void:
 	title.new_game_pressed.connect(_start.bind(false))
 	title.continue_pressed.connect(_start.bind(true))
 	title.about_pressed.connect(show_about)
-	var test_run := OS.get_cmdline_user_args().size() > 0
+	var test_run := OS.get_cmdline_user_args().size() > 0 or Soak.HOURS > 0.0
 	testing = test_run
 	CrashTrail.begin(CrashTrail.device_header(Updater.read_local_build()))
 	OS.add_logger(ErrorCatcher.new())
@@ -118,6 +118,13 @@ func _ready() -> void:
 		title.updater = updater
 		updater.update_found.connect(title.show_update)
 		updater.check()
+	if Soak.HOURS > 0.0:
+		# An Android soak build: the bot plays for hours.
+		var jv := JourneyVideo.new()
+		jv.main = self
+		add_child(jv)
+		jv.soak(Soak.HOURS)
+		return
 	if "--update-selftest" in OS.get_cmdline_user_args():
 		_update_selftest()
 		return

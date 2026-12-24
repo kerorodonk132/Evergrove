@@ -62,6 +62,91 @@ func run(chapter: int) -> void:
 	get_tree().quit(0)
 
 
+# ---------------------------------------------------------------- soak runs
+
+var _soak_start := 0
+var _errors_printed := {}
+
+
+## Long test runs (Soak.HOURS on Android emulators): plays the start and the
+## tower chapters over and over, with the menus, saving, the title screen and
+## Continue in between, and prints how the game is holding up every minute.
+func soak(hours: float) -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_overlay()
+	sim = BannerSim.new()
+	sim.main = main
+	add_child(sim)
+	main.story_in_tests = true
+	Game.demo = false
+	Settings.hints = true
+	_soak_start = Time.get_ticks_msec()
+	var beat := Timer.new()
+	beat.wait_time = 60.0
+	beat.process_mode = Node.PROCESS_MODE_ALWAYS
+	beat.timeout.connect(_soak_status)
+	add_child(beat)
+	beat.start()
+	await _wait(2.0)
+	_soak_status()
+	var end := _soak_start + int(hours * 3600000.0)
+	var lap := 0
+	while Time.get_ticks_msec() < end:
+		var chapter := lap % CHAPTERS.size()
+		lap += 1
+		print("SOAK lap %d at %s: %s" % [lap, _soak_clock(), "the start" if chapter == 0 else "floors %d-%d" % [int(CHAPTERS[chapter][0]), int(CHAPTERS[chapter][1])]])
+		if chapter == 0:
+			await _chapter_start()
+		else:
+			await _chapter_tower(chapter)
+		Fx.base_scale = 1.0
+		Engine.time_scale = 1.0
+		await _soak_extras()
+	_soak_status()
+	print("SOAK DONE after %d laps, %s" % [lap, _soak_clock()])
+	get_tree().quit(0)
+
+
+## Between laps: every menu tab, then save, back to the title, and Continue.
+func _soak_extras() -> void:
+	await _until_quiet(1.0, 60.0)
+	main.open_menu()
+	for t in ["status", "skills", "bag", "album", "settings", "help"]:
+		if Game.feature_open(t):
+			main.menu._set_tab(t)
+			await _wait(0.6)
+			main.menu._scroll.scroll_vertical = 400
+			await _wait(0.4)
+	main.close_menu()
+	await _wait(0.5)
+	Game.save_game()
+	main._back_to_title()
+	await _wait(2.5)
+	main._start(true)
+	await _until_quiet(1.5, 60.0)
+	print("SOAK extras done at %s: menus, save, title, continue" % _soak_clock())
+
+
+func _soak_clock() -> String:
+	var s := (Time.get_ticks_msec() - _soak_start) / 1000
+	return "%d:%02d:%02d" % [s / 3600, (s / 60) % 60, s % 60]
+
+
+## Every minute: where the game is, frame rate, nodes, memory; and any error
+## it noticed since the last time.
+func _soak_status() -> void:
+	var where := str(main.where_now()) if main.has_method("where_now") else "?"
+	print("SOAK status %s | %s" % [_soak_clock(), CrashTrail.status(where)])
+	ErrorLog.flush()
+	for e in ErrorLog.entries:
+		var d: Dictionary = e
+		var key := str(d.get("key", ""))
+		var n := int(d.get("count", 1))
+		if int(_errors_printed.get(key, 0)) != n:
+			_errors_printed[key] = n
+			print("SOAK error: " + ErrorLog.describe(d, true).replace("\n", " | "))
+
+
 # ---------------------------------------------------------------- reading windows
 
 func _process(delta: float) -> void:

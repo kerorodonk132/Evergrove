@@ -1,0 +1,146 @@
+name: Android soak test
+
+# The bot plays the full game on Android emulators for hours (Soak.HOURS,
+# JourneyVideo.soak), to catch crashes, freezes and slow memory build-ups
+# before a release. Each emulator restarts the game if it closes and records
+# why (tools/soak_monitor.sh). Results go to the "soak-results" branch.
+#   push to soak/trial:   1 emulator, 15 minutes (a quick check)
+#   push to soak/android: 6 emulators, 4 hours each (24 hours of play)
+
+on:
+  push:
+    branches: ["soak/trial", "soak/android"]
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download Godot and export templates
+        run: |
+          BASE=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          wget -q "$BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          wget -q "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mv templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+
+      - name: Android SDK build tools
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "build-tools;35.0.0" "platform-tools" > /dev/null
+
+      - name: Soak build (full game, bot on, for the emulator's x86_64 chip)
+        run: |
+          sed -i 's/^const FULL := false/const FULL := true/' scripts/core/edition.gd
+          sed -i 's/^const HOURS := 0.0/const HOURS := 12.0/' scripts/core/soak.gd
+          sed -i 's/^architectures\/armeabi-v7a=true/architectures\/armeabi-v7a=false/; s/^architectures\/arm64-v8a=true/architectures\/arm64-v8a=false/; s/^architectures\/x86_64=false/architectures\/x86_64=true/' export_presets.cfg
+          grep -n "^const" scripts/core/soak.gd scripts/core/edition.gd
+          grep -n "^architectures" export_presets.cfg
+
+      - name: Import project
+        run: ./godot --headless --import || true
+
+      - name: Export the soak APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/tools/test-signing.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/tools/test-signing.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build/soak
+          touch build/.gdignore
+          ./godot --headless --export-release "Android" build/soak/soak.apk
+          ls -la build/soak
+          unzip -l build/soak/soak.apk | grep "lib/" | head
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soak-apk
+          path: build/soak/soak.apk
+          retention-days: 2
+
+  soak:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        emu: ${{ fromJSON(github.ref_name == 'soak/trial' && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
+    env:
+      MINUTES: ${{ github.ref_name == 'soak/trial' && 15 || 240 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: soak-apk
+
+      - name: Enable KVM (hardware-accelerated emulator)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Play on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: bash tools/soak_monitor.sh soak.apk ${{ env.MINUTES }} out/emu${{ matrix.emu }}
+
+      - name: Summary
+        if: always()
+        run: cat out/emu${{ matrix.emu }}/summary.txt || echo "no summary"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-emu${{ matrix.emu }}
+          path: out
+          retention-days: 5
+
+  report:
+    needs: soak
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: soak-emu*
+          path: out
+          merge-multiple: true
+
+      - name: Save to the soak-results branch
+        run: |
+          cd out
+          for d in emu*; do echo "== $d"; cat "$d/summary.txt" 2>/dev/null; echo; done | tee SUMMARY.txt
+          git init -q -b soak-results
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Soak test from ${GITHUB_SHA::7} (${GITHUB_REF_NAME})"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" soak-results
