@@ -6,10 +6,13 @@ name: Android soak test
 # why (tools/soak_monitor.sh). Results go to the "soak-results" branch.
 #   push to soak/trial:   1 emulator, 15 minutes (a quick check)
 #   push to soak/android: 6 emulators, 4 hours each (24 hours of play)
+#   push to soak/memcheck: 2 emulators, 1 hour, release and debug builds, with
+#                          Android's memory breakdown every 10 minutes (to see
+#                          whether a memory build-up is the game or the driver)
 
 on:
   push:
-    branches: ["soak/trial", "soak/android"]
+    branches: ["soak/trial", "soak/android", "soak/memcheck"]
 
 env:
   GODOT_VERSION: 4.7.2
@@ -66,13 +69,17 @@ jobs:
           mkdir -p build/soak
           touch build/.gdignore
           ./godot --headless --export-release "Android" build/soak/soak.apk
+          if [ "$GITHUB_REF_NAME" = "soak/memcheck" ]; then
+            # The debug build counts the engine's own memory (status "mem").
+            ./godot --headless --export-debug "Android" build/soak/soak-debug.apk
+          fi
           ls -la build/soak
           unzip -l build/soak/soak.apk | grep "lib/" | head
 
       - uses: actions/upload-artifact@v4
         with:
           name: soak-apk
-          path: build/soak/soak.apk
+          path: build/soak/*.apk
           retention-days: 2
 
   soak:
@@ -82,9 +89,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        emu: ${{ fromJSON(github.ref_name == 'soak/trial' && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
+        emu: ${{ fromJSON(github.ref_name == 'soak/trial' && '[1]' || (github.ref_name == 'soak/memcheck' && '[1, 2]' || '[1, 2, 3, 4, 5, 6]')) }}
     env:
-      MINUTES: ${{ github.ref_name == 'soak/trial' && 15 || 240 }}
+      MINUTES: ${{ github.ref_name == 'soak/trial' && 15 || (github.ref_name == 'soak/memcheck' && 60 || 240) }}
+      APK: ${{ (github.ref_name == 'soak/memcheck' && matrix.emu == 2) && 'soak-debug.apk' || 'soak.apk' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -109,7 +117,7 @@ jobs:
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: bash tools/soak_monitor.sh soak.apk ${{ env.MINUTES }} out/emu${{ matrix.emu }}
+          script: bash tools/soak_monitor.sh ${{ env.APK }} ${{ env.MINUTES }} out/emu${{ matrix.emu }}
 
       - name: Summary
         if: always()
@@ -139,9 +147,11 @@ jobs:
         run: |
           cd out
           for d in emu*; do echo "== $d"; cat "$d/summary.txt" 2>/dev/null; echo; done | tee SUMMARY.txt
-          git init -q -b soak-results
+          BRANCH=soak-results
+          [ "$GITHUB_REF_NAME" != "soak/android" ] && BRANCH="soak-results-${GITHUB_REF_NAME#soak/}"
+          git init -q -b "$BRANCH"
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -q -m "Soak test from ${GITHUB_SHA::7} (${GITHUB_REF_NAME})"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" soak-results
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$BRANCH"

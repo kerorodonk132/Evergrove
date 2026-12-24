@@ -27,6 +27,7 @@ echo "minute,pss_kb" > "$OUT/memory.csv"
 start_game
 sleep 25
 LAST_MEM=0
+LAST_INFO=0
 while [ "$(date +%s)" -lt "$END" ]; do
   PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
   if [ -z "$PID" ]; then
@@ -46,6 +47,11 @@ while [ "$(date +%s)" -lt "$END" ]; do
     LAST_MEM=$NOW
     PSS=$(adb shell dumpsys meminfo "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 "TOTAL PSS:" | awk '{print $3}')
     echo "$(( (NOW - START) / 60 )),${PSS:-}" >> "$OUT/memory.csv"
+  fi
+  # Android's full memory breakdown every 10 minutes (heap, graphics, ...).
+  if [ $(( NOW - LAST_INFO )) -ge 600 ]; then
+    LAST_INFO=$NOW
+    adb shell dumpsys meminfo "$PKG" 2>/dev/null | tr -d '\r' > "$OUT/meminfo_$(( (NOW - START) / 60 )).txt"
   fi
   sleep 15
 done
