@@ -61,6 +61,8 @@ func _valid(n) -> bool:
 
 
 func shake(amount: float) -> void:
+	if not Settings.screen_shake:
+		return
 	shake_strength = maxf(shake_strength, amount)
 
 

@@ -135,22 +135,28 @@ func _any_inside(pts: PackedVector2Array, rects: Array[Rect2]) -> bool:
 
 
 const QUEST_W := 330.0
-const QUEST_LINE := 20.0
+## Quest text size and line height (grow with Settings > Text size).
+func _quest_px() -> int:
+	return Settings.text_px(14)
+
+
+func _quest_line() -> float:
+	return float(_quest_px()) + 6.0
 var _quest_key := ""
 var _quest_lines := PackedStringArray()
 
 
 func _quest_rect() -> Rect2:
 	var n := maxi(1, _quest_wrapped().size())
-	return Rect2(size.x - QUEST_W - 16.0, 14.0, QUEST_W, 54.0 + QUEST_LINE * float(n - 1))
+	return Rect2(size.x - QUEST_W - 16.0, 14.0, QUEST_W, 54.0 + float(_quest_px() - 14) + _quest_line() * float(n - 1))
 
 
 ## The quest text, translated and broken into lines that fit the box.
 func _quest_wrapped() -> PackedStringArray:
-	var key := quest_text + "|" + Lang.code
+	var key := quest_text + "|" + Lang.code + "|" + str(Settings.text_size)
 	if key != _quest_key:
 		_quest_key = key
-		_quest_lines = _wrap(Lang.t(quest_text), QUEST_W - 24.0, 14)
+		_quest_lines = _wrap(Lang.t(quest_text), QUEST_W - 24.0, _quest_px())
 	return _quest_lines
 
 
@@ -255,13 +261,15 @@ func _draw() -> void:
 	_draw_quest()
 	_draw_toasts()
 	if tutorial_text != "":
-		var tw := minf(640.0, size.x - 80.0)
-		var box := Rect2((size.x - tw) * 0.5, 54.0, tw, 62.0)
+		var box := _tutorial_box()
 		var paper := Ui.page_style()
 		paper.shadow_size = 6
 		draw_style_box(paper, box)
-		_ink(box.position + Vector2(14.0, 21.0), tutorial_label, 13, Color(0.6, 0.32, 0.06))
-		_ink(box.position + Vector2(14.0, 47.0), tutorial_text, 16, Ui.INK, HORIZONTAL_ALIGNMENT_LEFT, tw - 28.0)
+		var fs := Settings.text_px(16)
+		_ink(box.position + Vector2(14.0, 21.0), tutorial_label, Settings.text_px(13), Color(0.6, 0.32, 0.06))
+		var lines := _wrap(Lang.t(tutorial_text), box.size.x - 28.0, fs)
+		for i in lines.size():
+			draw_string(_font(), box.position + Vector2(14.0, 47.0 + float(fs - 16) + (float(fs) + 6.0) * float(i)), lines[i], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28.0, fs, Ui.INK)
 	if Settings.show_fps:
 		_text(Vector2(0.0, size.y - 8.0), "FPS %d" % Engine.get_frames_per_second(), 14, Color(0.7, 1.0, 0.7), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 12.0)
 	if map_name_time > 0.0:
@@ -274,6 +282,14 @@ func _draw() -> void:
 		elif Game.use_touch:
 			hint = "Left side: move.  Buttons: attack, roll, skills, potion, talk.  MENU for stats and cards."
 		_text(Vector2(0.0, size.y - 24.0), hint, 15, Color(1.0, 1.0, 1.0, a2), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## The tutorial's parchment box: taller for long steps or bigger text.
+func _tutorial_box() -> Rect2:
+	var tw := minf(640.0, size.x - 80.0)
+	var fs := Settings.text_px(16)
+	var n := maxi(1, _wrap(Lang.t(tutorial_text), tw - 28.0, fs).size())
+	return Rect2((size.x - tw) * 0.5, 54.0, tw, 62.0 + float(fs - 16) + (float(fs) + 6.0) * float(n - 1))
 
 
 ## Entering an area: its name on a big storybook ribbon that drops in,
@@ -453,10 +469,11 @@ func _draw_quest() -> void:
 	var x := qr.position.x
 	_alpha = _quest_fade
 	_panel(qr)
-	_text(Vector2(x + 12.0, 34.0), "Quest", 13, Ui.ACCENT)
+	_text(Vector2(x + 12.0, 34.0), "Quest", Settings.text_px(13), Ui.ACCENT)
 	var lines := _quest_wrapped()
+	var first := 56.0 + float(_quest_px() - 14)
 	for i in lines.size():
-		_text_raw(Vector2(x + 12.0, 56.0 + QUEST_LINE * float(i)), lines[i], 14, Ui.TEXT)
+		_text_raw(Vector2(x + 12.0, first + _quest_line() * float(i)), lines[i], _quest_px(), Ui.TEXT)
 	_alpha = 1.0
 
 
@@ -470,19 +487,26 @@ func _draw_toasts() -> void:
 		y = 128.0
 	# Below the tutorial box while it shows.
 	if tutorial_text != "":
-		y = maxf(y, 146.0)
-	# Each message on a parchment ribbon, written in ink of its colour.
+		y = maxf(y, _tutorial_box().end.y + 30.0)
+	# Each message on a parchment ribbon, written in ink of its colour; long
+	# ones (and bigger text) wrap onto more lines.
 	var font := _font()
+	var fs := Settings.text_px(16)
+	var line := float(fs) + 6.0
+	var widest := size.x - 160.0
 	for t in toasts:
 		var a := clampf(float(t[2]) / 0.6, 0.0, 1.0)
 		var c: Color = Ui.ink(t[1])
 		var txt := Lang.t(str(t[0]))
 		if int(t[3]) > 1:
 			txt += "  x%d" % int(t[3])
-		var fs := 16
-		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x
-		var rw := minf(tw + 40.0, size.x - 120.0)
-		var r := Rect2((size.x - rw) * 0.5, y - 20.0, rw, 28.0)
+		var lines := _wrap(txt, widest - 40.0, fs)
+		var tw := 0.0
+		for l in lines:
+			tw = maxf(tw, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x)
+		var rw := minf(tw + 40.0, widest)
+		var r := Rect2((size.x - rw) * 0.5, y - float(fs) - 4.0, rw, float(fs) + 12.0 + line * float(lines.size() - 1))
 		Ui.draw_ribbon(self, r, 0.94 * a)
-		draw_string(font, Vector2(r.position.x, y), txt, HORIZONTAL_ALIGNMENT_CENTER, rw, fs, Color(c.r, c.g, c.b, a))
-		y += 36.0
+		for i in lines.size():
+			draw_string(font, Vector2(r.position.x, y + line * float(i)), lines[i], HORIZONTAL_ALIGNMENT_CENTER, rw, fs, Color(c.r, c.g, c.b, a))
+		y += r.size.y + 8.0

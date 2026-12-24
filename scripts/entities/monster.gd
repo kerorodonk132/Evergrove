@@ -962,11 +962,12 @@ func _draw_style() -> void:
 		"bomber":
 			if state == "fuse":
 				var blink := 0.5 + 0.5 * sin(state_time * 40.0)
-				draw_circle(Vector2(0.0, -radius * 0.6), radius * 1.05, Color(1.0, 0.25, 0.15, 0.25 + 0.35 * blink))
+				draw_circle(Vector2(0.0, -radius * 0.6), radius * 1.05, Hazard.warn_color(Color(1.0, 0.25, 0.15, 0.25 + 0.35 * blink)))
+				Hazard.hatch_circle(self, Vector2(0.0, -radius * 0.6), radius * 1.05)
 				draw_circle(Vector2(0.0, -radius * 2.0 - 4.0), 3.5, Color(1.0, 0.9, 0.4, blink))
 		"sniper":
 			if state == "windup":
-				draw_circle(aim_dir * (radius + 4.0) + Vector2(0.0, -radius * 0.6), 3.0, Color(1.0, 0.2, 0.2, 0.9))
+				draw_circle(aim_dir * (radius + 4.0) + Vector2(0.0, -radius * 0.6), 4.0 if Settings.cb_warnings else 3.0, Hazard.warn_color(Color(1.0, 0.2, 0.2, 0.9)))
 
 
 # ---------------------------------------------------------------- death

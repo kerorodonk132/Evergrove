@@ -79,9 +79,14 @@ func _explode() -> void:
 
 
 func _draw() -> void:
-	DrawUtil.shadow(self, Vector2(0.0, 12.0), 15.0)
 	var lit := fuse >= 0.0
 	var blink := lit and fmod(fuse, 0.2) < 0.1
+	if lit:
+		# How far the blast will reach.
+		draw_circle(Vector2.ZERO, BLAST, Hazard.warn_color(Color(1.0, 0.35, 0.2, 0.12)))
+		Hazard.hatch_circle(self, Vector2.ZERO, BLAST)
+		draw_arc(Vector2.ZERO, BLAST, 0.0, TAU, 40, Hazard.warn_color(Color(1.0, 0.4, 0.25, 0.75 if blink else 0.45)), 3.0, true)
+	DrawUtil.shadow(self, Vector2(0.0, 12.0), 15.0)
 	var wood := Color(0.6, 0.36, 0.2) if not blink else Color(1.0, 0.85, 0.7)
 	var body := Rect2(-12.0, -30.0, 24.0, 40.0)
 	draw_rect(body, wood)

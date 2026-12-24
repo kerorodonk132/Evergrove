@@ -4,16 +4,43 @@ class_name TowerHazards
 ## busier up to its tenth. Your start, the exit, the route portals and the
 ## Ashen Banner's places are always left clear.
 ##
-## The demo's five biomes have hazards so far; the rest of the tower gets
-## them later (add a biome index to BY_BIOME).
+## Every biome has its own: the first five (the demo's floors) bring the
+## basics, the deeper fifteen new kinds and old ones re-themed (see Hazard).
 
 const BY_BIOME := {
-	0: ["barrels"],               # Violet Halls
-	1: ["rockfall", "barrels"],   # Mossy Cellars
-	2: ["spores"],                # Mushroom Grotto
-	3: ["water"],                 # Sunken Garden
-	4: ["lava", "firejets"],      # Ember Forge
+	0: ["barrels"],                         # Violet Halls
+	1: ["rockfall", "barrels"],             # Mossy Cellars
+	2: ["spores"],                          # Mushroom Grotto
+	3: ["water"],                           # Sunken Garden
+	4: ["lava", "firejets"],                # Ember Forge
+	5: ["blizzard", "icicles"],             # Frost Hollow
+	6: ["spikes", "quicksand"],             # Sandstone Ruins
+	7: ["thorns", "pollen"],                # Thorn Maze
+	8: ["beams", "shards"],                 # Crystal Caverns
+	9: ["bone_spikes", "miasma"],           # Bone Catacombs
+	10: ["lightning", "wind"],              # Storm Ramparts
+	11: ["saws", "steam"],                  # Clockwork Workshop
+	12: ["books", "ink"],                   # Shadow Library
+	13: ["wind", "rifts"],                  # Floating Isles
+	14: ["tide", "geysers"],                # Coral Depths
+	15: ["mortars", "barrels"],             # Ashen Barracks
+	16: ["bog", "spores"],                  # Poison Bog
+	17: ["lava", "firejets", "embers"],     # Molten Core
+	18: ["sweep", "meteors"],               # Starlit Observatory
+	19: ["blizzard", "lightning"],          # The Summit
 }
+
+## Falling things: the look (see Hazard.DROPS) and the share of max HP a hit
+## takes from you.
+const DROPS := {
+	"rockfall": ["", 0.18], "icicles": ["icicle", 0.16], "shards": ["shard", 0.18],
+	"lightning": ["bolt", 0.2], "books": ["book", 0.14], "mortars": ["bomb", 0.24],
+	"embers": ["ember", 0.18], "meteors": ["meteor", 0.28],
+}
+## Pools: all deep water underneath (slow, no rolling), with their own look.
+const POOLS := {"water": "", "quicksand": "quicksand", "ink": "ink", "tide": "tide", "bog": "bog"}
+## Clouds: poison mushrooms, pollen puffballs, grave miasma.
+const CLOUDS := {"spores": "", "pollen": "pollen", "miasma": "miasma"}
 
 ## Shown once per save, the first time you meet each hazard.
 const HINTS := {
@@ -23,6 +50,30 @@ const HINTS := {
 	"water": "Deep water slows everyone and you can't roll in it. Watch for the tide: the pools grow.",
 	"lava": "Lava cracks glow before they erupt. Stand clear when they brighten (or roll).",
 	"firejets": "Fire jets blast along the red lines. Wait for the burst, then run past.",
+	"blizzard": "Snowstorm! Arrows show which way the next gust blows, then it shoves everyone that way. Brace for it, or let it carry you clear.",
+	"icicles": "Icicles fall from the ceiling. When a shadow grows under you, get out (or roll).",
+	"spikes": "Spike traps! The plates glow, then spikes shoot up in a wave. Wait for them to drop, then cross.",
+	"quicksand": "Quicksand slows everyone and you can't roll in it. Now and then it spreads.",
+	"thorns": "Brambles hurt and slow anyone in them, and now and then they grow out: watch for the ring.",
+	"pollen": "Puffball flowers burst into stinging pollen. When one swells, step out of its ring.",
+	"beams": "Crystals fire beams along the lit lines. Wait for the flash, then run past.",
+	"shards": "Crystal shards drop from above. When a shadow grows under you, move.",
+	"bone_spikes": "Bone spikes burst from the floor in waves. Watch the plates glow.",
+	"miasma": "Old graves breathe a poison mist. When one stirs, step out of its ring.",
+	"lightning": "Lightning! A crackling ring marks where it strikes: get out (or roll).",
+	"wind": "Wind! Arrows show which way the next gust blows, then it shoves everyone (monsters too).",
+	"saws": "Saw blades run along their rails. Time your crossing, or roll through.",
+	"steam": "Steam pipes blast along the lines. Wait for the burst, then run past.",
+	"books": "Books fall from the high shelves. When a shadow grows under you, move.",
+	"ink": "Ink pools slow everyone and you can't roll in them. Now and then they spread.",
+	"rifts": "Void rifts glow, then tear open along their length. Stand clear (or roll).",
+	"tide": "The tide pools slow everyone and you can't roll in them. Watch them rise.",
+	"geysers": "Geysers bubble, then blast up and throw anyone standing on them.",
+	"mortars": "Mortar bombs! Big rings mark where they land: get out, and lure monsters in.",
+	"bog": "Bog water slows everyone and you can't roll in it.",
+	"embers": "Embers rain from the ceiling. When a shadow grows under you, move.",
+	"sweep": "A star beam sweeps the room. The thin line shows where it points: stay out of its path when it flares.",
+	"meteors": "Meteors! Huge rings mark where they land. Get out of the ring (or roll).",
 }
 
 const START := Vector2(650.0, 860.0)
@@ -44,28 +95,53 @@ static func place(m: GameMap, f: int) -> void:
 	var ramp := float((f - 1) % 10) / 9.0
 	var boss := f % 10 == 0
 	var keep := _keep_clear(m)
+	var busy := kinds.size() > 2
 	for k in kinds:
-		match str(k):
+		var key := str(k)
+		if DROPS.has(key):
+			var drop: Array = DROPS[key]
+			var h := Hazard.new()
+			h.kind = "rockfall"
+			h.look = str(drop[0])
+			h.ramp = ramp * (0.6 if boss else 1.0)
+			h.share_you = float(drop[1])
+			h.share_monster = 0.25
+			m.ground_fx.add_child(h)
+			continue
+		if POOLS.has(key):
+			_spread(m, rng, keep, "water", 2 + (1 if ramp > 0.4 else 0) + (1 if ramp > 0.8 else 0), 0.0, ramp, str(POOLS[key]))
+			continue
+		if CLOUDS.has(key):
+			_spread(m, rng, keep, "spores", 3 + roundi(ramp * 3.0), 85.0, ramp, str(CLOUDS[key]))
+			continue
+		match key:
 			"barrels":
 				_barrels(m, rng, keep, 2 if kinds.size() > 1 else 3 + roundi(ramp * 3.0))
-			"rockfall":
-				var h := Hazard.new()
-				h.kind = "rockfall"
-				h.ramp = ramp * (0.6 if boss else 1.0)
-				h.share_you = 0.18
-				h.share_monster = 0.25
-				m.ground_fx.add_child(h)
-			"spores":
-				_spread(m, rng, keep, "spores", 3 + roundi(ramp * 3.0), 85.0, ramp)
-			"water":
-				_spread(m, rng, keep, "water", 2 + (1 if ramp > 0.4 else 0) + (1 if ramp > 0.8 else 0), 0.0, ramp)
 			"lava":
-				_lava(m, rng, keep, 3 + roundi(ramp * 3.0), ramp)
+				_lava(m, rng, keep, (2 if busy else 3) + roundi(ramp * (2.0 if busy else 3.0)), ramp)
+			"rifts":
+				_lava(m, rng, keep, 3 + roundi(ramp * 3.0), ramp, "rift")
 			"firejets":
 				if ramp >= 0.3:
 					_jets(m, rng, keep, 1 + roundi((ramp - 0.3) / 0.7 * 3.0), ramp)
+			"steam":
+				_jets(m, rng, keep, 1 + roundi(ramp * 3.0), ramp, "steam")
+			"beams":
+				_jets(m, rng, keep, 1 + roundi(ramp * 3.0), ramp, "beam")
+			"blizzard", "wind":
+				_gust(m, ramp, "snow" if key == "blizzard" else "wind")
+			"spikes", "bone_spikes":
+				_spikes(m, rng, keep, 2 + roundi(ramp * 2.0), ramp, "bone" if key == "bone_spikes" else "")
+			"thorns":
+				_spread(m, rng, keep, "thorns", 3 + roundi(ramp * 2.0), 0.0, ramp, "")
+			"geysers":
+				_spread(m, rng, keep, "geyser", 3 + roundi(ramp * 3.0), 54.0, ramp, "")
+			"saws":
+				_saws(m, rng, keep, 2 + roundi(ramp * 2.0), ramp)
+			"sweep":
+				_sweep(m, keep, ramp)
 	for k in kinds:
-		if not Game.hazards_seen.has(str(k)):
+		if HINTS.has(str(k)) and not Game.hazards_seen.has(str(k)):
 			Game.hazards_seen[str(k)] = true
 			Game.toast.emit(str(HINTS[str(k)]), Color(1.0, 0.78, 0.45))
 
@@ -127,11 +203,12 @@ static func _barrels(m: GameMap, rng: RandomNumberGenerator, keep: Array, count:
 		placed += 1
 
 
-## Spore mushrooms and water pools, spread out across the room.
-static func _spread(m: GameMap, rng: RandomNumberGenerator, keep: Array, kind: String, count: int, r: float, ramp: float) -> void:
+## Clouds, pools, brambles and geysers, spread out across the room.
+static func _spread(m: GameMap, rng: RandomNumberGenerator, keep: Array, kind: String, count: int, r: float, ramp: float, look: String) -> void:
 	for i in count:
 		var h := Hazard.new()
 		h.kind = kind
+		h.look = look
 		h.ramp = ramp
 		var room := r
 		if kind == "water":
@@ -139,6 +216,16 @@ static func _spread(m: GameMap, rng: RandomNumberGenerator, keep: Array, kind: S
 			h.squash = rng.randf_range(0.55, 0.7)
 			# Room for the tide too.
 			room = h.radius * 1.35
+		elif kind == "thorns":
+			h.radius = rng.randf_range(56.0, 78.0)
+			h.share_you = 0.035
+			h.share_monster = 0.03
+			# Room for them to grow.
+			room = h.radius * 1.45
+		elif kind == "geyser":
+			h.radius = r
+			h.share_you = 0.15
+			h.share_monster = 0.2
 		else:
 			h.radius = r
 			h.share_you = 0.03
@@ -152,7 +239,7 @@ static func _spread(m: GameMap, rng: RandomNumberGenerator, keep: Array, kind: S
 		keep.append([p, room + 60.0])
 
 
-static func _lava(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: int, ramp: float) -> void:
+static func _lava(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: int, ramp: float, look: String = "") -> void:
 	for i in count:
 		for tries in 60:
 			var a := _spot(rng, keep, 20.0)
@@ -166,6 +253,7 @@ static func _lava(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: in
 				continue
 			var h := Hazard.new()
 			h.kind = "lava"
+			h.look = look
 			h.ramp = ramp
 			h.dir = d
 			h.length = length
@@ -179,8 +267,9 @@ static func _lava(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: in
 			break
 
 
-## Fire vents on the side walls, blasting across the room.
-static func _jets(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: int, ramp: float) -> void:
+## Fire vents (or steam pipes, or crystals) on the side walls, blasting
+## across the room.
+static func _jets(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: int, ramp: float, look: String = "") -> void:
 	var used: Array = []
 	for i in count:
 		for tries in 40:
@@ -196,11 +285,12 @@ static func _jets(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: in
 			var d := Vector2.RIGHT if left else Vector2.LEFT
 			var h := Hazard.new()
 			h.kind = "firejet"
+			h.look = look
 			h.ramp = ramp
 			h.dir = d
-			h.length = rng.randf_range(300.0, 420.0)
-			h.width = 40.0
-			h.share_you = 0.15
+			h.length = rng.randf_range(300.0, 420.0) * (1.25 if look == "beam" else 1.0)
+			h.width = 30.0 if look == "beam" else 40.0
+			h.share_you = 0.12 if look == "steam" else 0.15
 			h.share_monster = 0.2
 			h.position = a
 			m.ground_fx.add_child(h)
@@ -213,3 +303,92 @@ static func _line_free(a: Vector2, d: Vector2, length: float, keep: Array, r: fl
 		if not _free(a + d * length * float(k) / 6.0, keep, r):
 			return false
 	return true
+
+
+## A snowstorm or wind across the whole floor: one hazard does it all.
+static func _gust(m: GameMap, ramp: float, look: String) -> void:
+	var h := Hazard.new()
+	h.kind = "gust"
+	h.look = look
+	h.ramp = ramp
+	h.position = AREA.get_center()
+	m.ground_fx.add_child(h)
+
+
+## Rows of spike plates that go off one after another, like a wave.
+static func _spikes(m: GameMap, rng: RandomNumberGenerator, keep: Array, rows: int, ramp: float, look: String) -> void:
+	var size := 30.0
+	for i in rows:
+		for tries in 50:
+			var count := rng.randi_range(3, 5)
+			var d := Vector2.RIGHT if rng.randf() < 0.6 else Vector2.DOWN
+			var step := size * 2.0 + 8.0
+			var a := _spot(rng, keep, size * 1.5)
+			if a == Vector2.INF:
+				break
+			if not _line_free(a, d, step * float(count - 1), keep, size * 1.5):
+				continue
+			var period := lerpf(3.6, 2.6, ramp)
+			for k in count:
+				var h := Hazard.new()
+				h.kind = "spikes"
+				h.look = look
+				h.ramp = ramp
+				h.radius = size
+				h.period = period
+				# Each plate a beat after the one before: a wave.
+				h.wait = 1.5 + 0.22 * float(k)
+				h.share_you = 0.15
+				h.share_monster = 0.2
+				h.position = a + d * step * float(k)
+				m.ground_fx.add_child(h)
+				keep.append([h.position, size + 50.0])
+			break
+
+
+## Saw blades running along rails.
+static func _saws(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: int, ramp: float) -> void:
+	for i in count:
+		for tries in 60:
+			var a := _spot(rng, keep, 30.0)
+			if a == Vector2.INF:
+				break
+			var d := Vector2.RIGHT if rng.randf() < 0.5 else Vector2.DOWN
+			if rng.randf() < 0.5:
+				d = -d
+			var length := rng.randf_range(220.0, 360.0)
+			if not _line_free(a, d, length, keep, 34.0):
+				continue
+			var h := Hazard.new()
+			h.kind = "saw"
+			h.ramp = ramp
+			h.dir = d
+			h.length = length
+			h.radius = 26.0
+			h.speed = lerpf(150.0, 230.0, ramp) * rng.randf_range(0.9, 1.1)
+			h.share_you = 0.14
+			h.share_monster = 0.2
+			h.position = a
+			m.ground_fx.add_child(h)
+			for k in 5:
+				keep.append([a + d * length * float(k) / 4.0, 60.0])
+			break
+
+
+## The Observatory's lens, turning a star beam round the middle of the room.
+static func _sweep(m: GameMap, keep: Array, ramp: float) -> void:
+	for at in [Vector2(650.0, 460.0), Vector2(650.0, 300.0), Vector2(430.0, 430.0), Vector2(870.0, 430.0)]:
+		if not _free(at, keep, 26.0):
+			continue
+		var h := Hazard.new()
+		h.kind = "sweep"
+		h.ramp = ramp
+		h.length = 340.0
+		h.width = 34.0
+		h.spin = lerpf(0.45, 0.7, ramp)
+		h.share_you = 0.16
+		h.share_monster = 0.2
+		h.position = at
+		m.ground_fx.add_child(h)
+		keep.append([at, 60.0])
+		return

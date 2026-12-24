@@ -5,6 +5,8 @@ extends Control
 
 signal resume_pressed
 signal title_pressed
+## Settings > "Move & resize buttons": main opens the touch layout editor.
+signal edit_controls_pressed
 
 var tab := "status"
 var content: VBoxContainer
@@ -709,6 +711,23 @@ func _build_settings() -> void:
 	t.add_child(_fixed("", 170.0, 15))
 	t.add_child(Ui.button("Touch buttons: %s" % ("On" if Game.use_touch else "Off"), _toggle_touch, 210.0, 15))
 	t.add_child(Ui.button("Vibration: %s" % ("On" if Settings.vibration else "Off"), _toggle_vibration, 170.0, 15))
+	var t2 := _row()
+	t2.add_child(_fixed("", 170.0, 15))
+	t2.add_child(Ui.button("Left-handed: %s" % ("On" if Settings.touch_left else "Off"), _toggle_left, 210.0, 15))
+	t2.add_child(Ui.button("Move & resize buttons", _edit_controls, 250.0, 15))
+	content.add_child(Ui.label("Accessibility", 17, Ui.ACCENT))
+	var ac := _row()
+	ac.add_child(_fixed("", 170.0, 15))
+	ac.add_child(Ui.button("Screen shake: %s" % ("On" if Settings.screen_shake else "Off"), _toggle_shake, 210.0, 15))
+	ac.add_child(Ui.button("Text size: %s" % Lang.t(str(Settings.TEXT_NAMES[Settings.text_size])), _next_text_size, 210.0, 15))
+	var cb := _row()
+	cb.add_child(_fixed("", 170.0, 15))
+	cb.add_child(Ui.button("Colour-blind warnings: %s" % ("On" if Settings.cb_warnings else "Off"), _toggle_cb, 300.0, 15))
+	var cbl := Ui.label("Danger zones turn amber with dark stripes, so they don't rely on red.", 13, Ui.MUTED, true)
+	cbl.custom_minimum_size = Vector2(260.0, 0.0)
+	cbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cb.add_child(cbl)
 	content.add_child(Ui.label("Game", 17, Ui.ACCENT))
 	var g := _row()
 	g.add_child(_fixed("", 170.0, 15))
@@ -772,6 +791,41 @@ func _title_row() -> void:
 	var no := Ui.button("No", _cancel_title, 100.0, 15)
 	r.add_child(no)
 	no.grab_focus.call_deferred()
+
+
+func _toggle_left() -> void:
+	Settings.touch_left = not Settings.touch_left
+	Settings.save_settings()
+	rebuild()
+
+
+func _edit_controls() -> void:
+	edit_controls_pressed.emit()
+
+
+func _toggle_shake() -> void:
+	Settings.screen_shake = not Settings.screen_shake
+	if not Settings.screen_shake:
+		Fx.shake_strength = 0.0
+	Settings.save_settings()
+	rebuild()
+
+
+func _toggle_cb() -> void:
+	Settings.cb_warnings = not Settings.cb_warnings
+	Settings.save_settings()
+	rebuild()
+
+
+func _next_text_size() -> void:
+	Settings.text_size = (Settings.text_size + 1) % Settings.TEXT_SCALES.size()
+	Settings.save_settings()
+	# Text made once (the page title and the bottom buttons) grows too.
+	_title.add_theme_font_size_override("font_size", Settings.text_px(30))
+	for b in _bottom.get_children():
+		if b is Button:
+			(b as Button).add_theme_font_size_override("font_size", Settings.text_px(17))
+	rebuild()
 
 
 func _slider_row(label: String, value: float, lo: float, hi: float, cb: Callable, extra: Button) -> void:

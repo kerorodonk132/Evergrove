@@ -88,6 +88,8 @@ func _ready() -> void:
 	dialog.closed.connect(_on_dialog_closed)
 	menu.resume_pressed.connect(close_menu)
 	menu.title_pressed.connect(_back_to_title)
+	menu.edit_controls_pressed.connect(_edit_controls)
+	touch.editing_done.connect(_on_controls_edited)
 	title.new_game_pressed.connect(_start.bind(false))
 	title.continue_pressed.connect(_start.bind(true))
 	title.about_pressed.connect(show_about)
@@ -153,12 +155,14 @@ func _ready() -> void:
 		_fix_shots()
 	elif "--bar-shots" in OS.get_cmdline_user_args():
 		_bar_shots()
+	elif "--deep-shots" in OS.get_cmdline_user_args():
+		_deep_shots()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
 
 func _process(delta: float) -> void:
-	if on_title:
+	if on_title or touch.editing:
 		return
 	_update_tutorial()
 	# Save every 90 s of play, so an Android task kill or crash loses very little.
@@ -946,6 +950,18 @@ func open_menu() -> void:
 	touch.release_all()
 	touch.visible = false
 	menu.open()
+
+
+## Settings > "Move & resize buttons": the menu steps aside (the game stays
+## paused) for the touch layout editor; Done comes back to Settings.
+func _edit_controls() -> void:
+	menu.close()
+	touch.start_editing()
+
+
+func _on_controls_edited() -> void:
+	touch.visible = false
+	open_menu()
 
 
 func close_menu() -> void:
@@ -2791,6 +2807,91 @@ func _smoke_hazards() -> void:
 	map.cleared = false
 
 
+## Floors 51-200: every biome's hazards are there, and each one runs
+## through all its phases (sped up) without errors, hurting and pushing.
+func _smoke_deep_hazards() -> void:
+	Game.demo = false
+	Game.level = 200
+	# Hazards hurt by a share of max HP: don't let a pile-up end the test.
+	Player.film_no_death = true
+	var report: Array = []
+	var looks_seen := {}
+	var hurt_any := false
+	var pushed := false
+	for f in range(55, 200, 10):
+		_set_tower_floor(f)
+		await change_map("tower", "start")
+		dialog.close()
+		var kinds := {}
+		for n in get_tree().get_nodes_in_group(Hazard.GROUP):
+			var h := n as Hazard
+			var k := h.kind + ("/" + h.look if h.look != "" else "")
+			kinds[k] = int(kinds.get(k, 0)) + 1
+			looks_seen[k] = true
+		var barrels := get_tree().get_nodes_in_group("breakables").size()
+		if barrels > 0:
+			kinds["barrels"] = barrels
+		report.append("%d %s %s" % [f, str(map.biome["name"]), str(kinds)])
+		# Run them fast: every quarter second, skip each one's wait.
+		var hp0: float = player.max_hp
+		for i in 10:
+			for n in get_tree().get_nodes_in_group(Hazard.GROUP):
+				var h := n as Hazard
+				h.t = h.wait
+				# Put yourself in a few of them.
+				if i == 6 and (h.kind == "spikes" or h.kind == "geyser" or h.kind == "saw"):
+					player.global_position = h.global_position + (h._blade() if h.kind == "saw" else Vector2.ZERO)
+			if player.knock_velocity.length() > 60.0:
+				pushed = true
+			await _wait(0.25)
+			if player.hp < hp0:
+				hurt_any = true
+			player.hp = player.max_hp
+			player.invuln = 0.0
+	for r in report:
+		print("SMOKE: deep hazards ", r)
+	print("SMOKE: deep hazards %d kinds, hurt you %s, pushed you %s" % [looks_seen.size(), hurt_any, pushed])
+	Game.demo = not Edition.FULL
+	Player.film_no_death = false
+
+
+## Accessibility: screen shake off, bigger text, colour-blind-safe warnings,
+## and the touch layout (left-handed, moved and resized buttons).
+func _smoke_access() -> void:
+	Settings.screen_shake = false
+	Fx.shake_strength = 0.0
+	Fx.shake(6.0)
+	var no_shake := Fx.shake_strength == 0.0
+	Settings.screen_shake = true
+	Settings.text_size = 2
+	var big := Ui.label("Test", 20)
+	var big_px := big.get_theme_font_size("font_size")
+	big.free()
+	Settings.text_size = 0
+	Settings.cb_warnings = true
+	var amber := Hazard.warn_color(Color(1.0, 0.2, 0.2, 0.5)).is_equal_approx(Color(Hazard.CB_WARN.r, Hazard.CB_WARN.g, Hazard.CB_WARN.b, 0.5))
+	await _wait(0.2)
+	Settings.cb_warnings = false
+	var plain := Hazard.warn_color(Color(1.0, 0.2, 0.2, 0.5)).is_equal_approx(Color(1.0, 0.2, 0.2, 0.5))
+	var atk0: Vector2 = touch._item_center("attack")
+	Settings.touch_left = true
+	var atk_left: Vector2 = touch._item_center("attack")
+	var mirrored := absf(atk_left.x - (touch.size.x - atk0.x)) < 1.0 and touch._stick_home().x > touch.size.x * 0.5
+	Settings.touch_left = false
+	touch.start_editing()
+	var paused_ok := touch.process_mode == Node.PROCESS_MODE_ALWAYS
+	touch.place("attack", Vector2(300.0, 300.0))
+	touch.selected = "attack"
+	touch._resize(0.3)
+	var moved: Vector2 = touch._item_center("attack")
+	var grown := touch._item_r("attack")
+	touch._reset_layout()
+	touch.stop_editing()
+	var back: Vector2 = touch._item_center("attack")
+	print("SMOKE: access no shake %s, text %d px, colour-blind amber %s plain %s, left-handed %s, editor %s moved %s grown %s reset %s" % [no_shake, big_px, amber, plain, mirrored, paused_ok, moved.distance_to(Vector2(300.0, 300.0)) < 1.0, grown > 58.0 * Settings.touch_scale * 1.2, back.distance_to(atk0) < 1.0])
+	Settings.load_settings()
+
+
 ## Perfect dodge: rolling just as a hit lands slows time, gives the roll's
 ## stamina back and makes your next attack a sure crit; rolling too early
 ## only dodges. Works on monsters' attacks and on hazards.
@@ -2982,6 +3083,103 @@ func _fix_shots() -> void:
 	await _wait(1.0)
 	print("REVIEW Yes goes to title: %s" % on_title)
 	await _rv_shot("fix_title_after_yes")
+	print("REVIEW DONE")
+	get_tree().quit(0)
+
+
+## Floors 51-200: each biome's hazards caught mid-warning and mid-blast,
+## colour-blind-safe warnings, bigger text, and the touch layout editor:
+## "--deep-shots dir=<folder>".
+func _deep_shots() -> void:
+	_rv_dir = "/tmp/deep"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("dir="):
+			_rv_dir = str(a).substr(4)
+	DirAccess.make_dir_recursive_absolute(_rv_dir)
+	await _wait(1.0)
+	Game.delete_save()
+	Game.new_game()
+	Game.demo = false
+	Game.use_touch = true
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.quest_done = true
+	Game.boss_kills = 1
+	Game.demo_end_shown = true
+	Game.change_job("swordsman")
+	Game.level = 200
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	Player.film_no_death = true
+	for f in range(55, 200, 10):
+		for cb in ([false, true] if f == 65 or f == 185 else [false]):
+			Settings.cb_warnings = cb
+			_set_tower_floor(f)
+			await change_map("tower", "start")
+			dialog.close()
+			touch.visible = true
+			player.invuln = 99999.0
+			player.global_position = Vector2(650.0, 640.0)
+			player.camera.reset_smoothing()
+			await _wait(1.0)
+			# Wake every hazard into its warning.
+			for n in get_tree().get_nodes_in_group(Hazard.GROUP):
+				var h := n as Hazard
+				if h.phase in ["idle", "rest", "calm"] and h.kind != "rockfall":
+					h.t = h.wait
+			await _wait(0.5)
+			var tag := "deep_%d%s" % [f, "_cb" if cb else ""]
+			await _rv_shot(tag + "_warn")
+			if not cb:
+				await _wait(0.75)
+				await _rv_shot(tag + "_hit")
+	Settings.cb_warnings = false
+	# Bigger text: the HUD's messages and quest, then the Settings page.
+	Settings.text_size = 2
+	_set_tower_floor(57)
+	await change_map("tower", "start")
+	dialog.close()
+	touch.visible = true
+	Game.toast.emit("Snowstorm! Arrows show which way the next gust blows, then it shoves everyone that way. Brace for it, or let it carry you clear.", Color(1.0, 0.78, 0.45))
+	Game.toast.emit("Level up! You are level 201.", Ui.ACCENT)
+	await _wait(0.6)
+	await _rv_shot("access_hud_larger")
+	open_menu()
+	menu._set_tab("settings")
+	await _wait(0.6)
+	menu._scroll.scroll_vertical = 330
+	await _wait(0.3)
+	await _rv_shot("access_settings_larger")
+	Settings.text_size = 0
+	menu._next_text_size()
+	menu._next_text_size()
+	menu._next_text_size()
+	await _wait(0.3)
+	menu._scroll.scroll_vertical = 330
+	await _wait(0.3)
+	await _rv_shot("access_settings_normal")
+	# The touch layout editor, and left-handed.
+	menu._edit_controls()
+	await _wait(0.6)
+	await _rv_shot("controls_editor")
+	touch.selected = "attack"
+	touch.place("attack", Vector2(touch.size.x - 300.0, touch.size.y - 200.0))
+	touch._resize(0.3)
+	touch._update_bar()
+	await _wait(0.3)
+	await _rv_shot("controls_editor_moved")
+	touch._reset_layout()
+	touch.stop_editing()
+	await _wait(0.4)
+	close_menu()
+	Settings.touch_left = true
+	touch.visible = true
+	await _wait(0.4)
+	await _rv_shot("controls_left_handed")
+	Settings.touch_left = false
+	Settings.save_settings()
 	print("REVIEW DONE")
 	get_tree().quit(0)
 
@@ -4206,6 +4404,8 @@ func _smoke_test() -> void:
 	_smoke_stability()
 	await _smoke_review()
 	await _smoke_hazards()
+	await _smoke_deep_hazards()
+	await _smoke_access()
 	await _smoke_perfect()
 	_smoke_full_updates()
 	print("SMOKE TEST OK")

@@ -13,8 +13,49 @@ extends Node2D
 ## - "water": a deep pool; slows everyone, no rolling in it; the tide rises.
 ## - "lava": a crack that glows, then erupts along its length.
 ## - "firejet": a vent that blasts fire along a line.
+## - "spikes": a floor plate; it glows, then spikes shoot up (plates in a row
+##   go off one after another, a wave).
+## - "thorns": a bramble patch that hurts and slows anyone in it; now and
+##   then it grows out (a ring shows how far first).
+## - "saw": a saw blade running back and forth along a rail.
+## - "sweep": a lens in the middle of the room turning a beam around; the
+##   beam shows as a thin line, then flares and hurts.
+## - "geyser": bubbles, then a blast of water that throws you off it.
+## - "gust": snowstorm or wind across the whole floor: arrows show which way
+##   the next gust blows, then it shoves everyone (but the Banner) that way.
+##
+## [member look] re-themes a kind for a biome: falling icicles, crystal
+## shards, lightning, books, mortar bombs, embers or meteors (strikes, see
+## DROPS); quicksand, ink, tide or bog pools (water, POOLS); pollen puffballs
+## or grave miasma (spores); steam or crystal beams (firejet); void rifts
+## (lava); bone spikes (spikes); a snowstorm or plain wind (gust).
+##
+## With colour-blind-safe warnings on (Settings), every warning (where
+## something is about to hurt) is amber with dark stripes, whatever its kind.
 
 const GROUP := "hazards"
+## Colour-blind-safe warning colour: amber reads the same for every kind of
+## colour blindness, and the stripes don't depend on colour at all.
+const CB_WARN := Color(1.0, 0.69, 0.0)
+## Falling things: size range, warning time and the colour they burst in.
+const DROPS := {
+	"": {"r": [42.0, 56.0], "warn": 1.1, "color": Color(0.62, 0.55, 0.45)},
+	"icicle": {"r": [38.0, 50.0], "warn": 1.0, "color": Color(0.75, 0.9, 1.0)},
+	"shard": {"r": [40.0, 54.0], "warn": 1.0, "color": Color(0.72, 0.58, 1.0)},
+	"bolt": {"r": [46.0, 60.0], "warn": 0.95, "color": Color(1.0, 0.95, 0.55)},
+	"book": {"r": [36.0, 48.0], "warn": 1.0, "color": Color(0.62, 0.42, 0.26)},
+	"bomb": {"r": [70.0, 86.0], "warn": 1.4, "color": Color(1.0, 0.55, 0.2)},
+	"ember": {"r": [40.0, 54.0], "warn": 1.0, "color": Color(1.0, 0.5, 0.15)},
+	"meteor": {"r": [84.0, 104.0], "warn": 1.6, "color": Color(1.0, 0.45, 0.2)},
+}
+## Pools: rim, water, edge line, deep middle, ripples.
+const POOLS := {
+	"": [Color(0.55, 0.72, 0.62, 0.55), Color(0.12, 0.32, 0.52, 0.82), Color(0.6, 0.85, 1.0, 0.6), Color(0.08, 0.22, 0.4, 0.55), Color(0.75, 0.9, 1.0)],
+	"quicksand": [Color(0.62, 0.5, 0.3, 0.5), Color(0.74, 0.6, 0.38, 0.9), Color(0.92, 0.82, 0.58, 0.7), Color(0.58, 0.44, 0.26, 0.6), Color(0.95, 0.88, 0.66)],
+	"ink": [Color(0.2, 0.2, 0.3, 0.5), Color(0.07, 0.07, 0.14, 0.9), Color(0.45, 0.45, 0.8, 0.6), Color(0.02, 0.02, 0.06, 0.6), Color(0.55, 0.55, 0.9)],
+	"tide": [Color(0.85, 0.85, 0.7, 0.55), Color(0.1, 0.42, 0.55, 0.82), Color(0.75, 0.95, 1.0, 0.7), Color(0.05, 0.28, 0.42, 0.55), Color(0.9, 1.0, 1.0)],
+	"bog": [Color(0.32, 0.36, 0.18, 0.55), Color(0.26, 0.3, 0.14, 0.88), Color(0.62, 0.72, 0.36, 0.6), Color(0.16, 0.2, 0.08, 0.6), Color(0.7, 0.8, 0.4)],
+}
 
 var kind := "strike"
 ## Circles (strike, spores, water): radius. Water is an ellipse: radius wide,
@@ -41,6 +82,19 @@ var _above: Node2D
 var _crack: PackedVector2Array
 var _anim := 0.0
 var _rng := RandomNumberGenerator.new()
+## How it looks for its biome (see the notes at the top).
+var look := ""
+## Spike plates: one full cycle; plates in a row share it, offset into a wave.
+var period := 3.2
+## Saw blades: speed along the rail. Sweeping beams: turn speed (radians/s)
+## and where the beam points.
+var speed := 180.0
+var spin := 0.55
+var angle := 0.0
+## Gusts: which way this one blows.
+var wind := Vector2.RIGHT
+var _along := 0.0
+var _cool := {}
 
 
 func _ready() -> void:
@@ -57,7 +111,7 @@ func _ready() -> void:
 	match kind:
 		"strike":
 			phase = "warn"
-			wait = 1.1
+			wait = float(DROPS.get(look, DROPS[""])["warn"])
 		"rockfall":
 			phase = "idle"
 			wait = 3.0
@@ -67,8 +121,35 @@ func _ready() -> void:
 		"water":
 			phase = "calm"
 			wait = _rng.randf_range(5.0, 8.0)
+		"spikes":
+			# TowerHazards sets the first wait, so a row goes off as a wave.
+			phase = "idle"
+		"thorns":
+			phase = "rest"
+			wait = _rng.randf_range(3.0, 6.0)
+		"saw":
+			phase = "run"
+			_along = _rng.randf()
+		"sweep":
+			phase = "rest"
+			wait = _rng.randf_range(1.5, 3.0)
+			angle = _rng.randf() * TAU
+		"geyser":
+			phase = "idle"
+			wait = _rng.randf_range(1.5, 4.0)
+		"gust":
+			phase = "idle"
+			wait = _rng.randf_range(3.0, 6.0)
 	if kind == "lava":
 		_make_crack()
+
+
+## The warning colour: [param c], or amber when colour-blind-safe warnings
+## are on (keeping [param c]'s alpha).
+static func warn_color(c: Color) -> Color:
+	if Settings.cb_warnings:
+		return Color(CB_WARN.r, CB_WARN.g, CB_WARN.b, c.a)
+	return c
 
 
 # ------------------------------------------------------------------ helpers
@@ -141,6 +222,14 @@ func dangerous() -> bool:
 			return true
 		"lava", "firejet":
 			return phase == "warn" or phase == "burst"
+		"spikes":
+			return phase == "warn" or phase == "up"
+		"thorns", "saw":
+			return true
+		"sweep":
+			return phase == "charge" or phase == "fire"
+		"geyser":
+			return phase == "warn" or phase == "burst"
 	return false
 
 
@@ -160,6 +249,20 @@ func contains(p: Vector2, extra: float) -> bool:
 		"lava", "firejet":
 			var along := clampf(local.dot(dir), 0.0, length)
 			return (local - dir * along).length() <= width * 0.5 + extra
+		"spikes":
+			return absf(local.x) <= radius + extra and absf(local.y) <= radius + extra
+		"thorns":
+			return local.length() <= _thorn_radius() + extra
+		"geyser":
+			return local.length() <= radius + extra
+		"saw":
+			return (local - _blade()).length() <= radius + extra
+		"sweep":
+			var d := Vector2.from_angle(angle)
+			var on := local.dot(d)
+			if on < 0.0 or on > length:
+				return false
+			return (local - d * on).length() <= width * 0.5 + extra
 	return false
 
 
@@ -172,6 +275,13 @@ func away(p: Vector2, extra: float) -> Vector2:
 		var along := clampf(local.dot(dir), 0.0, length)
 		var off := local - dir * along
 		return off.normalized() if off.length() > 0.5 else dir.orthogonal()
+	if kind == "saw":
+		var from_blade := local - _blade()
+		return from_blade.normalized() if from_blade.length() > 0.5 else dir.orthogonal()
+	if kind == "sweep":
+		var d := Vector2.from_angle(angle)
+		var side := local - d * clampf(local.dot(d), 0.0, length)
+		return side.normalized() if side.length() > 0.5 else d.orthogonal()
 	return local.normalized() if local.length() > 0.5 else Vector2.DOWN
 
 
@@ -204,6 +314,18 @@ func _process(delta: float) -> void:
 			_tick_water()
 		"lava", "firejet":
 			_tick_line()
+		"spikes":
+			_tick_spikes()
+		"thorns":
+			_tick_thorns(delta)
+		"saw":
+			_tick_saw(delta)
+		"sweep":
+			_tick_sweep(delta)
+		"geyser":
+			_tick_geyser()
+		"gust":
+			_tick_gust(delta)
 	queue_redraw()
 	_above.queue_redraw()
 
@@ -216,11 +338,18 @@ func _next(p: String, seconds: float) -> void:
 
 func _tick_strike() -> void:
 	if phase == "warn" and t >= wait:
-		_hurt_inside(0.0, Color(0.85, 0.75, 0.6), 260.0, true)
+		var big := look == "bomb" or look == "meteor"
+		var tint: Color = DROPS.get(look, DROPS[""])["color"]
+		_hurt_inside(0.0, tint.lightened(0.2), 320.0 if big else 260.0, true)
 		_light_barrels(radius + 20.0)
-		Fx.burst(global_position, Color(0.62, 0.55, 0.45), radius * 1.2, 0.35)
-		Fx.shake(2.0)
-		Sfx.play("hit", 0.05, -2.0, 0.55)
+		Fx.burst(global_position, tint, radius * 1.2, 0.35)
+		Fx.shake(4.0 if big else 2.0)
+		if look == "bolt":
+			Sfx.play("crit", 0.1, -2.0, 1.6)
+		elif big:
+			Sfx.play("crit", 0.05, 0.0, 0.5)
+		else:
+			Sfx.play("hit", 0.05, -2.0, 0.55)
 		_next("debris", 3.0)
 	elif phase == "debris" and t >= wait:
 		queue_free()
@@ -230,7 +359,8 @@ func _tick_rockfall() -> void:
 	if t < wait or _map_cleared():
 		return
 	t = 0.0
-	wait = lerpf(4.4, 2.4, ramp) * _rng.randf_range(0.85, 1.15)
+	# Bombs and meteors are bigger, so they come less often.
+	wait = lerpf(4.4, 2.4, ramp) * _rng.randf_range(0.85, 1.15) * (1.6 if look == "bomb" or look == "meteor" else 1.0)
 	var p: Player = null
 	if Game.main != null and is_instance_valid(Game.main.player):
 		p = Game.main.player as Player
@@ -246,7 +376,9 @@ func _tick_rockfall() -> void:
 			spot += Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(70.0, 220.0)
 		var s := Hazard.new()
 		s.kind = "strike"
-		s.radius = _rng.randf_range(42.0, 56.0)
+		s.look = look
+		var size: Array = DROPS.get(look, DROPS[""])["r"]
+		s.radius = _rng.randf_range(float(size[0]), float(size[1]))
 		s.share_you = share_you
 		s.share_monster = share_monster
 		s.position = spot
@@ -316,6 +448,158 @@ func _tick_line() -> void:
 				_next("idle", base * _rng.randf_range(0.8, 1.25))
 
 
+func _tick_spikes() -> void:
+	match phase:
+		"idle":
+			if t >= wait and not _map_cleared():
+				_next("warn", 0.8)
+		"warn":
+			if t >= wait:
+				_hit.clear()
+				Sfx.play("swing", 0.1, -8.0, 0.6)
+				_next("up", 0.55)
+		"up":
+			_hurt_inside(0.0, Color(0.92, 0.88, 0.78), 140.0, true)
+			if t >= wait:
+				_next("idle", maxf(0.4, period - 1.35))
+
+
+func _tick_thorns(delta: float) -> void:
+	match phase:
+		"rest":
+			if t >= wait and not _map_cleared():
+				_next("grow", 1.2)
+		"grow":
+			if t >= wait:
+				Sfx.play("swing", 0.1, -6.0, 0.45)
+				_next("grown", lerpf(3.0, 5.0, ramp))
+		"grown":
+			if t >= wait:
+				_next("shrink", 1.0)
+		"shrink":
+			if t >= wait:
+				_next("rest", lerpf(7.0, 4.0, ramp) * _rng.randf_range(0.8, 1.2))
+	_tick_touch(delta, 0.6, Color(0.6, 0.85, 0.35))
+	for n in everyone(get_tree()):
+		var e := n as Entity
+		if e != null and not e.is_dead and contains(e.global_position, e.radius * 0.3):
+			e.apply_slow(0.2, 0.6)
+
+
+## Everyone touching it loses a little every [param every] seconds.
+func _tick_touch(delta: float, every: float, color: Color) -> void:
+	for n in everyone(get_tree()):
+		var e := n as Entity
+		if e == null or e.is_dead or not contains(e.global_position, e.radius * 0.3):
+			continue
+		var id := e.get_instance_id()
+		_ticks[id] = float(_ticks.get(id, 0.0)) - delta
+		if float(_ticks[id]) <= 0.0:
+			_ticks[id] = every
+			hurt(e, share_you, share_monster, color, Vector2.ZERO, false)
+
+
+func _thorn_radius() -> float:
+	match phase:
+		"grown":
+			return radius * 1.45
+		"shrink":
+			return lerpf(radius * 1.45, radius, clampf(t / maxf(0.01, wait), 0.0, 1.0))
+	return radius
+
+
+## Where the saw blade is now (from this node, along the rail and back).
+func _blade() -> Vector2:
+	return dir * length * pingpong(_along, 1.0)
+
+
+func _tick_saw(delta: float) -> void:
+	if not _map_cleared():
+		_along += delta * speed / maxf(40.0, length)
+	for id in _cool.keys():
+		_cool[id] = float(_cool[id]) - delta
+	var blade := global_position + _blade()
+	for n in everyone(get_tree()):
+		var e := n as Entity
+		if e == null or e.is_dead:
+			continue
+		var eid := e.get_instance_id()
+		if float(_cool.get(eid, 0.0)) > 0.0:
+			continue
+		if e.global_position.distance_to(blade) <= radius + e.radius * 0.5:
+			var got := hurt(e, share_you, share_monster, Color(0.85, 0.85, 0.92), (e.global_position - blade).normalized() * 220.0)
+			_cool[eid] = 0.8 if got else 0.3
+
+
+func _tick_sweep(delta: float) -> void:
+	if _map_cleared():
+		phase = "rest"
+		return
+	angle = wrapf(angle + spin * delta, 0.0, TAU)
+	match phase:
+		"rest":
+			if t >= wait:
+				_next("charge", 1.3)
+		"charge":
+			if t >= wait:
+				_cool.clear()
+				Sfx.play("magic", 0.1, -3.0, 0.8)
+				_next("fire", lerpf(2.5, 4.0, ramp))
+		"fire":
+			for id in _cool.keys():
+				_cool[id] = float(_cool[id]) - delta
+			for n in everyone(get_tree()):
+				var e := n as Entity
+				if e == null or e.is_dead or float(_cool.get(e.get_instance_id(), 0.0)) > 0.0:
+					continue
+				if contains(e.global_position, e.radius * 0.4):
+					var got := hurt(e, share_you, share_monster, Color(0.78, 0.86, 1.0), away(e.global_position, e.radius) * 160.0)
+					_cool[e.get_instance_id()] = 0.9 if got else 0.3
+			if t >= wait:
+				_next("rest", lerpf(3.2, 1.8, ramp) * _rng.randf_range(0.85, 1.2))
+
+
+func _tick_geyser() -> void:
+	match phase:
+		"idle":
+			if t >= wait and not _map_cleared():
+				_next("warn", 1.0)
+		"warn":
+			if t >= wait:
+				_hit.clear()
+				Sfx.play("pop", 0.1, -2.0, 0.45)
+				Fx.burst(global_position, Color(0.72, 0.9, 1.0), radius * 1.1, 0.4)
+				_next("burst", 0.5)
+		"burst":
+			_hurt_inside(0.0, Color(0.62, 0.86, 1.0), 300.0, true)
+			if t >= wait:
+				_next("idle", lerpf(4.2, 2.6, ramp) * _rng.randf_range(0.8, 1.25))
+
+
+func _tick_gust(delta: float) -> void:
+	match phase:
+		"idle":
+			if t >= wait and not _map_cleared():
+				wind = Vector2.from_angle(float(_rng.randi_range(0, 7)) * TAU / 8.0)
+				_next("warn", 1.6)
+		"warn":
+			if t >= wait:
+				Sfx.play("dodge", 0.1, -1.0, 0.5)
+				_next("blow", lerpf(2.5, 3.5, ramp))
+		"blow":
+			# Shoves everyone downwind (the Banner holds its ground).
+			var strength := lerpf(115.0, 165.0, ramp)
+			for n in everyone(get_tree()):
+				var e := n as Entity
+				if e == null or e.is_dead or e is Rival:
+					continue
+				e.knock_velocity = e.knock_velocity.move_toward(wind * strength, 2600.0 * delta)
+				if look == "snow" and e is Player:
+					e.apply_slow(0.2, 0.85)
+			if t >= wait:
+				_next("idle", lerpf(7.5, 4.5, ramp) * _rng.randf_range(0.85, 1.2))
+
+
 func _light_barrels(r: float) -> void:
 	for n in get_tree().get_nodes_in_group("breakables"):
 		var b := n as Barrel
@@ -362,75 +646,257 @@ func _draw() -> void:
 		"strike":
 			_draw_strike()
 		"spores":
-			_draw_mushroom()
+			match look:
+				"pollen":
+					_draw_flower()
+				"miasma":
+					_draw_grave()
+				_:
+					_draw_mushroom()
 		"water":
 			_draw_water()
 		"lava":
 			_draw_lava()
 		"firejet":
 			_draw_firejet()
+		"spikes":
+			_draw_spikes()
+		"thorns":
+			_draw_thorns()
+		"saw":
+			_draw_rail()
+		"sweep":
+			_draw_lens()
+		"geyser":
+			_draw_geyser()
 
 
 func _draw_above() -> void:
 	match kind:
 		"strike":
 			if phase == "warn":
-				# The rock, falling for the last moment of the warning.
+				# What's falling, for the last moment of the warning.
 				var fall := clampf((t - (wait - 0.4)) / 0.4, 0.0, 1.0)
 				if fall > 0.0:
-					var y := -280.0 * (1.0 - fall)
-					var rock := PackedVector2Array()
-					for i in 7:
-						var a := TAU * float(i) / 7.0
-						rock.append(Vector2(cos(a) * radius * 0.42 * (0.85 + 0.15 * float(i % 2)), y + sin(a) * radius * 0.34))
-					_above.draw_colored_polygon(rock, Color(0.45, 0.4, 0.36))
-					var edge := rock.duplicate()
-					edge.append(rock[0])
-					_above.draw_polyline(edge, DrawUtil.OUTLINE, 2.0, true)
+					_draw_drop(fall)
+			elif phase == "debris" and look == "bolt" and t < 0.22:
+				_draw_bolt(1.0 - t / 0.22)
 		"spores":
 			if phase == "cloud":
 				var r := _cloud_radius()
 				var fade := clampf((wait - t) / 0.6, 0.0, 1.0)
+				var col := _cloud_color()
 				for i in 7:
 					var a := TAU * float(i) / 7.0 + _anim * 0.4
 					var c := Vector2(cos(a), sin(a) * 0.7) * r * 0.55
-					_above.draw_circle(c, r * 0.48, Color(0.62, 0.85, 0.35, 0.16 * fade))
-				_above.draw_circle(Vector2.ZERO, r * 0.6, Color(0.7, 0.9, 0.4, 0.18 * fade))
+					_above.draw_circle(c, r * 0.48, Color(col.r, col.g, col.b, 0.16 * fade))
+				_above.draw_circle(Vector2.ZERO, r * 0.6, Color(col.r, col.g, col.b, 0.2 * fade))
 		"lava", "firejet":
 			if phase == "burst":
-				_draw_flames()
+				if look == "steam":
+					_draw_steam()
+				elif look == "beam":
+					_draw_beam(Vector2.ZERO, dir, length, width, clampf(t / maxf(0.01, wait), 0.0, 1.0))
+				else:
+					_draw_flames()
+		"spikes":
+			if phase == "up":
+				_draw_spike_tips(clampf(t / 0.08, 0.0, 1.0))
+		"saw":
+			_draw_blade()
+		"sweep":
+			_draw_sweep_beam()
+		"geyser":
+			if phase == "burst":
+				_draw_column()
+		"gust":
+			_draw_gust()
 
+
+# ---- warnings: stripes for colour-blind-safe mode
+
+const HATCH := Color(0.1, 0.06, 0.0, 0.45)
+
+
+## Dark diagonal stripes across a warning circle (colour-blind-safe mode).
+static func hatch_circle(c: CanvasItem, center: Vector2, r: float) -> void:
+	if not Settings.cb_warnings or r <= 4.0:
+		return
+	var n := Vector2(0.7071, 0.7071)
+	var along := Vector2(-0.7071, 0.7071)
+	var o := -r + 6.0
+	while o < r:
+		var half := sqrt(maxf(0.0, r * r - o * o))
+		c.draw_line(center + n * o - along * half, center + n * o + along * half, HATCH, 3.0)
+		o += 13.0
+
+
+## The same across a rectangle (in the current drawing transform).
+static func hatch_rect(c: CanvasItem, r: Rect2) -> void:
+	if not Settings.cb_warnings:
+		return
+	var h := r.size.y
+	var s := r.position.x - h
+	while s < r.end.x:
+		var a := Vector2(s, r.position.y)
+		var b := Vector2(s + h, r.end.y)
+		if a.x < r.position.x:
+			a = Vector2(r.position.x, r.position.y + (r.position.x - a.x))
+		if b.x > r.end.x:
+			b = Vector2(r.end.x, r.end.y - (b.x - r.end.x))
+		if a.x <= b.x:
+			c.draw_line(a, b, HATCH, 3.0)
+		s += 13.0
+
+
+## A band along [member dir] (lines: lava, jets): the warning's area.
+func _line_band(c: Color) -> void:
+	draw_set_transform(Vector2.ZERO, dir.angle(), Vector2.ONE)
+	var r := Rect2(0.0, -width * 0.5, length, width)
+	draw_rect(r, warn_color(c))
+	hatch_rect(self, r)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# ---- falling things (rocks, icicles, shards, lightning, books, bombs, embers, meteors)
 
 func _draw_strike() -> void:
 	if phase == "warn":
 		var p := clampf(t / wait, 0.0, 1.0)
 		var blink := 0.75 + 0.25 * sin(_anim * 20.0)
 		draw_circle(Vector2.ZERO, radius, Color(0.08, 0.04, 0.02, 0.3 + 0.35 * p))
-		draw_circle(Vector2.ZERO, radius * p, Color(1.0, 0.3, 0.15, 0.3))
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 36, Color(1.0, 0.35, 0.2, blink), 3.0, true)
+		draw_circle(Vector2.ZERO, radius * p, warn_color(Color(1.0, 0.3, 0.15, 0.3)))
+		hatch_circle(self, Vector2.ZERO, radius)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 36, warn_color(Color(1.0, 0.35, 0.2, blink)), 3.0, true)
+		if look == "bolt":
+			# Sparks crackling round the ring.
+			for i in 5:
+				var a := _anim * 3.0 + float(i) * TAU / 5.0
+				var at := Vector2.from_angle(a) * radius
+				draw_line(at, at + Vector2.from_angle(a + 1.2) * 9.0, Color(1.0, 1.0, 0.6, blink), 2.0)
 	elif phase == "debris":
 		var a := clampf((wait - t) / 1.0, 0.0, 1.0)
+		if look == "bolt" or look == "bomb" or look == "meteor":
+			# A scorch mark.
+			draw_circle(Vector2.ZERO, radius * 0.7, Color(0.08, 0.06, 0.05, 0.5 * a))
+			if look == "meteor":
+				draw_circle(Vector2.ZERO, radius * 0.35, Color(1.0, 0.45, 0.15, 0.6 * a))
+			return
+		var tint: Color = DROPS.get(look, DROPS[""])["color"]
 		for i in 5:
 			var ang := float(i) * 1.7
 			var c := Vector2(cos(ang), sin(ang) * 0.6) * radius * 0.45
-			draw_circle(c, 6.0 + float(i % 3) * 2.0, Color(0.42, 0.38, 0.33, a))
+			draw_circle(c, 6.0 + float(i % 3) * 2.0, Color(tint.r * 0.8, tint.g * 0.8, tint.b * 0.8, a))
 
 
-func _draw_mushroom() -> void:
-	var swell := 0.0
+func _draw_drop(fall: float) -> void:
+	var y := -280.0 * (1.0 - fall)
+	var r := radius
+	match look:
+		"bolt":
+			return
+		"icicle":
+			var ice := PackedVector2Array([Vector2(-r * 0.17, y - r * 0.95), Vector2(r * 0.17, y - r * 0.95), Vector2(0.0, y + r * 0.3)])
+			_poly(ice, Color(0.82, 0.94, 1.0))
+			_above.draw_line(Vector2(-r * 0.05, y - r * 0.8), Vector2(0.0, y), Color(1.0, 1.0, 1.0, 0.8), 2.0)
+		"shard":
+			var sh := PackedVector2Array([Vector2(0.0, y - r * 0.7), Vector2(r * 0.24, y - r * 0.12), Vector2(0.0, y + r * 0.35), Vector2(-r * 0.24, y - r * 0.12)])
+			_poly(sh, Color(0.72, 0.58, 1.0))
+			_above.draw_line(Vector2(0.0, y - r * 0.6), Vector2(0.0, y + r * 0.25), Color(0.95, 0.9, 1.0, 0.8), 2.0)
+		"book":
+			var spin := fall * 4.0
+			var corners: Array = [Vector2(-1.0, -0.7), Vector2(1.0, -0.7), Vector2(1.0, 0.7), Vector2(-1.0, 0.7)]
+			var bk := PackedVector2Array()
+			for c in corners:
+				bk.append(Vector2(0.0, y) + (c as Vector2).rotated(spin) * r * 0.32)
+			_poly(bk, Color(0.55, 0.22, 0.2))
+			_above.draw_line(Vector2(0.0, y) + Vector2(-0.8, 0.55).rotated(spin) * r * 0.32, Vector2(0.0, y) + Vector2(0.8, 0.55).rotated(spin) * r * 0.32, Color(0.95, 0.9, 0.78), 4.0)
+		"bomb":
+			# Lobbed in from the side.
+			var at := Vector2(140.0 * (1.0 - fall), y)
+			_above.draw_circle(at, r * 0.26, Color(0.14, 0.13, 0.15))
+			_above.draw_arc(at, r * 0.26, 0.0, TAU, 20, DrawUtil.OUTLINE, 2.0, true)
+			_above.draw_line(at + Vector2(0.0, -r * 0.26), at + Vector2(6.0, -r * 0.26 - 9.0), Color(0.6, 0.45, 0.3), 2.0)
+			_above.draw_circle(at + Vector2(6.0, -r * 0.26 - 10.0), 4.0 + 2.0 * sin(_anim * 30.0), Color(1.0, 0.8, 0.3))
+		"ember":
+			_above.draw_circle(Vector2(0.0, y - 18.0), r * 0.16, Color(1.0, 0.55, 0.2, 0.4))
+			_poly(_blob(Vector2(0.0, y), r * 0.3), Color(0.95, 0.38, 0.12))
+			_above.draw_circle(Vector2(0.0, y), r * 0.14, Color(1.0, 0.85, 0.4))
+		"meteor":
+			var at := Vector2(260.0, -340.0) * (1.0 - fall)
+			for i in 5:
+				var f := float(i) / 5.0
+				_above.draw_circle(at + Vector2(30.0, -40.0) * f * 2.0, r * 0.38 * (1.0 - f * 0.7), Color(1.0, 0.5 + 0.3 * f, 0.15, 0.55 * (1.0 - f)))
+			_poly(_blob(at, r * 0.42), Color(0.45, 0.3, 0.25))
+			_above.draw_circle(at + Vector2(-r * 0.1, -r * 0.1), r * 0.14, Color(1.0, 0.6, 0.25, 0.8))
+		_:
+			_poly(_blob(Vector2(0.0, y), r * 0.42), Color(0.45, 0.4, 0.36))
+
+
+## A lumpy round shape (rocks, embers, meteors).
+func _blob(at: Vector2, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 7:
+		var a := TAU * float(i) / 7.0
+		pts.append(at + Vector2(cos(a) * r * (0.85 + 0.15 * float(i % 2)), sin(a) * r * 0.8))
+	return pts
+
+
+## A filled shape with the game's dark outline, drawn above the monsters.
+func _poly(pts: PackedVector2Array, fill: Color) -> void:
+	_above.draw_colored_polygon(pts, fill)
+	var edge := pts.duplicate()
+	edge.append(pts[0])
+	_above.draw_polyline(edge, DrawUtil.OUTLINE, 2.0, true)
+
+
+func _draw_bolt(f: float) -> void:
+	var pts := PackedVector2Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(position.x * 3.0 + position.y)
+	for i in 8:
+		var k := float(i) / 7.0
+		pts.append(Vector2(0.0 if i == 0 or i == 7 else rng.randf_range(-22.0, 22.0), -360.0 * (1.0 - k)))
+	_above.draw_polyline(pts, Color(1.0, 1.0, 0.75, 0.35 * f), 16.0, true)
+	_above.draw_polyline(pts, Color(1.0, 1.0, 0.9, f), 5.0, true)
+	_above.draw_circle(Vector2.ZERO, radius * 0.8 * f, Color(1.0, 1.0, 0.8, 0.35 * f))
+
+
+# ---- clouds (poison mushrooms, pollen puffballs, grave miasma)
+
+func _cloud_color() -> Color:
+	match look:
+		"pollen":
+			return Color(1.0, 0.9, 0.38)
+		"miasma":
+			return Color(0.62, 0.5, 0.82)
+	return Color(0.65, 0.88, 0.36)
+
+
+## The ring where its cloud will reach: strong while it swells, faint the
+## rest of the time (so you can tell the dangerous ones from scenery).
+func _draw_cloud_ring() -> float:
+	var col := _cloud_color()
 	if phase == "swell":
-		swell = clampf(t / wait, 0.0, 1.0)
-		# Where the cloud will reach: get out of the ring.
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, Color(0.8, 1.0, 0.3, 0.5 + 0.4 * swell), 3.0, true)
-		draw_circle(Vector2.ZERO, radius, Color(0.6, 0.9, 0.3, 0.1 + 0.15 * swell))
-	else:
-		# Always a faint ring and a few drifting spores, so you can tell the
-		# poisonous ones from the Grotto's ordinary mushrooms.
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, Color(0.75, 1.0, 0.3, 0.16), 2.0, true)
+		var swell := clampf(t / wait, 0.0, 1.0)
+		draw_circle(Vector2.ZERO, radius, warn_color(Color(col.r, col.g, col.b, 0.1 + 0.15 * swell)))
+		hatch_circle(self, Vector2.ZERO, radius)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, warn_color(Color(col.r, col.g, col.b, 0.5 + 0.4 * swell)), 3.0, true)
+		return swell
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, Color(col.r, col.g, col.b, 0.16), 2.0, true)
+	return 0.0
+
+
+func _drift(at: Vector2, col: Color) -> void:
 	for i in 4:
 		var f := fmod(_anim * 0.35 + float(i) * 0.25, 1.0)
 		var sx := sin(float(i) * 2.3 + _anim) * 14.0
-		draw_circle(Vector2(sx, -40.0 - 30.0 * f), 2.5, Color(0.8, 1.0, 0.35, 0.8 * (1.0 - f)))
+		draw_circle(at + Vector2(sx, -30.0 * f), 2.5, Color(col.r, col.g, col.b, 0.8 * (1.0 - f)))
+
+
+func _draw_mushroom() -> void:
+	var swell := _draw_cloud_ring()
+	_drift(Vector2(0.0, -40.0), Color(0.8, 1.0, 0.35))
 	DrawUtil.shadow(self, Vector2(0.0, 6.0), 22.0)
 	draw_rect(Rect2(-6.0, -18.0, 12.0, 22.0), Color(0.92, 0.88, 0.78))
 	draw_rect(Rect2(-6.0, -18.0, 12.0, 22.0), DrawUtil.OUTLINE, false, 2.0)
@@ -448,19 +914,73 @@ func _draw_mushroom() -> void:
 		draw_circle(sp * (cap_r / 24.0) + Vector2(0.0, -16.0 + 16.0 * (cap_r / 24.0)), 3.2, Color(0.3, 0.12, 0.35, 0.9))
 
 
+## Thorn Maze: a puffball flower that bursts into stinging pollen.
+func _draw_flower() -> void:
+	var swell := _draw_cloud_ring()
+	_drift(Vector2(0.0, -44.0), Color(1.0, 0.95, 0.5))
+	DrawUtil.shadow(self, Vector2(0.0, 6.0), 18.0)
+	draw_line(Vector2(0.0, 4.0), Vector2(0.0, -20.0), Color(0.3, 0.55, 0.22), 4.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(0.0, -6.0), Vector2(-16.0, -14.0), Vector2(-4.0, -2.0)]), Color(0.35, 0.62, 0.25))
+	draw_colored_polygon(PackedVector2Array([Vector2(0.0, -10.0), Vector2(15.0, -18.0), Vector2(4.0, -5.0)]), Color(0.35, 0.62, 0.25))
+	var pr := 18.0 * (1.0 + 0.3 * swell + 0.04 * sin(_anim * (14.0 if swell > 0.0 else 2.0)))
+	var head := Vector2(0.0, -24.0)
+	for i in 10:
+		var a := TAU * float(i) / 10.0 + _anim * 0.2
+		draw_circle(head + Vector2.from_angle(a) * pr * 0.75, pr * 0.32, Color(1.0, 0.85, 0.3).lerp(Color(1.0, 0.95, 0.6), swell))
+	draw_circle(head, pr * 0.55, Color(0.95, 0.7, 0.2))
+	draw_arc(head, pr * 0.55, 0.0, TAU, 20, DrawUtil.OUTLINE, 2.0, true)
+	for i in 5:
+		draw_circle(head + Vector2.from_angle(float(i) * 1.3) * pr * 0.25, 2.0, Color(0.55, 0.35, 0.1))
+
+
+## Bone Catacombs: an old grave breathing poison mist.
+func _draw_grave() -> void:
+	var swell := _draw_cloud_ring()
+	_drift(Vector2(0.0, -46.0), Color(0.75, 0.65, 0.95))
+	DrawUtil.shadow(self, Vector2(0.0, 6.0), 24.0)
+	var shake := Vector2(sin(_anim * 40.0) * 1.5 * swell, 0.0)
+	var slab := PackedVector2Array()
+	slab.append(Vector2(-16.0, 4.0) + shake)
+	slab.append(Vector2(16.0, 4.0) + shake)
+	for i in 9:
+		var a := float(i) / 8.0 * PI
+		slab.append(Vector2(cos(a) * 16.0, -30.0 - sin(a) * 12.0) + shake)
+	draw_colored_polygon(slab, Color(0.56, 0.56, 0.62))
+	var edge := slab.duplicate()
+	edge.append(slab[0])
+	draw_polyline(edge, DrawUtil.OUTLINE, 2.0, true)
+	draw_polyline(PackedVector2Array([Vector2(-4.0, -34.0), Vector2(2.0, -24.0), Vector2(-3.0, -14.0), Vector2(3.0, -4.0)]) , Color(0.3, 0.3, 0.36), 2.0, true)
+	draw_circle(Vector2(-9.0, 0.0), 5.0, Color(0.35, 0.5, 0.3, 0.8))
+	if swell > 0.0:
+		draw_circle(Vector2(0.0, -10.0), 10.0 + 8.0 * swell, Color(0.62, 0.5, 0.82, 0.3 * swell))
+
+
+# ---- pools (water, quicksand, ink, tide, bog)
+
 func _draw_water() -> void:
+	var pal: Array = POOLS.get(look, POOLS[""])
 	var s := _tide_scale()
 	var rx := radius * s
 	var ry := radius * squash * s
 	if phase == "rising":
 		# Where the tide will reach.
-		_ellipse(radius * 1.35, radius * squash * 1.35, Color(0.6, 0.85, 1.0, 0.0), Color(0.75, 0.9, 1.0, 0.55 + 0.3 * sin(_anim * 8.0)))
-	_ellipse(rx + 6.0, ry + 5.0, Color(0.55, 0.72, 0.62, 0.55), Color(0, 0, 0, 0))
-	_ellipse(rx, ry, Color(0.12, 0.32, 0.52, 0.82), Color(0.6, 0.85, 1.0, 0.6))
-	_ellipse(rx * 0.62, ry * 0.62, Color(0.08, 0.22, 0.4, 0.55), Color(0, 0, 0, 0))
+		var ripple: Color = pal[4]
+		_ellipse(radius * 1.35, radius * squash * 1.35, Color(0, 0, 0, 0), warn_color(Color(ripple.r, ripple.g, ripple.b, 0.55 + 0.3 * sin(_anim * 8.0))))
+		if Settings.cb_warnings:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, squash))
+			hatch_circle(self, Vector2.ZERO, radius * 1.35)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_ellipse(rx + 6.0, ry + 5.0, pal[0], Color(0, 0, 0, 0))
+	_ellipse(rx, ry, pal[1], pal[2])
+	_ellipse(rx * 0.62, ry * 0.62, pal[3], Color(0, 0, 0, 0))
+	var rip: Color = pal[4]
 	for i in 3:
-		var ph := fmod(_anim * 0.5 + float(i) / 3.0, 1.0)
-		_ellipse(rx * (0.25 + 0.6 * ph), ry * (0.25 + 0.6 * ph), Color(0, 0, 0, 0), Color(0.75, 0.9, 1.0, 0.35 * (1.0 - ph)))
+		var ph := fmod(_anim * (0.25 if look == "quicksand" else 0.5) + float(i) / 3.0, 1.0)
+		_ellipse(rx * (0.25 + 0.6 * ph), ry * (0.25 + 0.6 * ph), Color(0, 0, 0, 0), Color(rip.r, rip.g, rip.b, 0.35 * (1.0 - ph)))
+	if look == "bog":
+		for i in 3:
+			var f := fmod(_anim * 0.6 + float(i) * 0.33, 1.0)
+			draw_circle(Vector2(cos(float(i) * 2.1) * rx * 0.4, sin(float(i) * 2.1) * ry * 0.4), 3.0 + 5.0 * f, Color(0.6, 0.7, 0.35, 0.6 * (1.0 - f)))
 
 
 func _ellipse(rx: float, ry: float, fill: Color, line: Color) -> void:
@@ -475,7 +995,10 @@ func _ellipse(rx: float, ry: float, fill: Color, line: Color) -> void:
 		draw_polyline(pts, line, 2.0, true)
 
 
+# ---- lines (lava, void rifts, fire jets, steam vents, crystal beams)
+
 func _draw_lava() -> void:
+	var rift := look == "rift"
 	var glow := 0.25 + 0.1 * sin(_anim * 2.0)
 	if phase == "warn":
 		glow = 0.6 + 0.4 * sin(_anim * 18.0)
@@ -483,37 +1006,53 @@ func _draw_lava() -> void:
 		glow = 1.0
 	if phase == "warn":
 		# The whole width that will erupt.
-		_line_band(Color(1.0, 0.45, 0.15, 0.18 + 0.2 * clampf(t / wait, 0.0, 1.0)))
-	draw_polyline(_crack, Color(0.12, 0.06, 0.04), 12.0, true)
-	draw_polyline(_crack, Color(1.0, 0.4 + 0.3 * glow, 0.1, 0.5 + 0.5 * glow), 5.0 + 3.0 * glow, true)
+		_line_band(Color(0.8, 0.4, 1.0, 0.18 + 0.2 * clampf(t / wait, 0.0, 1.0)) if rift else Color(1.0, 0.45, 0.15, 0.18 + 0.2 * clampf(t / wait, 0.0, 1.0)))
+	draw_polyline(_crack, Color(0.06, 0.02, 0.1) if rift else Color(0.12, 0.06, 0.04), 12.0, true)
+	var hot := Color(0.7, 0.3 + 0.2 * glow, 1.0, 0.5 + 0.5 * glow) if rift else Color(1.0, 0.4 + 0.3 * glow, 0.1, 0.5 + 0.5 * glow)
+	draw_polyline(_crack, hot, 5.0 + 3.0 * glow, true)
 	if phase == "warn":
 		for i in 4:
 			var f := fmod(_anim * 1.3 + float(i) * 0.27, 1.0)
-			draw_circle(dir * length * (float(i) + 0.5) / 4.0 + Vector2(0.0, -10.0 * f), 3.0 * (1.0 - f) + 1.0, Color(1.0, 0.7, 0.3, 1.0 - f))
+			draw_circle(dir * length * (float(i) + 0.5) / 4.0 + Vector2(0.0, -10.0 * f), 3.0 * (1.0 - f) + 1.0, Color(0.9, 0.7, 1.0, 1.0 - f) if rift else Color(1.0, 0.7, 0.3, 1.0 - f))
 
 
 func _draw_firejet() -> void:
 	if phase == "warn":
-		_line_band(Color(1.0, 0.35, 0.2, 0.14 + 0.24 * clampf(t / wait, 0.0, 1.0)))
+		var warm := Color(0.55, 0.9, 1.0) if look == "beam" else Color(1.0, 0.35, 0.2)
+		_line_band(Color(warm.r, warm.g, warm.b, 0.14 + 0.24 * clampf(t / wait, 0.0, 1.0)))
 		draw_set_transform(Vector2.ZERO, dir.angle(), Vector2.ONE)
-		draw_rect(Rect2(0.0, -width * 0.5, length, width), Color(1.0, 0.4, 0.25, 0.7), false, 2.0)
+		draw_rect(Rect2(0.0, -width * 0.5, length, width), warn_color(Color(warm.r, warm.g, warm.b, 0.7)), false, 2.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# The vent: an iron grate.
 	draw_set_transform(Vector2.ZERO, dir.angle(), Vector2.ONE)
-	draw_rect(Rect2(-14.0, -16.0, 22.0, 32.0), Color(0.22, 0.2, 0.2))
-	for i in 3:
-		draw_line(Vector2(-12.0 + float(i) * 7.0, -13.0), Vector2(-12.0 + float(i) * 7.0, 13.0), Color(0.55, 0.3, 0.15) if phase != "idle" else Color(0.35, 0.32, 0.3), 2.0)
-	draw_rect(Rect2(-14.0, -16.0, 22.0, 32.0), DrawUtil.OUTLINE, false, 2.0)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _line_band(c: Color) -> void:
-	draw_set_transform(Vector2.ZERO, dir.angle(), Vector2.ONE)
-	draw_rect(Rect2(0.0, -width * 0.5, length, width), c)
+	match look:
+		"steam":
+			# A brass pipe.
+			draw_rect(Rect2(-16.0, -14.0, 24.0, 28.0), Color(0.72, 0.55, 0.28))
+			draw_rect(Rect2(4.0, -17.0, 8.0, 34.0), Color(0.62, 0.45, 0.22))
+			draw_rect(Rect2(-16.0, -14.0, 24.0, 28.0), DrawUtil.OUTLINE, false, 2.0)
+			draw_circle(Vector2(-6.0, 0.0), 4.0, Color(0.4, 0.3, 0.2))
+		"beam":
+			# A crystal cluster.
+			var lit := 0.0 if phase == "idle" else 1.0
+			for c in [[Vector2(-6.0, 0.0), 16.0], [Vector2(-14.0, -10.0), 11.0], [Vector2(-14.0, 11.0), 10.0]]:
+				var at: Vector2 = c[0]
+				var h: float = c[1]
+				var cr := PackedVector2Array([at + Vector2(h, 0.0), at + Vector2(0.0, -h * 0.45), at + Vector2(-h * 0.6, 0.0), at + Vector2(0.0, h * 0.45)])
+				draw_colored_polygon(cr, Color(0.5, 0.85, 1.0).lerp(Color(0.9, 1.0, 1.0), lit * 0.6))
+				var e := cr.duplicate()
+				e.append(cr[0])
+				draw_polyline(e, DrawUtil.OUTLINE, 2.0, true)
+		_:
+			# The vent: an iron grate.
+			draw_rect(Rect2(-14.0, -16.0, 22.0, 32.0), Color(0.22, 0.2, 0.2))
+			for i in 3:
+				draw_line(Vector2(-12.0 + float(i) * 7.0, -13.0), Vector2(-12.0 + float(i) * 7.0, 13.0), Color(0.55, 0.3, 0.15) if phase != "idle" else Color(0.35, 0.32, 0.3), 2.0)
+			draw_rect(Rect2(-14.0, -16.0, 22.0, 32.0), DrawUtil.OUTLINE, false, 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_flames() -> void:
+	var rift := look == "rift"
 	var f := clampf(t / maxf(0.01, wait), 0.0, 1.0)
 	var fade := 1.0 - maxf(0.0, f - 0.7) / 0.3
 	var count := maxi(5, int(length / 26.0))
@@ -522,5 +1061,232 @@ func _draw_flames() -> void:
 		var flick := 0.75 + 0.25 * sin(_anim * 30.0 + float(i) * 2.1)
 		var c := dir * length * along
 		var h := width * (0.9 + 0.5 * flick)
-		_above.draw_circle(c + Vector2(0.0, -h * 0.3), width * 0.45 * flick, Color(1.0, 0.45, 0.12, 0.75 * fade))
-		_above.draw_circle(c + Vector2(0.0, -h * 0.45), width * 0.28 * flick, Color(1.0, 0.85, 0.35, 0.85 * fade))
+		_above.draw_circle(c + Vector2(0.0, -h * 0.3), width * 0.45 * flick, Color(0.65, 0.3, 1.0, 0.75 * fade) if rift else Color(1.0, 0.45, 0.12, 0.75 * fade))
+		_above.draw_circle(c + Vector2(0.0, -h * 0.45), width * 0.28 * flick, Color(0.95, 0.85, 1.0, 0.85 * fade) if rift else Color(1.0, 0.85, 0.35, 0.85 * fade))
+
+
+func _draw_steam() -> void:
+	var f := clampf(t / maxf(0.01, wait), 0.0, 1.0)
+	var fade := 1.0 - maxf(0.0, f - 0.6) / 0.4
+	var count := maxi(5, int(length / 30.0))
+	for i in count:
+		var along := (float(i) + 0.5) / float(count)
+		var puff := 0.8 + 0.2 * sin(_anim * 20.0 + float(i) * 1.7)
+		var c := dir * length * along * (0.6 + 0.4 * minf(1.0, f * 3.0))
+		_above.draw_circle(c + Vector2(0.0, -width * 0.2), width * 0.5 * puff, Color(0.95, 0.95, 0.98, 0.55 * fade))
+		_above.draw_circle(c + Vector2(width * 0.15, -width * 0.35), width * 0.3 * puff, Color(1.0, 1.0, 1.0, 0.7 * fade))
+
+
+## A light beam from [param from] along [param d] (crystal beams, the star
+## beam): a soft glow with a bright core.
+func _draw_beam(from: Vector2, d: Vector2, span: float, w: float, f: float) -> void:
+	var fade := 1.0 - maxf(0.0, f - 0.75) / 0.25
+	_above.draw_set_transform(from, d.angle(), Vector2.ONE)
+	_above.draw_rect(Rect2(0.0, -w * 0.5, span, w), Color(0.55, 0.8, 1.0, 0.35 * fade))
+	_above.draw_rect(Rect2(0.0, -w * 0.2, span, w * 0.4), Color(0.85, 0.95, 1.0, 0.75 * fade))
+	_above.draw_rect(Rect2(0.0, -w * 0.07, span, w * 0.14), Color(1.0, 1.0, 1.0, 0.95 * fade))
+	_above.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_above.draw_circle(from + d * span, w * 0.5, Color(0.8, 0.95, 1.0, 0.5 * fade))
+
+
+# ---- spike traps
+
+## Where the spikes come out of a plate (holes in a 3x3 grid).
+func _holes() -> Array:
+	var out: Array = []
+	for i in 3:
+		for j in 3:
+			out.append(Vector2(-radius * 0.55 + radius * 0.55 * float(i), -radius * 0.55 + radius * 0.55 * float(j)))
+	return out
+
+
+func _draw_spikes() -> void:
+	var bone := look == "bone"
+	var r := Rect2(-radius, -radius, radius * 2.0, radius * 2.0)
+	draw_rect(r, Color(0.55, 0.52, 0.5) if bone else Color(0.62, 0.55, 0.42))
+	draw_rect(r.grow(-5.0), Color(0.5, 0.47, 0.45) if bone else Color(0.56, 0.49, 0.37))
+	draw_rect(r, DrawUtil.OUTLINE, false, 2.0)
+	for h in _holes():
+		draw_circle(h, 3.5, Color(0.15, 0.1, 0.06, 0.8))
+	if phase == "warn":
+		var p := clampf(t / wait, 0.0, 1.0)
+		draw_rect(r, warn_color(Color(1.0, 0.3, 0.15, 0.2 + 0.35 * p)))
+		hatch_rect(self, r)
+		draw_rect(r, warn_color(Color(1.0, 0.35, 0.2, 0.6 + 0.4 * sin(_anim * 20.0))), false, 3.0)
+		# The tips peek out.
+		for h in _holes():
+			var hp: Vector2 = h
+			draw_colored_polygon(PackedVector2Array([hp + Vector2(-3.0, 0.0), hp + Vector2(3.0, 0.0), hp + Vector2(0.0, -5.0 * p)]), Color(0.9, 0.88, 0.8))
+
+
+func _draw_spike_tips(rise: float) -> void:
+	var bone := look == "bone"
+	for h in _holes():
+		var hp: Vector2 = h
+		var tip := PackedVector2Array([hp + Vector2(-5.0, 2.0), hp + Vector2(5.0, 2.0), hp + Vector2(0.0, -28.0 * rise)])
+		_above.draw_colored_polygon(tip, Color(0.95, 0.92, 0.82) if bone else Color(0.82, 0.82, 0.86))
+		var e := tip.duplicate()
+		e.append(tip[0])
+		_above.draw_polyline(e, DrawUtil.OUTLINE, 1.5, true)
+
+
+# ---- brambles
+
+func _draw_thorns() -> void:
+	if phase == "grow":
+		var p := clampf(t / wait, 0.0, 1.0)
+		var rr := radius * 1.45
+		draw_circle(Vector2.ZERO, rr, warn_color(Color(1.0, 0.35, 0.2, 0.1 + 0.15 * p)))
+		hatch_circle(self, Vector2.ZERO, rr)
+		draw_arc(Vector2.ZERO, rr, 0.0, TAU, 40, warn_color(Color(1.0, 0.35, 0.2, 0.55 + 0.4 * sin(_anim * 16.0))), 3.0, true)
+	var r := _thorn_radius()
+	draw_circle(Vector2.ZERO, r, Color(0.16, 0.2, 0.1, 0.55))
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(0.4, 0.5, 0.22, 0.8), 2.0, true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(position.x * 7.0 + position.y * 3.0)
+	for i in 10:
+		var a := rng.randf() * TAU
+		var c := Vector2.from_angle(a) * rng.randf_range(0.05, 0.7) * r
+		var pts := PackedVector2Array()
+		for k in 6:
+			var f := float(k) / 5.0
+			pts.append(c + Vector2.from_angle(a + f * 2.2) * r * 0.3 * f + Vector2(0.0, sin(f * 6.0 + float(i) + _anim) * 2.0))
+		draw_polyline(pts, Color(0.2, 0.3, 0.12), 5.0, true)
+		draw_polyline(pts, Color(0.36, 0.55, 0.22), 2.5, true)
+		for k in [1, 3, 5]:
+			var at: Vector2 = pts[k]
+			var out := (at - c).orthogonal().normalized()
+			draw_colored_polygon(PackedVector2Array([at - out.orthogonal() * 2.5, at + out.orthogonal() * 2.5, at + out * 6.0]), Color(0.9, 0.85, 0.7))
+
+
+# ---- saw blades
+
+func _draw_rail() -> void:
+	draw_set_transform(Vector2.ZERO, dir.angle(), Vector2.ONE)
+	# The blade's whole path, faintly: where not to stand.
+	var path := Rect2(-radius, -radius, length + radius * 2.0, radius * 2.0)
+	draw_rect(path, warn_color(Color(1.0, 0.35, 0.2, 0.07)))
+	hatch_rect(self, path)
+	draw_rect(Rect2(0.0, -6.0, length, 12.0), Color(0.18, 0.16, 0.16))
+	draw_rect(Rect2(0.0, -2.0, length, 4.0), Color(0.5, 0.47, 0.44))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for end in [Vector2.ZERO, dir * length]:
+		draw_circle(end, 9.0, Color(0.3, 0.28, 0.27))
+		draw_arc(end, 9.0, 0.0, TAU, 16, DrawUtil.OUTLINE, 2.0, true)
+
+
+func _draw_blade() -> void:
+	var at := _blade()
+	var teeth := PackedVector2Array()
+	for i in 24:
+		var a := TAU * float(i) / 24.0 + _anim * 14.0
+		teeth.append(at + Vector2.from_angle(a) * (radius if i % 2 == 0 else radius * 0.8))
+	_poly(teeth, Color(0.78, 0.8, 0.84))
+	_above.draw_circle(at, radius * 0.5, Color(0.6, 0.62, 0.66))
+	_above.draw_circle(at, 4.0, Color(0.25, 0.25, 0.28))
+	if not _map_cleared():
+		# Sparks fly off behind it.
+		var back := -dir if int(floorf(_along)) % 2 == 0 else dir
+		for i in 3:
+			var f := fmod(_anim * 3.0 + float(i) * 0.33, 1.0)
+			_above.draw_circle(at + Vector2(0.0, radius * 0.7) + back * 14.0 * f + Vector2(0.0, -6.0 * f), 2.0 * (1.0 - f) + 0.5, Color(1.0, 0.8, 0.35, 1.0 - f))
+
+
+# ---- the star beam
+
+func _draw_lens() -> void:
+	DrawUtil.shadow(self, Vector2(0.0, 8.0), 26.0)
+	draw_circle(Vector2.ZERO, 24.0, Color(0.6, 0.48, 0.26))
+	draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 32, DrawUtil.OUTLINE, 2.0, true)
+	var d := Vector2.from_angle(angle)
+	draw_circle(d * 8.0, 13.0, Color(0.55, 0.75, 1.0).lerp(Color(0.95, 1.0, 1.0), 1.0 if phase == "fire" else 0.0))
+	draw_arc(d * 8.0, 13.0, 0.0, TAU, 24, DrawUtil.OUTLINE, 2.0, true)
+	for i in 4:
+		var s := Vector2.from_angle(float(i) * TAU / 4.0 + _anim * 0.3) * 30.0
+		draw_circle(s, 2.0, Color(1.0, 0.95, 0.7, 0.7))
+
+
+func _draw_sweep_beam() -> void:
+	var d := Vector2.from_angle(angle)
+	match phase:
+		"rest":
+			# Always a faint line, so you know where it points.
+			_above.draw_line(d * 26.0, d * length, Color(0.9, 0.95, 1.0, 0.12), 2.0)
+		"charge":
+			var p := clampf(t / wait, 0.0, 1.0)
+			_above.draw_set_transform(Vector2.ZERO, angle, Vector2.ONE)
+			var band := Rect2(26.0, -width * 0.5, length - 26.0, width)
+			_above.draw_rect(band, warn_color(Color(1.0, 0.35, 0.2, 0.1 + 0.15 * p)))
+			hatch_rect(_above, band)
+			_above.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_above.draw_line(d * 26.0, d * length, warn_color(Color(1.0, 0.4, 0.25, 0.4 + 0.5 * p)), 2.0 + 2.0 * p)
+		"fire":
+			_draw_beam(d * 26.0, d, length - 26.0, width, clampf(t / maxf(0.01, wait), 0.0, 1.0))
+
+
+# ---- geysers
+
+func _draw_geyser() -> void:
+	if phase == "warn":
+		var p := clampf(t / wait, 0.0, 1.0)
+		draw_circle(Vector2.ZERO, radius, warn_color(Color(1.0, 0.35, 0.2, 0.12 + 0.2 * p)))
+		hatch_circle(self, Vector2.ZERO, radius)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 36, warn_color(Color(1.0, 0.4, 0.25, 0.6 + 0.4 * sin(_anim * 18.0))), 3.0, true)
+	_ellipse(radius * 0.62, radius * 0.38, Color(0.3, 0.32, 0.36), Color(0.15, 0.15, 0.18))
+	_ellipse(radius * 0.42, radius * 0.24, Color(0.08, 0.2, 0.3), Color(0, 0, 0, 0))
+	var busy := 3 if phase == "warn" else 1
+	for i in busy * 2:
+		var f := fmod(_anim * (1.6 if phase == "warn" else 0.5) + float(i) * 0.37, 1.0)
+		draw_circle(Vector2(sin(float(i) * 2.7) * radius * 0.3, -18.0 * f), 2.0 + 3.0 * f, Color(0.8, 0.95, 1.0, 0.8 * (1.0 - f)))
+
+
+func _draw_column() -> void:
+	var f := clampf(t / maxf(0.01, wait), 0.0, 1.0)
+	var h := 170.0 * sin(f * PI)
+	var w := radius * 0.9
+	_above.draw_rect(Rect2(-w * 0.5, -h, w, h), Color(0.6, 0.85, 1.0, 0.6))
+	_above.draw_rect(Rect2(-w * 0.2, -h, w * 0.4, h), Color(0.9, 0.97, 1.0, 0.7))
+	for i in 5:
+		_above.draw_circle(Vector2(sin(float(i) * 1.9) * w * 0.4, -h), w * 0.3, Color(1.0, 1.0, 1.0, 0.75))
+
+
+# ---- snowstorm and wind
+
+func _draw_gust() -> void:
+	if Game.main == null or Game.main.player == null or not is_instance_valid(Game.main.player):
+		return
+	var pc := _above.to_local((Game.main.player as Node2D).global_position)
+	var snow := look == "snow"
+	if phase == "warn":
+		var p := clampf(t / wait, 0.0, 1.0)
+		# Arrows around you: which way it's about to blow.
+		for i in 3:
+			var at := pc + wind * (70.0 + 30.0 * float(i)) + Vector2(0.0, -24.0)
+			_chevron(at, wind, 14.0, warn_color(Color(1.0, 0.97, 0.9, (0.35 + 0.55 * p) * (0.65 + 0.35 * sin(_anim * 12.0 - float(i))))))
+		_streaks(pc, 10, 0.12 + 0.2 * p, snow)
+	elif phase == "blow":
+		var fade := clampf(minf(t / 0.4, (wait - t) / 0.5), 0.0, 1.0)
+		if snow:
+			_above.draw_rect(Rect2(pc - Vector2(620.0, 380.0), Vector2(1240.0, 760.0)), Color(0.92, 0.95, 1.0, 0.18 * fade))
+		_streaks(pc, 30, 0.45 * fade, snow)
+		for i in 2:
+			_chevron(pc + wind * (60.0 + 34.0 * float(i)) + Vector2(0.0, -24.0), wind, 12.0, Color(1.0, 1.0, 1.0, 0.5 * fade))
+
+
+func _chevron(at: Vector2, d: Vector2, s: float, c: Color) -> void:
+	var back := -d * s
+	var side := d.orthogonal() * s * 0.8
+	_above.draw_line(at + back + side, at, c, 4.0, true)
+	_above.draw_line(at + back - side, at, c, 4.0, true)
+
+
+## Streaks (and snowflakes) blowing across the view around [param pc].
+func _streaks(pc: Vector2, count: int, alpha: float, snow: bool) -> void:
+	var side := wind.orthogonal()
+	for i in count:
+		var lane := (float((i * 7919) % 97) / 97.0 - 0.5) * 760.0
+		var run := fmod(_anim * (520.0 + float(i % 5) * 60.0) + float(i) * 137.0, 1300.0) - 650.0
+		var at := pc + side * lane + wind * run
+		if snow:
+			_above.draw_circle(at, 2.5 + float(i % 3), Color(1.0, 1.0, 1.0, alpha * 1.4))
+		_above.draw_line(at, at - wind * (30.0 + float(i % 4) * 12.0), Color(1.0, 1.0, 1.0, alpha), 2.0, true)
