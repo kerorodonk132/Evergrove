@@ -2860,8 +2860,15 @@ func _smoke_deep_hazards() -> void:
 	for r in report:
 		print("SMOKE: deep hazards ", r)
 	print("SMOKE: deep hazards %d kinds, hurt you %s, pushed you %s" % [looks_seen.size(), hurt_any, pushed])
-	Game.demo = not Edition.FULL
 	Player.film_no_death = false
+	# Back on a demo floor before the demo rules return (floor 195 in the
+	# demo would end it).
+	while changing:
+		await _wait(0.1)
+	_set_tower_floor(48)
+	await change_map("tower", "start")
+	dialog.close()
+	Game.demo = not Edition.FULL
 
 
 ## Accessibility: screen shake off, bigger text, colour-blind-safe warnings,
@@ -2922,6 +2929,7 @@ func _smoke_full_updates() -> void:
 
 
 func _smoke_perfect() -> void:
+	print("SMOKE: perfect setup paused %s dialog %s menu %s map %s floor %d" % [get_tree().paused, dialog.is_open, menu.is_open, map.map_id, map.tower_floor])
 	var here := Vector2(650.0, 600.0)
 	player.global_position = here
 	player.knock_velocity = Vector2.ZERO
