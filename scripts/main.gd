@@ -2896,6 +2896,9 @@ func _smoke_access() -> void:
 	var grown := touch._item_r("attack")
 	touch._reset_layout()
 	touch.stop_editing()
+	# Done goes back to the menu; close it for the next test.
+	await _wait(0.1)
+	close_menu()
 	var back: Vector2 = touch._item_center("attack")
 	print("SMOKE: access no shake %s, text %d px, colour-blind amber %s plain %s, left-handed %s, editor %s moved %s grown %s reset %s" % [no_shake, big_px, amber, plain, mirrored, paused_ok, moved.distance_to(Vector2(300.0, 300.0)) < 1.0, grown > 58.0 * Settings.touch_scale * 1.2, back.distance_to(atk0) < 1.0])
 	Settings.load_settings()

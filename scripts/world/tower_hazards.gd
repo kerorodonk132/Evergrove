@@ -96,7 +96,11 @@ static func place(m: GameMap, f: int) -> void:
 	var boss := f % 10 == 0
 	var keep := _keep_clear(m)
 	var busy := kinds.size() > 2
-	for k in kinds:
+	# The big ones first (pools, then clouds and brambles), so they still find
+	# room; rows, rails and vents fit in around them.
+	var order: Array = kinds.duplicate()
+	order.sort_custom(func(a: Variant, b: Variant) -> bool: return _room_rank(str(a)) < _room_rank(str(b)))
+	for k in order:
 		var key := str(k)
 		if DROPS.has(key):
 			var drop: Array = DROPS[key]
@@ -144,6 +148,21 @@ static func place(m: GameMap, f: int) -> void:
 		if HINTS.has(str(k)) and not Game.hazards_seen.has(str(k)):
 			Game.hazards_seen[str(k)] = true
 			Game.toast.emit(str(HINTS[str(k)]), Color(1.0, 0.78, 0.45))
+
+
+## Which hazards need the most room (placed first).
+static func _room_rank(key: String) -> int:
+	if POOLS.has(key):
+		return 0
+	if CLOUDS.has(key) or key == "thorns" or key == "geysers":
+		return 1
+	if key == "sweep":
+		return 2
+	if key == "lava" or key == "rifts" or key == "saws":
+		return 3
+	if key == "spikes" or key == "bone_spikes":
+		return 4
+	return 5
 
 
 ## Places to leave alone: where you start, the exit, the route portals, the
@@ -212,7 +231,9 @@ static func _spread(m: GameMap, rng: RandomNumberGenerator, keep: Array, kind: S
 		h.ramp = ramp
 		var room := r
 		if kind == "water":
-			h.radius = rng.randf_range(105.0, 150.0)
+			# The Library's ink and the Bog's water sit among shelves and
+			# trees: smaller pools.
+			h.radius = rng.randf_range(80.0, 115.0) if look == "ink" or look == "bog" else rng.randf_range(105.0, 150.0)
 			h.squash = rng.randf_range(0.55, 0.7)
 			# Room for the tide too.
 			room = h.radius * 1.35
@@ -236,7 +257,7 @@ static func _spread(m: GameMap, rng: RandomNumberGenerator, keep: Array, kind: S
 			continue
 		h.position = p
 		m.ground_fx.add_child(h)
-		keep.append([p, room + 60.0])
+		keep.append([p, room + 40.0])
 
 
 static func _lava(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: int, ramp: float, look: String = "") -> void:
@@ -377,8 +398,16 @@ static func _saws(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: in
 
 ## The Observatory's lens, turning a star beam round the middle of the room.
 static func _sweep(m: GameMap, keep: Array, ramp: float) -> void:
-	for at in [Vector2(650.0, 460.0), Vector2(650.0, 300.0), Vector2(430.0, 430.0), Vector2(870.0, 430.0)]:
-		if not _free(at, keep, 26.0):
+	# Near the middle of the room: the first free spot spiralling out (the
+	# middle itself if nothing is free; the lens isn't solid).
+	var spots: Array = [Vector2(650.0, 450.0)]
+	for ring in range(1, 6):
+		for i in 8:
+			spots.append(Vector2(650.0, 450.0) + Vector2.from_angle(TAU * float(i) / 8.0) * 32.0 * float(ring))
+	spots.append(Vector2(650.0, 450.0))
+	for idx in spots.size():
+		var at: Vector2 = spots[idx]
+		if idx < spots.size() - 1 and not _free(at, keep, 20.0):
 			continue
 		var h := Hazard.new()
 		h.kind = "sweep"
