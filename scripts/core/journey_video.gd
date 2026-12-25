@@ -130,8 +130,11 @@ func preview_story() -> void:
 			while not Game.story.has("trail_15") and t < 60.0:
 				await _wait(0.25)
 				t += 0.25
+				# Walk towards the nearest monster, like a player would.
+				Game.touch_move = _towards_nearest() if not Game.story.has("trail_15") else Vector2.ZERO
 				if int(t * 4.0) % 12 == 0:
 					print("JOURNEY f15 t %.1f map %s cleared %s enemies %d nearest %.0f player %s hp %.0f cut %s" % [t, main.map.map_id, main.map.cleared, get_tree().get_nodes_in_group("enemies").size(), _nearest_enemy(), str(main.player.global_position) if is_instance_valid(main.player) else "-", Game.hp, main.cutscene])
+			Game.touch_move = Vector2.ZERO
 			await _wait(5.0)
 		else:
 			await _wait(1.5)
@@ -152,6 +155,22 @@ const PREVIEW_CAPTIONS := {
 	40: "Floor 40: he knows your habits",
 	50: "Floor 50: the strike, and the mark",
 }
+
+
+func _towards_nearest() -> Vector2:
+	var p: Player = main.player
+	if p == null or not is_instance_valid(p) or main.cutscene or get_tree().paused:
+		return Vector2.ZERO
+	var best: Node2D = null
+	var bd := 99999.0
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var e := n as Node2D
+		if e != null and e.global_position.distance_to(p.global_position) < bd:
+			bd = e.global_position.distance_to(p.global_position)
+			best = e
+	if best == null or bd < 100.0:
+		return Vector2.ZERO
+	return (best.global_position - p.global_position).normalized()
 
 
 func _nearest_enemy() -> float:
