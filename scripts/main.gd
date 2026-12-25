@@ -693,7 +693,9 @@ func _story(pages: Array) -> void:
 
 ## The opening scene: the Ashen Banner passes through Tansybrook on its way
 ## to the Nether Tower, and knocks you flat. Shows what you're climbing toward.
-func _prologue() -> void:
+## [param fade_in]: the screen is black (the opening): set the scene first,
+## then fade in, so nothing pops into place.
+func _prologue(fade_in: bool = false) -> void:
 	Game.prologue_seen = true
 	cutscene = true
 	touch.visible = false
@@ -723,6 +725,9 @@ func _prologue() -> void:
 		r.remove_from_group("rival")
 		Game.rivals.erase(r)
 		actors.append(r)
+	if fade_in:
+		await _fade_to(0.0)
+		await _wait(0.6)
 	await _move_actors(actors, marks, 2.6)
 	await _story(Story.PROLOGUE_ARRIVE)
 	if on_title or not is_instance_valid(player):
@@ -921,13 +926,15 @@ func _cold_open() -> void:
 		var dt := get_physics_process_delta_time()
 		t += dt
 		# Tests with no one at the controls: walk over by itself.
-		if testing and t > 4.0:
-			player.global_position = player.global_position.move_toward(lamp, 320.0 * dt)
+		if testing and t > 1.5:
+			Game.touch_move = (lamp - player.global_position).normalized()
 		if is_instance_valid(hood) and player.global_position.distance_to(wake) > 150.0:
 			hood.vanish()
 		if player.global_position.distance_to(lamp) < 84.0:
 			break
 	opening_walk_target = Vector2.ZERO
+	if testing:
+		Game.touch_move = Vector2.ZERO
 	_drop_caption(hint)
 	if is_instance_valid(hood):
 		hood.vanish()
@@ -965,9 +972,8 @@ func _cold_open() -> void:
 	words = _black_caption(Story.SEASON_LATER)
 	await _wait(2.6)
 	_drop_caption(words)
-	await _fade_to(0.0)
 	hud.visible = true
-	await _prologue()
+	await _prologue(true)
 	opening = false
 
 

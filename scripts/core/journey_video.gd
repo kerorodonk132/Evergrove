@@ -70,13 +70,7 @@ var _steering := false
 var _type_t := 0.0
 
 
-func _steer_opening() -> void:
-	_steering = true
-	await _wait(1.4)
-	if main.opening_walk_target != Vector2.ZERO:
-		await _walk_to(main.opening_walk_target, 30.0)
-	Game.touch_move = Vector2.ZERO
-	_steering = false
+var _was_walking := false
 
 
 ## The story preview (--story-preview, .github/workflows/story-preview.yml):
@@ -287,9 +281,12 @@ func _soak_status() -> void:
 
 func _process(delta: float) -> void:
 	var real := delta / maxf(0.01, Engine.time_scale)
-	# The opening: walk to Mira's lantern.
-	if main.opening_walk_target != Vector2.ZERO and not _steering:
-		_steer_opening()
+	# The opening: walk to Mira's lantern, only while the game asks for it.
+	if not _steering:
+		Game.touch_move = (main.opening_walk_target - main.player.global_position).normalized() if main.opening_walk_target != Vector2.ZERO and is_instance_valid(main.player) else Game.touch_move
+	if main.opening_walk_target == Vector2.ZERO and _was_walking:
+		Game.touch_move = Vector2.ZERO
+	_was_walking = main.opening_walk_target != Vector2.ZERO
 	var d: DialogBox = main.dialog
 	# The name in the opening, typed a letter at a time.
 	if d != null and d.is_open and d.entry.visible and _read > 0.9 and d.entry.text.length() < PREVIEW_NAME.length():
