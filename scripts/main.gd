@@ -1002,11 +1002,14 @@ func _rescue_watch() -> void:
 			return
 		if cutscene or dialog.is_open or menu.is_open:
 			continue
+		# A monster right on top of you, or you're badly hurt and one is near.
+		var hurt := Game.hp < float(Game.derived()["max_hp"]) * 0.45
 		for n in get_tree().get_nodes_in_group("enemies"):
 			var m := n as Monster
 			if m == null or m.is_dead:
 				continue
-			if m.global_position.distance_to(player.global_position) < 85.0:
+			var d := m.global_position.distance_to(player.global_position)
+			if d < 85.0 or (hurt and d < 240.0):
 				await _hooded_rescue(m)
 				return
 
