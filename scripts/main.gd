@@ -3256,9 +3256,12 @@ func _smoke_trail() -> void:
 	await _wait(0.1)
 	var fallback_ok := _smoke_name == "Ash" and not dialog.entry.visible
 	get_tree().paused = false
-	if map == null or not map.is_tower:
-		Game.tower_floor = 12
-		await change_map("tower", "start")
+	_set_tower_floor(12)
+	await change_map("tower", "start")
+	player.invuln = 9999.0
+	# A few steps in, clear of the exit portal.
+	player.global_position = player.global_position.move_toward(map.bounds.get_center(), 150.0)
+	var here := map
 	# The opening's props, night and captions.
 	var at: Vector2 = player.global_position
 	var cart := StoryProps.Cart.new()
@@ -3277,9 +3280,9 @@ func _smoke_trail() -> void:
 	var cap := _black_caption(Story.COLD_OPEN_VOICE)
 	await _wait(0.6)
 	_drop_caption(cap)
-	cart.queue_free()
-	lantern.queue_free()
-	night.queue_free()
+	for n in [cart, lantern, night]:
+		if is_instance_valid(n):
+			(n as Node).queue_free()
 	await _wait(1.4)
 	var props_ok := not is_instance_valid(glow) and not is_instance_valid(cap)
 	# Floor 10's scene, skipped with a tap.
@@ -3308,6 +3311,8 @@ func _smoke_trail() -> void:
 		target.global_position = player.global_position + Vector2(50.0, 0.0)
 		await _hooded_rescue(target)
 		rescue_ok = (not is_instance_valid(target) or target.is_dead) and Game.story.has("trail_15") and _find_cinema() == null
+	if map != here:
+		print("SMOKE: story trail left floor 12 early, map ", map.map_id if map != null else "?")
 	print("SMOKE: story name %s, ask %s, fallback %s, habit %s/%s, props %s, scene %s, rescue %s" % [name_ok, ask_ok, fallback_ok, habit_ok, habit_none, props_ok, scene_ok, rescue_ok])
 	story_in_tests = was
 
