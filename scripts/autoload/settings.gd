@@ -29,6 +29,9 @@ var text_size := 0
 const TEXT_SCALES := [1.0, 1.2, 1.4]
 const TEXT_NAMES := ["Normal", "Large", "Larger"]
 var cb_warnings := false
+## How your hero is drawn: "classic", or "floating" (hands and feet float
+## beside the body, no arms or legs). A test look for now.
+var hero_style := "classic"
 var show_fps := false
 ## Windows / Linux: download new versions by itself (installed on restart).
 var auto_update := true
@@ -65,6 +68,7 @@ func load_settings() -> void:
 	screen_shake = bool(cfg.get_value("access", "screen_shake", screen_shake))
 	text_size = clampi(int(cfg.get_value("access", "text_size", text_size)), 0, TEXT_SCALES.size() - 1)
 	cb_warnings = bool(cfg.get_value("access", "cb_warnings", cb_warnings))
+	hero_style = str(cfg.get_value("look", "hero_style", hero_style))
 	hints = bool(cfg.get_value("game", "hints", hints))
 	show_fps = bool(cfg.get_value("game", "show_fps", show_fps))
 	auto_update = bool(cfg.get_value("game", "auto_update", auto_update))
@@ -87,6 +91,7 @@ func save_settings() -> void:
 	cfg.set_value("access", "screen_shake", screen_shake)
 	cfg.set_value("access", "text_size", text_size)
 	cfg.set_value("access", "cb_warnings", cb_warnings)
+	cfg.set_value("look", "hero_style", hero_style)
 	cfg.set_value("game", "hints", hints)
 	cfg.set_value("game", "show_fps", show_fps)
 	cfg.set_value("game", "auto_update", auto_update)

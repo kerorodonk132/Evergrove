@@ -172,6 +172,11 @@ func _ready() -> void:
 		_deep_shots()
 	elif "--journey-video" in OS.get_cmdline_user_args():
 		_journey_video()
+	elif "--style-test" in OS.get_cmdline_user_args():
+		var sv := JourneyVideo.new()
+		sv.main = self
+		add_child(sv)
+		sv.style_test()
 	elif "--story-preview" in OS.get_cmdline_user_args():
 		var jv := JourneyVideo.new()
 		jv.main = self
@@ -3455,6 +3460,20 @@ func _smoke_trail() -> void:
 	await _wait(StoryProps.Shield.LIFE + 0.3)
 	var shield_ok := not is_instance_valid(shield)
 	print("SMOKE: story slips %s, shield %s" % [slips_ok, shield_ok])
+	# The floating-hands look: drawn standing, attacking and rolling.
+	var style_was := Settings.hero_style
+	Settings.hero_style = "floating"
+	player.invuln = 9999.0
+	player.attack_cd = 0.0
+	player._basic_attack()
+	await _wait(0.3)
+	player.sp = 999.0
+	player._try_roll(Vector2.RIGHT)
+	await _wait(0.6)
+	player.queue_redraw()
+	await _wait(0.2)
+	Settings.hero_style = style_was
+	print("SMOKE: floating hero drawn")
 	if map != here:
 		print("SMOKE: story trail left floor 12 early, map ", map.map_id if map != null else "?")
 	print("SMOKE: story name %s, ask %s, fallback %s, habit %s/%s, props %s, scene %s, rescue %s" % [name_ok, ask_ok, fallback_ok, habit_ok, habit_none, props_ok, scene_ok, rescue_ok])

@@ -1154,8 +1154,16 @@ func _outfit() -> Color:
 	return DrawUtil.tint(c, flash)
 
 
+## The floating-hands look (Settings.hero_style): gloves and boots float
+## beside the body. Where the hands are this frame (set in _draw).
+const GLOVE := Color(0.97, 0.94, 0.86)
+var _hand_main := Vector2.ZERO
+var _hand_off := Vector2.ZERO
+
+
 func _draw() -> void:
-	DrawUtil.shadow(self, Vector2(0.0, 13.0), 13.0)
+	var floaty := Settings.hero_style == "floating"
+	DrawUtil.shadow(self, Vector2(0.0, 13.0 if not floaty else 19.0), 13.0)
 	var outfit := _outfit()
 	if is_dead:
 		DrawUtil.ellipse_outlined(self, Vector2(0.0, 6.0), 17.0, 8.0, outfit)
@@ -1171,6 +1179,12 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0.0, -4.0), spin, Vector2.ONE)
 		DrawUtil.circle_outlined(self, Vector2.ZERO, 12.0, outfit)
 		DrawUtil.circle_outlined(self, Vector2(0.0, -7.0), 7.0, DrawUtil.tint(SKIN, flash))
+		if floaty:
+			# Hands and feet tumble round the ball.
+			for k in 4:
+				var a := TAU * float(k) / 4.0 + 0.4
+				var col := GLOVE if k % 2 == 0 else BOOTS
+				DrawUtil.circle_outlined(self, Vector2.from_angle(a) * 17.0, 3.6, col, DrawUtil.OUTLINE, 1.5)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 
@@ -1178,7 +1192,10 @@ func _draw() -> void:
 	if velocity.length() > 20.0:
 		bob = absf(sin(walk_phase)) * 2.5
 	var y := -bob
+	if floaty:
+		y -= 2.0
 	var back_view := facing.y < -0.6 and absf(facing.x) < 0.5
+	_place_hands(side, y, floaty)
 
 	if whirl_time > 0.0:
 		var wr := float(s.get("whirl_radius", 84.0))
@@ -1204,6 +1221,8 @@ func _draw() -> void:
 
 	if back_view:
 		_draw_weapon(side, y)
+		if floaty:
+			_draw_gloves()
 
 	var step := sin(walk_phase) * 3.0 if velocity.length() > 20.0 else 0.0
 	# A garment hangs behind the body; shoes colour the boots.
@@ -1220,8 +1239,15 @@ func _draw() -> void:
 	if shoes != "":
 		var shoe_col: Color = ItemIcon.tier_palette(int(Data.item(shoes).get("tier", 2)))["cloth"]
 		boots = shoe_col.darkened(0.15)
-	DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0 + step * 0.3), 4.0, 3.0, boots, DrawUtil.OUTLINE, 1.5)
-	DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0 - step * 0.3), 4.0, 3.0, boots, DrawUtil.OUTLINE, 1.5)
+	if floaty:
+		# Boots float under the body, a gap between; each lifts in turn.
+		var lift_l := maxf(0.0, sin(walk_phase)) * 3.5 if velocity.length() > 20.0 else 0.0
+		var lift_r := maxf(0.0, -sin(walk_phase)) * 3.5 if velocity.length() > 20.0 else 0.0
+		DrawUtil.ellipse_outlined(self, Vector2(-7.5 + step * 0.5, 16.5 - lift_l), 5.0, 3.6, boots, DrawUtil.OUTLINE, 1.5)
+		DrawUtil.ellipse_outlined(self, Vector2(7.5 - step * 0.5, 16.5 - lift_r), 5.0, 3.6, boots, DrawUtil.OUTLINE, 1.5)
+	else:
+		DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0 + step * 0.3), 4.0, 3.0, boots, DrawUtil.OUTLINE, 1.5)
+		DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0 - step * 0.3), 4.0, 3.0, boots, DrawUtil.OUTLINE, 1.5)
 	_draw_body(outfit, y)
 	var head := Vector2(0.0, -12.0 + y)
 	DrawUtil.circle_outlined(self, head, 9.5, DrawUtil.tint(SKIN, flash))
@@ -1239,6 +1265,8 @@ func _draw() -> void:
 
 	if not back_view:
 		_draw_weapon(side, y)
+		if floaty:
+			_draw_gloves()
 	draw_status_effects()
 	if Game.title != "":
 		DrawUtil.label(self, Vector2(0.0, 30.0), Game.title, 11, Color(1.0, 0.85, 0.4))
@@ -1325,8 +1353,44 @@ func _draw_job_hat(head: Vector2, back_view: bool) -> void:
 				draw_line(head + Vector2(-2.0, -4.0), head + Vector2(-9.0, 4.0), Color(0.75, 0.2, 0.25), 3.0)
 
 
+## Where the hands are: at your sides (classic), or floating out, bobbing,
+## swinging as you walk and reaching out with each attack (floating).
+func _place_hands(side: float, y: float, floaty: bool) -> void:
+	_hand_main = Vector2(side * 10.0, 3.0 + y)
+	_hand_off = Vector2(-side * 10.0, 3.0 + y)
+	if not floaty:
+		return
+	var t := float(Time.get_ticks_msec()) * 0.001
+	var walk := sin(walk_phase) * 2.5 if velocity.length() > 20.0 else 0.0
+	_hand_main = Vector2(side * 16.0, 3.0 + y + sin(t * 3.0) * 1.4 + walk)
+	_hand_off = Vector2(-side * 15.0, 4.0 + y + sin(t * 3.0 + 1.6) * 1.4 - walk)
+	var aiming := swing_time > 0.0 or charge_id != ""
+	if cyclone_time > 0.0:
+		_hand_main = Vector2(0.0, -2.0) + Vector2.from_angle(float(Time.get_ticks_msec()) * 0.025) * 17.0
+	elif aiming and (swing_kind == "slash" or swing_kind == "bash"):
+		var p := 1.0 - swing_time / swing_total
+		var ang := swing_dir.angle() - 1.1 + 2.2 * minf(1.0, p * 1.6)
+		_hand_main = Vector2(0.0, -2.0) + Vector2.from_angle(ang) * 17.0
+		_hand_off = Vector2(0.0, 2.0) - swing_dir * 9.0 + Vector2(-side * 8.0, 0.0)
+	elif aiming and swing_kind == "whirl":
+		_hand_main = Vector2(0.0, -2.0) + Vector2.from_angle((1.0 - swing_time / swing_total) * TAU * 2.0) * 17.0
+	elif aiming:
+		# Casting or shooting: the hand thrusts out; for a bow the other
+		# hand draws the string back.
+		_hand_main = Vector2(0.0, -2.0) + swing_dir * 18.0
+		if str(jinfo.get("wtype", "")) == "bow":
+			_hand_off = Vector2(0.0, -2.0) + swing_dir * 5.0
+		else:
+			_hand_off = Vector2(0.0, 3.0) - swing_dir * 8.0
+
+
+func _draw_gloves() -> void:
+	DrawUtil.circle_outlined(self, _hand_off, 3.6, DrawUtil.tint(GLOVE, flash), DrawUtil.OUTLINE, 1.5)
+	DrawUtil.circle_outlined(self, _hand_main, 3.9, DrawUtil.tint(GLOVE, flash), DrawUtil.OUTLINE, 1.5)
+
+
 func _draw_weapon(side: float, y: float) -> void:
-	var hand := Vector2(side * 10.0, 3.0 + y)
+	var hand := _hand_main
 	var ang := Vector2(side * 0.5, 1.0).angle()
 	var aiming := swing_time > 0.0 or charge_id != ""
 	if cyclone_time > 0.0:
@@ -1366,7 +1430,7 @@ func _draw_weapon(side: float, y: float) -> void:
 			var tip := hand + d * 13.0
 			draw_line(hand, tip, DrawUtil.OUTLINE, 5.0, true)
 			draw_line(hand, tip, Color(0.85, 0.9, 0.98), 3.0, true)
-			var off_hand := Vector2(-side * 10.0, 3.0 + y)
+			var off_hand := _hand_off
 			var tip2 := off_hand + Vector2(-side * 0.4, 1.0).normalized() * 11.0
 			draw_line(off_hand, tip2, DrawUtil.OUTLINE, 5.0, true)
 			draw_line(off_hand, tip2, Color(0.85, 0.9, 0.98), 3.0, true)

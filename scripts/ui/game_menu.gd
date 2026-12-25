@@ -728,6 +728,10 @@ func _build_settings() -> void:
 	cbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cb.add_child(cbl)
+	content.add_child(Ui.label("Look", 17, Ui.ACCENT))
+	var lk := _row()
+	lk.add_child(_fixed("", 170.0, 15))
+	lk.add_child(Ui.button("Hero style: %s" % ("Floating hands" if Settings.hero_style == "floating" else "Classic"), _toggle_hero_style, 300.0, 15))
 	content.add_child(Ui.label("Game", 17, Ui.ACCENT))
 	var g := _row()
 	g.add_child(_fixed("", 170.0, 15))
@@ -813,6 +817,12 @@ func _toggle_shake() -> void:
 	Settings.screen_shake = not Settings.screen_shake
 	if not Settings.screen_shake:
 		Fx.shake_strength = 0.0
+	Settings.save_settings()
+	rebuild()
+
+
+func _toggle_hero_style() -> void:
+	Settings.hero_style = "classic" if Settings.hero_style == "floating" else "floating"
 	Settings.save_settings()
 	rebuild()
 

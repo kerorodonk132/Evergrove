@@ -183,6 +183,64 @@ func _nearest_enemy() -> float:
 	return best
 
 
+## The hero-style test (--style-test): the Swordsman in the classic look,
+## then in floating hands, then the Mage and Archer, walking, attacking,
+## rolling and standing still, close up in town.
+func style_test() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_overlay()
+	Game.delete_save()
+	Settings.hints = false
+	await _wait(1.0)
+	main._start(false)
+	await _until_quiet(2.0, 60.0)
+	Player.film_no_death = true
+	Game.tutorial_step = 99
+	var runs := [["swordsman", "classic"], ["swordsman", "floating"], ["mage", "floating"], ["archer", "floating"]]
+	for r in runs:
+		var run: Array = r
+		Settings.hero_style = str(run[1])
+		Game.change_job(str(run[0]))
+		Game.changed.emit()
+		await _wait(0.3)
+		var p: Player = main.player
+		p.global_position = main.map.get_spawn("start") + Vector2(120.0, 0.0)
+		p.camera.zoom = Vector2(2.4, 2.4)
+		p.camera.reset_smoothing()
+		_say("%s: %s" % ["Classic" if run[1] == "classic" else "Floating hands", str(Data.job(str(run[0]))["name"])])
+		await _style_moves(p)
+		print("JOURNEY style %s %s done at %s" % [run[0], run[1], _clock()])
+	_say("")
+	await _wait(1.0)
+	print("JOURNEY DONE style test, %s long" % _clock())
+	get_tree().quit(0)
+
+
+func _style_moves(p: Player) -> void:
+	# Standing: the hands bob.
+	await _wait(1.4)
+	# Walk a square.
+	for d in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+		Game.touch_move = d
+		await _wait(0.9)
+	Game.touch_move = Vector2.ZERO
+	await _wait(0.4)
+	# Attack to the right, then down-left.
+	for dir in [Vector2.RIGHT, Vector2.RIGHT, Vector2.RIGHT, Vector2(-0.7, 0.7)]:
+		if not is_instance_valid(p):
+			return
+		p.facing = dir
+		p.attack_cd = 0.0
+		p._basic_attack()
+		await _wait(0.5)
+	# Roll there and back.
+	p.sp = 999.0
+	p._try_roll(Vector2.RIGHT)
+	await _wait(0.7)
+	p._try_roll(Vector2.LEFT)
+	await _wait(0.9)
+
+
 ## Defeats everyone on the floor (Banner included), as if you had won.
 func _clear_floor() -> void:
 	for n in get_tree().get_nodes_in_group("enemies"):
