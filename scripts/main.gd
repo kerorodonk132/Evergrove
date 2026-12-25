@@ -741,7 +741,7 @@ func _prologue() -> void:
 	Fx.shake(14.0)
 	await _wait(0.25)
 	Sfx.play("down")
-	player.rotation = PI * 0.5
+	_fall(player, true)
 	Game.hp = 1.0
 	Game.changed.emit()
 	await _wait(0.6)
@@ -763,7 +763,7 @@ func _prologue() -> void:
 	for a in actors:
 		if is_instance_valid(a):
 			(a as Node).queue_free()
-	player.rotation = 0.0
+	await _fall(player, false, 0.45)
 	await _story(Story.PROLOGUE_MIRA)
 	if is_instance_valid(cart):
 		cart.queue_free()
@@ -780,11 +780,45 @@ func _prologue() -> void:
 	_job_dialog(true)
 
 
+## Story actors walk to their marks: legs moving, facing the way they go
+## (their own processing is off during a scene, so it's done here).
 func _move_actors(actors: Array, to: Array, seconds: float) -> void:
 	var tw := create_tween().set_parallel(true)
 	for i in actors.size():
-		if is_instance_valid(actors[i]):
-			tw.tween_property(actors[i], "position", to[i], seconds).set_trans(Tween.TRANS_SINE)
+		if not is_instance_valid(actors[i]):
+			continue
+		tw.tween_property(actors[i], "position", to[i], seconds).set_trans(Tween.TRANS_SINE)
+		var r := actors[i] as Rival
+		if r != null:
+			var dir: Vector2 = to[i] - r.position
+			r.velocity = dir.normalized() * 100.0
+			if absf(dir.x) > 1.0:
+				r.face = Vector2(signf(dir.x), 0.0)
+	tw.tween_method(_step_actors.bind(actors), 0.0, seconds * 10.0, seconds).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	for a in actors:
+		var r := a as Rival
+		if r != null and is_instance_valid(r):
+			r.velocity = Vector2.ZERO
+			r.queue_redraw()
+
+
+func _step_actors(phase: float, actors: Array) -> void:
+	for a in actors:
+		var r := a as Rival
+		if r != null and is_instance_valid(r):
+			r.walk_phase = phase
+			r.queue_redraw()
+
+
+## Falling over (knocked a little back) or getting up, rather than snapping.
+func _fall(who: Node2D, down: bool, secs: float = 0.22) -> void:
+	if who == null or not is_instance_valid(who):
+		return
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(who, "rotation", PI * 0.5 if down else 0.0, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if down:
+		tw.tween_property(who, "position", who.position + Vector2(18.0, 0.0), secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await tw.finished
 
 
@@ -869,8 +903,8 @@ func _cold_open() -> void:
 	_drop_caption(words)
 	await _fade_to(0.0)
 	await _wait(1.2)
-	player.rotation = 0.0
-	await _wait(0.6)
+	await _fall(player, false, 0.6)
+	await _wait(0.4)
 	# You walk to the light; behind you, the hooded shape is gone.
 	player.process_mode = Node.PROCESS_MODE_INHERIT
 	cutscene = false
@@ -1143,8 +1177,8 @@ func floor_50_story() -> void:
 	Fx.burst(player.global_position + Vector2(0.0, -10.0), Color(0.55, 0.3, 0.8), 80.0, 0.7)
 	Fx.shake(16.0)
 	Sfx.play("down")
-	player.rotation = PI * 0.5
 	player.process_mode = Node.PROCESS_MODE_DISABLED
+	_fall(player, true)
 	await _wait(0.9)
 	if is_instance_valid(hood):
 		hood.vanish()

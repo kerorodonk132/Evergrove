@@ -96,6 +96,11 @@ func preview_story() -> void:
 	main._start(false)
 	await _until_quiet(3.0, 420.0)
 	print("JOURNEY opening done at %s, name %s" % [_clock(), Game.hero_name])
+	if "part=opening" in OS.get_cmdline_user_args():
+		await _wait(2.0)
+		print("JOURNEY DONE story preview (opening), %s long" % _clock())
+		get_tree().quit(0)
+		return
 	# Strong enough that the tower floors are about the scenes.
 	Player.film_no_death = true
 	Game.boss_kills = maxi(1, Game.boss_kills)

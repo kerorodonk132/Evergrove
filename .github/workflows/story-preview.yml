@@ -4,12 +4,13 @@ name: Story preview video
 # New Game, then the hooded figure's scenes on tower floors 10, 15, 30, 40
 # and 50. Godot's Movie Maker on a software GPU. The video goes to the
 # "story-preview" branch (replaced every run). Pushing to "video/story-dry"
-# only plays it fast with no filming, to catch problems first.
+# only plays it fast with no filming, to catch problems first; pushing to
+# "video/story-opening" films only the opening (up to the first job).
 
 on:
   workflow_dispatch:
   push:
-    branches: ["video/story", "video/story-dry"]
+    branches: ["video/story", "video/story-dry", "video/story-opening"]
 
 env:
   GODOT_VERSION: 4.7.2
@@ -58,7 +59,7 @@ jobs:
         run: |
           timeout 5400 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 \
             --resolution 1280x720 --write-movie "$GITHUB_WORKSPACE/story.avi" --fixed-fps 30 \
-            -- --story-preview > rec.log 2>&1 || true
+            -- --story-preview $([ "$GITHUB_REF_NAME" = "video/story-opening" ] && echo part=opening) > rec.log 2>&1 || true
           grep -E "SCRIPT ERROR|Parse Error|ERROR:" rec.log | sort | uniq -c | head -30 || true
           grep -E "JOURNEY" rec.log | head -100 || true
           grep -q "JOURNEY DONE" rec.log || echo "::warning::The preview did not finish."
