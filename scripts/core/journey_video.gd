@@ -103,6 +103,8 @@ func preview_story() -> void:
 	Game.quest_done = true
 	Game.tutorial_step = 99
 	Game.level = maxi(Game.level, 90)
+	# On your own, so the monsters come to you (floor 15).
+	Game.party = []
 	Game.hp = float(Game.derived()["max_hp"])
 	# He has seen you roll a lot (floor 40's line).
 	Game.journal = {"fight": 420.0, "actions": 120.0, "rolls": 66.0}

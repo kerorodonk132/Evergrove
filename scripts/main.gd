@@ -526,7 +526,7 @@ func change_map(map_id: String, spawn_id: String) -> void:
 			Game.story[key] = true
 			_story(Story.BANNER_BEFORE[map.tower_floor])
 	if map_id == "tower" and not first_visit and _story_on() and map.tower_floor < 50:
-		if map.tower_floor == 15:
+		if map.tower_floor >= 15 and map.tower_floor <= 19 and not Game.story.has("trail_15"):
 			_rescue_watch()
 		elif map.tower_floor > 10 and map.tower_floor % 10 != 0 and randf() < SIGHTING_CHANCE:
 			_sighting()
@@ -1018,8 +1018,9 @@ func _hooded_scene(f: int) -> void:
 	Game.save_game()
 
 
-## Floor 15: the first time a monster gets close to you, he cuts it down
-## from behind and is gone again (no bars: the fight goes on).
+## Floor 15 (or the next floors up to 19, until it happens): the first time
+## a monster gets close to you, he cuts it down from behind; the fight holds
+## still while he speaks, then he's gone.
 func _rescue_watch() -> void:
 	if Game.story.has("trail_15"):
 		return
@@ -1032,14 +1033,12 @@ func _rescue_watch() -> void:
 			return
 		if cutscene or dialog.is_open or menu.is_open:
 			continue
-		# A monster right on top of you, or you're badly hurt and one is near.
-		var hurt := Game.hp < float(Game.derived()["max_hp"]) * 0.45
+		# A monster about to reach you.
 		for n in get_tree().get_nodes_in_group("enemies"):
 			var m := n as Monster
 			if m == null or m.is_dead:
 				continue
-			var d := m.global_position.distance_to(player.global_position)
-			if d < 85.0 or (hurt and d < 140.0):
+			if m.global_position.distance_to(player.global_position) < 140.0:
 				await _hooded_rescue(m)
 				return
 
