@@ -62,6 +62,93 @@ func run(chapter: int) -> void:
 	get_tree().quit(0)
 
 
+# ---------------------------------------------------------------- story preview
+
+## The name typed in the story preview.
+const PREVIEW_NAME := "Rowan"
+var _steering := false
+var _type_t := 0.0
+
+
+func _steer_opening() -> void:
+	_steering = true
+	await _wait(1.4)
+	if main.opening_walk_target != Vector2.ZERO:
+		await _walk_to(main.opening_walk_target, 30.0)
+	Game.touch_move = Vector2.ZERO
+	_steering = false
+
+
+## The story preview (--story-preview, .github/workflows/story-preview.yml):
+## the new opening from New Game, then the hooded figure's scenes in the
+## tower on floors 10, 15, 30, 40 and 50, each set up directly.
+func preview_story() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_overlay()
+	sim = BannerSim.new()
+	sim.main = main
+	add_child(sim)
+	main.story_in_tests = true
+	Game.demo = false
+	Settings.hints = true
+	Game.delete_save()
+	await _wait(1.0)
+	main._start(false)
+	await _until_quiet(3.0, 420.0)
+	print("JOURNEY opening done at %s, name %s" % [_clock(), Game.hero_name])
+	# Strong enough that the tower floors are about the scenes.
+	Player.film_no_death = true
+	Game.boss_kills = maxi(1, Game.boss_kills)
+	Game.demo_end_shown = true
+	Game.quest_done = true
+	Game.tutorial_step = 99
+	# He has seen you roll a lot (floor 40's line).
+	Game.journal = {"fight": 420.0, "actions": 120.0, "rolls": 66.0}
+	for f in [10, 15, 30, 40, 50]:
+		var fl: int = f
+		_say(PREVIEW_CAPTIONS[fl])
+		Game.tower_floor = fl
+		Game.tower_best = maxi(Game.tower_best, fl - 1)
+		await main.change_map("tower", "start")
+		await _wait(0.5)
+		await _until_quiet(1.5, 90.0)
+		if fl == 15:
+			# Stand still: the first monster to come close meets him.
+			var t := 0.0
+			while not Game.story.has("trail_15") and t < 60.0:
+				await _wait(0.25)
+				t += 0.25
+			await _wait(5.0)
+		else:
+			await _wait(1.5)
+			_clear_floor()
+			await _wait(1.0)
+			await _until_quiet(4.0, 240.0)
+		print("JOURNEY floor %d scene done at %s, seen %s, finale %s, map %s" % [fl, _clock(), str(Game.story.keys().filter(func(k) -> bool: return str(k).begins_with("trail"))), Game.finale_seen, main.map.map_id if main.map != null else "?"])
+	_say("")
+	await _wait(2.0)
+	print("JOURNEY DONE story preview, %s long" % _clock())
+	get_tree().quit(0)
+
+
+const PREVIEW_CAPTIONS := {
+	10: "Floor 10: after the first Banner fight",
+	15: "Floor 15: a monster gets too close",
+	30: "Floor 30: Dorran has seen him too",
+	40: "Floor 40: he knows your habits",
+	50: "Floor 50: the strike, and the mark",
+}
+
+
+## Defeats everyone on the floor (Banner included), as if you had won.
+func _clear_floor() -> void:
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var e := n as Entity
+		if e != null and is_instance_valid(e) and not e.is_dead:
+			e.hp = 0.0
+			e.die()
+
+
 # ---------------------------------------------------------------- soak runs
 
 var _soak_start := 0
@@ -151,7 +238,16 @@ func _soak_status() -> void:
 
 func _process(delta: float) -> void:
 	var real := delta / maxf(0.01, Engine.time_scale)
+	# The opening: walk to Mira's lantern.
+	if main.opening_walk_target != Vector2.ZERO and not _steering:
+		_steer_opening()
 	var d: DialogBox = main.dialog
+	# The name in the opening, typed a letter at a time.
+	if d != null and d.is_open and d.entry.visible and _read > 0.9 and d.entry.text.length() < PREVIEW_NAME.length():
+		_type_t += real
+		if _type_t >= 0.13:
+			_type_t = 0.0
+			d.entry.text = PREVIEW_NAME.substr(0, d.entry.text.length() + 1)
 	if d == null or not d.is_open:
 		_read = 0.0
 		if _seen != "":
@@ -176,6 +272,8 @@ func _process(delta: float) -> void:
 ## Long enough to read: a couple of seconds, plus time for the words.
 func _read_time(d: DialogBox) -> float:
 	var n := d.body_lbl.text.length()
+	if d.entry.visible:
+		return 3.6
 	if d.title_lbl.text == "Guild Master Lio":
 		return 9.0
 	return clampf(1.8 + float(n) / 30.0, 2.5, 9.0)
@@ -381,7 +479,7 @@ func _until_quiet(quiet: float, cap: float) -> void:
 		await get_tree().process_frame
 		var dt := get_process_delta_time() / maxf(0.01, Engine.time_scale)
 		t += dt
-		if main.dialog.is_open or main.cutscene or main.changing or main.menu.is_open:
+		if main.dialog.is_open or main.cutscene or main.changing or main.menu.is_open or main.opening:
 			calm = 0.0
 		else:
 			calm += dt

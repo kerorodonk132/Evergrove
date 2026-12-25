@@ -9,8 +9,15 @@ const LINE := "So that's how you fight."
 const FADE_IN := 0.6
 const STAY := 3.2
 
+## What he says as he appears ("" for nothing), and how long he stays.
+## The story scenes (Main._hooded_scene, the opening) keep him until vanish().
+var line := LINE
+var stay := STAY
+## If above 0: he fades away once you come this close (the sightings).
+var vanish_near := 0.0
 var age := 0.0
 var _spoke := false
+var _gone := false
 
 
 func _ready() -> void:
@@ -22,15 +29,27 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	age += delta
 	modulate.a = clampf(age / FADE_IN, 0.0, 1.0)
-	if not _spoke and age >= FADE_IN + 0.3:
+	if not _spoke and line != "" and age >= FADE_IN + 0.3:
 		_spoke = true
-		Fx.text(global_position + Vector2(0.0, -56.0), LINE, Color(0.78, 0.82, 1.0), 15)
-	if age >= STAY:
-		Fx.burst(global_position, Color(0.3, 0.26, 0.4), 60.0, 0.6)
-		Fx.burst(global_position, Color(0.72, 0.86, 1.0), 26.0, 0.4)
-		queue_free()
+		Fx.text(global_position + Vector2(0.0, -56.0), line, Color(0.78, 0.82, 1.0), 15)
+	if age >= stay:
+		vanish()
 		return
+	if vanish_near > 0.0 and Game.main != null and Game.main.player != null and is_instance_valid(Game.main.player):
+		if global_position.distance_to(Game.main.player.global_position) < vanish_near:
+			vanish()
+			return
 	queue_redraw()
+
+
+## Gone in a puff of smoke.
+func vanish() -> void:
+	if _gone:
+		return
+	_gone = true
+	Fx.burst(global_position, Color(0.3, 0.26, 0.4), 60.0, 0.6)
+	Fx.burst(global_position, Color(0.72, 0.86, 1.0), 26.0, 0.4)
+	queue_free()
 
 
 ## Which way he looks: at you.

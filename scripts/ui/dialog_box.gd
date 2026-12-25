@@ -17,6 +17,8 @@ var _panel: PanelContainer
 var _plaque: PanelContainer
 var _dim: ColorRect
 var _typing: Tween
+## A line to type into (the name in the opening); hidden unless asked for.
+var entry: LineEdit
 
 const TEXT_W := 620.0
 const BUTTON_H := 44.0
@@ -54,6 +56,22 @@ func _ready() -> void:
 	body_lbl = Ui.label("", 18, Ui.INK, true)
 	body_lbl.custom_minimum_size = Vector2(TEXT_W, 0.0)
 	body_scroll.add_child(body_lbl)
+	entry = LineEdit.new()
+	entry.max_length = 12
+	entry.custom_minimum_size = Vector2(TEXT_W * 0.6, BUTTON_H + 4.0)
+	entry.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	entry.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	entry.add_theme_font_size_override("font_size", Settings.text_px(24))
+	entry.add_theme_color_override("font_color", Ui.INK)
+	entry.add_theme_color_override("font_placeholder_color", Ui.INK_MUTED)
+	entry.add_theme_color_override("caret_color", Ui.INK)
+	var box := Ui.panel_style(Color(1.0, 0.96, 0.86))
+	box.border_color = Ui.INK_MUTED
+	box.set_border_width_all(2)
+	entry.add_theme_stylebox_override("normal", box)
+	entry.add_theme_stylebox_override("focus", box)
+	entry.visible = false
+	vb.add_child(entry)
 	opts_scroll = ScrollContainer.new()
 	opts_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	opts_scroll.follow_focus = true
@@ -64,6 +82,7 @@ func _ready() -> void:
 
 
 func open(title: String, body: String, options: Array) -> void:
+	entry.visible = false
 	title_lbl.text = title
 	body_lbl.text = body
 	Ui.clear(options_box)
@@ -95,6 +114,27 @@ func open(title: String, body: String, options: Array) -> void:
 	body_lbl.visible_ratio = 0.0
 	_typing = create_tween()
 	_typing.tween_property(body_lbl, "visible_ratio", 1.0, clampf(float(body.length()) / 140.0, 0.12, 0.7))
+
+
+## Like open(), with a line to type into above one button. Returns what was
+## typed (trimmed), or [param fallback] if it was left empty.
+func ask(title: String, body: String, placeholder: String, button_text: String, fallback: String) -> String:
+	open(title, body, [{"text": button_text}])
+	entry.text = ""
+	entry.placeholder_text = placeholder
+	entry.visible = true
+	entry.grab_focus.call_deferred()
+	if not entry.text_submitted.is_connected(_on_entry_submitted):
+		entry.text_submitted.connect(_on_entry_submitted)
+	await closed
+	var typed := entry.text.strip_edges()
+	entry.visible = false
+	return typed if typed != "" else fallback
+
+
+func _on_entry_submitted(_text: String) -> void:
+	if is_open:
+		close()
 
 
 ## A tap on the text shows all of it at once.

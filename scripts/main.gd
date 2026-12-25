@@ -172,6 +172,11 @@ func _ready() -> void:
 		_deep_shots()
 	elif "--journey-video" in OS.get_cmdline_user_args():
 		_journey_video()
+	elif "--story-preview" in OS.get_cmdline_user_args():
+		var jv := JourneyVideo.new()
+		jv.main = self
+		add_child(jv)
+		jv.preview_story()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
@@ -458,6 +463,10 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	touch.release_all()
 	Sfx.play("portal")
 	await _fade_to(1.0)
+	# Leaving the floor ends any scene on it.
+	var cine := _find_cinema()
+	if cine != null:
+		cine.skipped = true
 	_clear_world()
 	map = MapBuilder.build(map_id)
 	Sfx.play_music(Sfx.track_for_map(map_id))
@@ -501,12 +510,14 @@ func change_map(map_id: String, spawn_id: String) -> void:
 		Game.toast.emit("Hollow Woods monsters are level 6-7. Bring potions!", Color(0.6, 0.85, 1.0))
 	if map_id == "grove" and Game.level < 5:
 		Game.toast.emit("The King is strong. Level 6 and Brann's help are recommended.", Color(1.0, 0.7, 0.5))
-	await _fade_to(0.0)
+	var opening_now := first_visit and not Game.prologue_seen and _story_on()
+	if not opening_now:
+		await _fade_to(0.0)
 	changing = false
 	CrashTrail.note("map ready: %s, party %s" % [map.map_id if map != null else "?", str(Game.party)])
 	if first_visit:
-		if not Game.prologue_seen and _story_on():
-			_prologue()
+		if opening_now:
+			_cold_open()
 		else:
 			_job_dialog(true)
 	elif map_id == "tower" and map.has_rivals() and _story_on():
@@ -514,6 +525,11 @@ func change_map(map_id: String, spawn_id: String) -> void:
 		if Story.BANNER_BEFORE.has(map.tower_floor) and not Game.story.has(key):
 			Game.story[key] = true
 			_story(Story.BANNER_BEFORE[map.tower_floor])
+	if map_id == "tower" and not first_visit and _story_on() and map.tower_floor < 50:
+		if map.tower_floor == 15:
+			_rescue_watch()
+		elif map.tower_floor > 10 and map.tower_floor % 10 != 0 and randf() < SIGHTING_CHANCE:
+			_sighting()
 
 
 func _fade_to(alpha: float) -> void:
@@ -669,7 +685,7 @@ func _story(pages: Array) -> void:
 	for p in pages:
 		var page: Array = p
 		var button := str(page[2]) if page.size() > 2 else "Next"
-		open_dialog(str(page[0]), str(page[1]), [{"text": button}])
+		open_dialog(Story.named(str(page[0])), Story.named(str(page[1])), [{"text": Story.named(button)}])
 		await dialog.closed
 		if on_title:
 			return
@@ -688,6 +704,14 @@ func _prologue() -> void:
 	var marks := [start + Vector2(-190.0, -20.0), start + Vector2(-135.0, -70.0), start + Vector2(-230.0, 45.0), start + Vector2(-280.0, -40.0)]
 	var gate: Vector2 = map.spawns.get("gate", Vector2(60.0, 470.0))
 	var total := Rival.share_total(roles)
+	# Pim and his cart, in the Banner's road.
+	var cart := StoryProps.Cart.new()
+	cart.position = start + Vector2(-82.0, -36.0)
+	map.entities.add_child(cart)
+	var pim := _find_npc("merchant")
+	var pim_home := pim.position if pim != null else Vector2.ZERO
+	if pim != null:
+		pim.position = start + Vector2(-64.0, 24.0)
 	var actors: Array = []
 	for i in roles.size():
 		var r := Rival.new()
@@ -701,6 +725,14 @@ func _prologue() -> void:
 		actors.append(r)
 	await _move_actors(actors, marks, 2.6)
 	await _story(Story.PROLOGUE_ARRIVE)
+	if on_title or not is_instance_valid(player):
+		return
+	# Garrick kicks the cart over.
+	Sfx.play("hit")
+	Fx.shake(6.0)
+	cart.tip()
+	await _wait(0.9)
+	await _story(Story.PROLOGUE_CART)
 	# Wren's "spark": you end up flat on your back.
 	if on_title or not is_instance_valid(player):
 		return
@@ -712,7 +744,13 @@ func _prologue() -> void:
 	player.rotation = PI * 0.5
 	Game.hp = 1.0
 	Game.changed.emit()
-	await _wait(1.0)
+	await _wait(0.6)
+	# For a moment the tower's violet light flickers around you.
+	var glow := StoryProps.Glow.new()
+	glow.position = player.position
+	map.entities.add_child(glow)
+	Sfx.play("portal")
+	await _wait(StoryProps.Glow.LIFE)
 	await _story(Story.PROLOGUE_KNOCKED)
 	if on_title or not is_instance_valid(player):
 		return
@@ -727,6 +765,10 @@ func _prologue() -> void:
 			(a as Node).queue_free()
 	player.rotation = 0.0
 	await _story(Story.PROLOGUE_MIRA)
+	if is_instance_valid(cart):
+		cart.queue_free()
+	if pim != null and is_instance_valid(pim):
+		pim.position = pim_home
 	if on_title or not is_instance_valid(player):
 		return
 	Game.hp = float(Game.derived()["max_hp"])
@@ -757,7 +799,265 @@ func on_banner_beaten(f: int) -> void:
 	await get_tree().create_timer(2.0, false).timeout
 	if on_title or map == null or not map.is_tower:
 		return
-	_story(Story.BANNER_AFTER[f])
+	await _story(Story.BANNER_AFTER[f])
+	if Story.TRAIL.has(f) and not on_title:
+		await _wait(0.5)
+		await _hooded_scene(f)
+
+
+# ---------------------------------------------------------------- the opening
+
+## True from New Game until the Ashen Banner scene is over (for the bots).
+var opening := false
+## Where the opening wants you to walk (Mira's lantern); ZERO otherwise.
+var opening_walk_target := Vector2.ZERO
+
+
+## The very start: night on the tower road. A voice in the dark, then you
+## wake with no memory while a hooded shape watches; you walk to Mira's
+## lantern and choose a name. Then "One season later..." and the Ashen
+## Banner (_prologue).
+func _cold_open() -> void:
+	opening = true
+	cutscene = true
+	hud.visible = false
+	touch.release_all()
+	touch.visible = false
+	fade.color.a = 1.0
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	var words := _black_caption(Story.COLD_OPEN_VOICE)
+	await _wait(2.6)
+	if on_title or not is_instance_valid(player):
+		opening = false
+		return
+	# The tower road at night: dark, with Mira's lantern in the distance.
+	var night := CanvasModulate.new()
+	night.color = Color(0.28, 0.32, 0.56)
+	map.add_child(night)
+	var wake := Vector2(110.0, 470.0)
+	player.position = wake
+	player.rotation = PI * 0.5
+	player.camera.reset_smoothing()
+	var own := PointLight2D.new()
+	own.texture = StoryProps.glow_texture()
+	own.texture_scale = 1.6
+	own.color = Color(0.62, 0.64, 1.0)
+	own.energy = 0.6
+	player.add_child(own)
+	var lamp := Vector2(470.0, 470.0)
+	var mira := _find_npc("elder")
+	var mira_home := mira.position if mira != null else Vector2.ZERO
+	if mira != null:
+		mira.position = lamp
+	var lantern := StoryProps.Lantern.new()
+	lantern.position = lamp + Vector2(15.0, -6.0)
+	map.entities.add_child(lantern)
+	var hood := HoodedWatcher.new()
+	hood.line = ""
+	hood.stay = 60.0
+	hood.position = wake + Vector2(-64.0, -46.0)
+	map.entities.add_child(hood)
+	_drop_caption(words)
+	await _fade_to(0.0)
+	await _wait(1.2)
+	player.rotation = 0.0
+	await _wait(0.6)
+	# You walk to the light; behind you, the hooded shape is gone.
+	hud.visible = true
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	cutscene = false
+	touch.visible = Game.use_touch and not Game.pad_active
+	Game.toast.emit("Walk towards the light.", Color(1.0, 0.85, 0.55))
+	opening_walk_target = lamp + Vector2(-44.0, 0.0)
+	var t := 0.0
+	while t < 45.0:
+		await get_tree().physics_frame
+		if on_title or not is_instance_valid(player):
+			opening = false
+			opening_walk_target = Vector2.ZERO
+			return
+		var dt := get_physics_process_delta_time()
+		t += dt
+		# Tests with no one at the controls: walk over by itself.
+		if testing and t > 4.0:
+			player.global_position = player.global_position.move_toward(lamp, 320.0 * dt)
+		if is_instance_valid(hood) and player.global_position.distance_to(wake) > 150.0:
+			hood.vanish()
+		if player.global_position.distance_to(lamp) < 84.0:
+			break
+	opening_walk_target = Vector2.ZERO
+	if is_instance_valid(hood):
+		hood.vanish()
+	cutscene = true
+	hud.visible = false
+	touch.release_all()
+	touch.visible = false
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	await _story(Story.COLD_OPEN_MIRA)
+	if on_title:
+		opening = false
+		return
+	get_tree().paused = true
+	Game.hero_name = await dialog.ask("Elder Mira", Story.NAME_ASK, "Your name", "That's my name", "Ash")
+	CrashTrail.note("name chosen")
+	await _story(Story.COLD_OPEN_NAMED)
+	if on_title or not is_instance_valid(player):
+		opening = false
+		return
+	# One season later: a sunny day in Tansybrook.
+	await _fade_to(1.0)
+	night.queue_free()
+	lantern.queue_free()
+	own.queue_free()
+	if mira != null and is_instance_valid(mira):
+		mira.position = mira_home
+	player.position = map.get_spawn("start")
+	player.camera.reset_smoothing()
+	words = _black_caption(Story.SEASON_LATER)
+	await _wait(2.6)
+	_drop_caption(words)
+	await _fade_to(0.0)
+	hud.visible = true
+	await _prologue()
+	opening = false
+
+
+## Words in the middle of the (black) screen.
+func _black_caption(text: String) -> Label:
+	var l := Ui.label(text, 28, Color(0.86, 0.86, 0.96))
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.modulate.a = 0.0
+	fade.add_child(l)
+	create_tween().tween_property(l, "modulate:a", 1.0, 0.9)
+	return l
+
+
+func _drop_caption(l: Label) -> void:
+	if l == null or not is_instance_valid(l):
+		return
+	var tw := create_tween()
+	tw.tween_property(l, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(l.queue_free)
+
+
+# ---------------------------------------------------------------- the hooded trail
+
+## On floors 11-49 (not the Banner's or 15): the chance he's standing in the
+## distance when you arrive. He fades away if you walk towards him.
+const SIGHTING_CHANCE := 0.12
+
+
+## Floors 10 and 40, after the Banner (Story.TRAIL): black bars, the camera
+## turns to him at the far side of the room, a few words, and he's gone.
+## Once per save; a tap skips it.
+func _hooded_scene(f: int) -> void:
+	var key := "trail_%d" % f
+	if not _story_on() or Game.story.has(key) or not Story.TRAIL.has(f):
+		return
+	if on_title or map == null or not map.is_tower or not is_instance_valid(player):
+		return
+	Game.story[key] = true
+	var w := HoodedWatcher.new()
+	w.line = ""
+	w.stay = 60.0
+	w.position = _far_spot(270.0)
+	if not Fx.add_entity(w):
+		return
+	CrashTrail.note("hooded scene %d" % f)
+	cutscene = true
+	hud.visible = false
+	touch.release_all()
+	touch.visible = false
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	var lines: Array = (Story.TRAIL[f] as Array).duplicate(true)
+	if f == 40:
+		lines.append(["???", Story.habit_line()])
+	await _wait(0.7)
+	var c := Cinema.new()
+	add_child(c)
+	await c.run(player, w.global_position, lines)
+	if is_instance_valid(w):
+		w.vanish()
+	if is_instance_valid(player):
+		player.process_mode = Node.PROCESS_MODE_INHERIT
+	cutscene = false
+	hud.visible = true
+	touch.visible = Game.use_touch and not Game.pad_active and not get_tree().paused
+	Game.save_game()
+
+
+## Floor 15: the first time a monster gets close to you, he cuts it down
+## from behind and is gone again (no bars: the fight goes on).
+func _rescue_watch() -> void:
+	if Game.story.has("trail_15"):
+		return
+	var here := map
+	var t := 0.0
+	while t < 240.0:
+		await get_tree().create_timer(0.2, false).timeout
+		t += 0.2
+		if on_title or map != here or not is_instance_valid(player) or here.cleared:
+			return
+		if cutscene or dialog.is_open or menu.is_open:
+			continue
+		for n in get_tree().get_nodes_in_group("enemies"):
+			var m := n as Monster
+			if m == null or m.is_dead:
+				continue
+			if m.global_position.distance_to(player.global_position) < 85.0:
+				await _hooded_rescue(m)
+				return
+
+
+func _hooded_rescue(m: Monster) -> void:
+	Game.story["trail_15"] = true
+	CrashTrail.note("hooded rescue")
+	var dir := (m.global_position - player.global_position).normalized()
+	var w := HoodedWatcher.new()
+	w.line = ""
+	w.stay = 3.6
+	w.position = m.global_position + dir * 36.0
+	if not Fx.add_entity(w):
+		return
+	Fx.slowmo(1.0)
+	await get_tree().create_timer(0.35, false).timeout
+	if is_instance_valid(m) and not m.is_dead:
+		Fx.burst(m.global_position, Color(0.62, 0.42, 1.0), 46.0, 0.4)
+		Sfx.play("magic")
+		m.hp = 0.0
+		m.die()
+	var c := Cinema.new()
+	c.bars = false
+	add_child(c)
+	await c.run(player, w.global_position, Story.TRAIL[15])
+	if is_instance_valid(w):
+		w.vanish()
+
+
+## A silent sighting: he stands in the distance, and fades if you come close.
+func _sighting() -> void:
+	await get_tree().create_timer(1.5, false).timeout
+	if on_title or map == null or not map.is_tower or not is_instance_valid(player) or cutscene:
+		return
+	var w := HoodedWatcher.new()
+	w.line = ""
+	w.stay = 7.0
+	w.vanish_near = 210.0
+	w.position = _far_spot(330.0)
+	Fx.add_entity(w)
+
+
+## A spot about [param dist] away from you, towards the middle of the room.
+func _far_spot(dist: float) -> Vector2:
+	var p: Vector2 = player.global_position
+	var b: Rect2 = map.bounds.grow(-70.0)
+	var dir := b.get_center() - p
+	if dir.length() < 40.0:
+		dir = Vector2.RIGHT
+	var spot := p + dir.normalized() * dist
+	return Vector2(clampf(spot.x, b.position.x, b.end.x), clampf(spot.y, b.position.y, b.end.y))
 
 
 ## Floor 50, the first time you clear it: Corvin's farewell, then a hooded
@@ -2928,6 +3228,101 @@ func _smoke_deep_hazards() -> void:
 
 ## Accessibility: screen shake off, bigger text, colour-blind-safe warnings,
 ## and the touch layout (left-handed, moved and resized buttons).
+## The new opening's pieces and the hooded figure's trail in the tower.
+func _smoke_trail() -> void:
+	var was := story_in_tests
+	story_in_tests = true
+	get_tree().paused = false
+	var name_ok := Story.named("Hi %s!") == "Hi %s!" % Game.hero()
+	var journal_was: Dictionary = Game.journal.duplicate(true)
+	Game.journal = {"fight": 420.0, "actions": 120.0, "rolls": 66.0}
+	var habit_ok := Story.habit_line() == str(Story.HABITS["rolls"])
+	Game.journal = {}
+	var habit_none := Story.habit_line() == Story.HABIT_NONE
+	Game.journal = journal_was
+	# Typing a name, and leaving it empty.
+	_smoke_ask()
+	await _wait(0.2)
+	dialog.entry.text = "Tess"
+	dialog.close()
+	await _wait(0.1)
+	var ask_ok := _smoke_name == "Tess"
+	_smoke_ask()
+	await _wait(0.2)
+	dialog.close()
+	await _wait(0.1)
+	var fallback_ok := _smoke_name == "Ash" and not dialog.entry.visible
+	get_tree().paused = false
+	if map == null or not map.is_tower:
+		Game.tower_floor = 12
+		await change_map("tower", "start")
+	# The opening's props, night and captions.
+	var at: Vector2 = player.global_position
+	var cart := StoryProps.Cart.new()
+	cart.position = at + Vector2(70.0, 0.0)
+	map.entities.add_child(cart)
+	cart.tip()
+	var lantern := StoryProps.Lantern.new()
+	lantern.position = at + Vector2(-70.0, 0.0)
+	map.entities.add_child(lantern)
+	var glow := StoryProps.Glow.new()
+	glow.position = at
+	map.entities.add_child(glow)
+	var night := CanvasModulate.new()
+	night.color = Color(0.28, 0.32, 0.56)
+	map.add_child(night)
+	var cap := _black_caption(Story.COLD_OPEN_VOICE)
+	await _wait(0.6)
+	_drop_caption(cap)
+	cart.queue_free()
+	lantern.queue_free()
+	night.queue_free()
+	await _wait(1.4)
+	var props_ok := not is_instance_valid(glow) and not is_instance_valid(cap)
+	# Floor 10's scene, skipped with a tap.
+	Game.story.erase("trail_10")
+	_hooded_scene(10)
+	await _wait(0.95)
+	var cine := _find_cinema()
+	var shown := cutscene and cine != null
+	if cine != null:
+		cine.skipped = true
+	var t := 0.0
+	while cutscene and t < 6.0:
+		await _wait(0.1)
+		t += 0.1
+	var scene_ok := shown and not cutscene and Game.story.has("trail_10") and player.process_mode == Node.PROCESS_MODE_INHERIT and _find_cinema() == null and hud.visible
+	# Floor 15's rescue: the nearest monster is cut down.
+	var rescue_ok := true
+	var target: Monster = null
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var m := n as Monster
+		if m != null and not m.is_dead:
+			target = m
+			break
+	if target != null:
+		Game.story.erase("trail_15")
+		target.global_position = player.global_position + Vector2(50.0, 0.0)
+		await _hooded_rescue(target)
+		rescue_ok = (not is_instance_valid(target) or target.is_dead) and Game.story.has("trail_15") and _find_cinema() == null
+	print("SMOKE: story name %s, ask %s, fallback %s, habit %s/%s, props %s, scene %s, rescue %s" % [name_ok, ask_ok, fallback_ok, habit_ok, habit_none, props_ok, scene_ok, rescue_ok])
+	story_in_tests = was
+
+
+var _smoke_name := ""
+
+
+func _smoke_ask() -> void:
+	_smoke_name = await dialog.ask("Elder Mira", Story.NAME_ASK, "Your name", "That's my name", "Ash")
+
+
+func _find_cinema() -> Cinema:
+	for c in get_children():
+		if c is Cinema:
+			return c as Cinema
+	return null
+
+
 func _smoke_access() -> void:
 	Settings.screen_shake = false
 	Fx.shake_strength = 0.0
@@ -3758,7 +4153,7 @@ func _smoke_story() -> void:
 	Game.delete_save()
 	Game.new_game()
 	await change_map("town", "start")
-	var pages := await _smoke_pages("Guild Master Lio", 40.0)
+	var pages := await _smoke_pages("Guild Master Lio", 75.0)
 	var actors := 0
 	for n in map.entities.get_children():
 		if n is Rival:
@@ -4501,6 +4896,7 @@ func _smoke_test() -> void:
 	await _smoke_hazards()
 	await _smoke_deep_hazards()
 	await _smoke_access()
+	await _smoke_trail()
 	await _smoke_perfect()
 	_smoke_full_updates()
 	print("SMOKE TEST OK")

@@ -1,0 +1,91 @@
+name: Story preview video
+
+# Records the story preview (JourneyVideo.preview_story): the opening from
+# New Game, then the hooded figure's scenes on tower floors 10, 15, 30, 40
+# and 50. Godot's Movie Maker on a software GPU. The video goes to the
+# "story-preview" branch (replaced every run). Pushing to "video/story-dry"
+# only plays it fast with no filming, to catch problems first.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["video/story", "video/story-dry"]
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          BASE=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          wget -q "$BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: The full game
+        run: |
+          sed -i 's/^const FULL := false/const FULL := true/' scripts/core/edition.gd
+          grep -q "^const FULL := true" scripts/core/edition.gd
+
+      - name: Import project
+        run: ./godot --headless --import || true
+
+      - name: Dry run
+        if: github.ref_name == 'video/story-dry'
+        run: |
+          timeout 1800 ./godot --headless --path . --fixed-fps 30 -- --story-preview > rec.log 2>&1 || true
+          grep -E "SCRIPT ERROR|Parse Error|ERROR:" rec.log | sort | uniq -c | head -30 || true
+          grep -E "JOURNEY|SMOKE|dialog:|choice:" rec.log | head -150 || true
+          grep -q "JOURNEY DONE" rec.log || { echo "::error::The preview did not finish."; tail -60 rec.log; exit 1; }
+
+      - name: Install a virtual screen and ffmpeg
+        if: github.ref_name != 'video/story-dry'
+        run: |
+          sudo apt-get update -qq > /dev/null
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg > /dev/null
+
+      - name: Record
+        if: github.ref_name != 'video/story-dry'
+        run: |
+          timeout 5400 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 \
+            --resolution 1280x720 --write-movie "$GITHUB_WORKSPACE/story.avi" --fixed-fps 30 \
+            -- --story-preview > rec.log 2>&1 || true
+          grep -E "SCRIPT ERROR|Parse Error|ERROR:" rec.log | sort | uniq -c | head -30 || true
+          grep -E "JOURNEY" rec.log | head -100 || true
+          grep -q "JOURNEY DONE" rec.log || echo "::warning::The preview did not finish."
+          ls -la story.avi
+
+      - name: Make the video
+        if: github.ref_name != 'video/story-dry'
+        run: |
+          mkdir -p out
+          OUT="out/thistlewake_story_preview.mp4"
+          for CRF in 26 29 32 35; do
+            ffmpeg -y -loglevel error -i story.avi -c:v libx264 -preset veryfast -crf $CRF -pix_fmt yuv420p \
+              -c:a aac -b:a 96k -movflags +faststart "$OUT"
+            SIZE=$(stat -c %s "$OUT")
+            echo "crf $CRF: $SIZE bytes"
+            [ "$SIZE" -lt 95000000 ] && break
+          done
+          ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT"
+          cp rec.log out/story_preview.log
+
+      - name: Save to the story-preview branch
+        if: github.ref_name != 'video/story-dry'
+        run: |
+          cd out
+          git init -q -b story-preview
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Story preview from ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" story-preview

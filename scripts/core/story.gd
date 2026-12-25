@@ -1,21 +1,42 @@
 class_name Story
 ## The demo's story, kept in one place so it's easy to edit.
 ## A page is [speaker, text, button]. The button is optional ("Next").
+## "%s" in a page is your name (Game.hero()), filled in by named().
+
+## The night you wake on the tower road with no memory (Main._cold_open).
+## The first words, on a black screen:
+const COLD_OPEN_VOICE := "...Again."
+## Mira finds you; the second page asks your name.
+const COLD_OPEN_MIRA := [
+	["Elder Mira", "Easy now. You're safe. I found you lying on the tower road, cold as stone.\n\nWhat's your name?", "I... don't know."],
+]
+const NAME_ASK := "Then choose one. A name is a good place to start."
+const COLD_OPEN_NAMED := [
+	["Elder Mira", "%s. That's a good name.\n\nCome on, %s. Let's get you somewhere warm.", "Okay"],
+]
+const SEASON_LATER := "One season later..."
 
 ## The opening scene: the Ashen Banner walks through Tansybrook on its way to
-## the Nether Tower. Main plays these around the Banner walking in, Wren's
-## spell knocking you down, and the Banner leaving.
+## the Nether Tower. Main plays these around the Banner walking in, Garrick
+## kicking over Pim's cart, Wren's spell knocking you down (and the tower's
+## light flickering around you), and the Banner leaving.
 const PROLOGUE_ARRIVE := [
-	["Garrick", "Out of the way, farmhand. The Ashen Banner is passing through.", "The what?"],
-	["Marshal Corvin", "The Ashen Banner. We climb the Nether Tower, floor by floor, and nobody has ever climbed it higher.\n\nAnd you're standing in our road.", "Then walk around me."],
+	["Garrick", "Out of the way, merchant. The Ashen Banner is passing through.", "Hey!"],
+]
+const PROLOGUE_CART := [
+	["Pim the Merchant", "My potions! A whole week of brewing...", "Pick that up."],
+	["Marshal Corvin", "The Ashen Banner climbs the Nether Tower, farmhand. Nobody has ever climbed it higher.\n\nWe don't stop for carts. Or for farmhands.", "You do today."],
 ]
 const PROLOGUE_KNOCKED := [
-	["Wren", "...That was barely a spark. Is this what Tansybrook calls an adventurer?", "Ugh..."],
-	["Ilse", "Wren, that's enough. They're a beginner. Everyone starts somewhere."],
-	["Marshal Corvin", "Then let them start. If you want a rematch, climb the tower.\n\nWe'll be waiting further up.", "I'll be there."],
+	["Wren", "...That should have knocked them out cold.", "Ugh..."],
+	["Ilse", "Corvin. Did you see that light?"],
+	["Marshal Corvin", "...Have we met before, farmhand?", "I don't remember."],
+	["Marshal Corvin", "The tower has noticed you. It does that, now and then.\n\nClimb, then. If the tower is right about you, we'll meet further up. If it's wrong, the tower will finish what Wren started.", "I'll be there."],
 ]
 const PROLOGUE_MIRA := [
-	["Elder Mira", "Are you hurt? That was the Ashen Banner, the strongest party in the realm. They've gone into the Nether Tower.\n\nVex only lets people into the tower once they've proven themselves. Start small: Guild Master Lio will help you choose a job. Then come and see me.", "Okay"],
+	["Elder Mira", "%s! Are you hurt? Pim is fine, thanks to you. That was the Ashen Banner, the strongest party in the realm.", "That light..."],
+	["Elder Mira", "I saw it too. The same light was on you the night I found you on the tower road.\n\nThey say whoever reaches the top of the Nether Tower may ask it for one wish. Anything at all.", "Even who I am?"],
+	["Elder Mira", "Even that. But Vex only lets people into the tower once they've proven themselves. Start small: Guild Master Lio will help you choose a job. Then come and see me.", "Okay"],
 ]
 
 ## Before each Ashen Banner fight, the first time you reach that floor.
@@ -28,6 +49,7 @@ const BANNER_BEFORE := {
 		["Vey", "So you're the one Garrick keeps grumbling about. I'm Vey.\n\nBlink and you'll miss me. Most people do.", "Fight!"],
 	],
 	30: [
+		["Dorran", "Before we start. You've seen him too, haven't you? The hooded one. He's been on every floor we've climbed.\n\nI don't like things I can't hold a line against."],
 		["Dorran", "I am Dorran. I hold the line for the Banner, and nobody gets past the line.\n\nShow me how hard you can push.", "Fight!"],
 	],
 	40: [
@@ -50,7 +72,7 @@ const BANNER_AFTER := {
 
 ## The end of the demo: beating the Banner on floor 50.
 const FINALE := [
-	["Marshal Corvin", "Fifty floors.\n\nWhen I knocked you down in Tansybrook, I didn't think you'd reach floor five.", "Surprised?"],
+	["Marshal Corvin", "Fifty floors.\n\nWhen Wren knocked you down in Tansybrook, I didn't think you'd reach floor five.", "Surprised?"],
 	["Marshal Corvin", "Pleasantly. Above here, the tower stops playing fair: the monsters grow meaner every floor, and so will we.\n\nI'll be waiting at the very top, floor 200. Don't keep me waiting.", "See you there."],
 ]
 
@@ -58,18 +80,19 @@ const FINALE := [
 ## Right after Corvin leaves floor 50: a hooded figure strikes you down.
 const HOODED := [
 	["???", "Fifty floors... The tower has been watching you, little climber.", "Who's there?"],
-	["???", "The tower keeps what it takes. Let's see if it wants to keep you.", "..."],
+	["???", "You want to know who you are? Ask the tower what it keeps.", "What it keeps?"],
+	["???", "The tower keeps what it takes. Let's see if it wants to keep you.\n\nGoodnight, %s. I chose that name too.", "..."],
 ]
 
 ## You wake in Tansybrook: what rebirth means from now on (no numbers).
 const MARKED := [
-	["Marked by the tower", "You wake in the middle of Tansybrook with everything you carried. Someone struck you down on floor 50, but the tower would not let you die.\n\nFrom now on, if you fall above floor 50, you'll be reborn: you wake here again at level 1. You keep your gear, your cards and card fragments, and a little of your strength from every life. Your gold, items and job levels stay behind.\n\nAbove floor 50 the tower grows harder with every floor. Each life, you'll climb a little further.", "I understand"],
+	["Marked by the tower", "You wake in the middle of Tansybrook with everything you carried. Someone struck you down on floor 50, but the tower would not let you die: the strike left its mark on you.\n\nFrom now on, if you fall above floor 50, you'll be reborn: you wake here again at level 1. You keep your gear, your cards and card fragments, and a little of your strength from every life. Your gold, items and job levels stay behind.\n\nAbove floor 50 the tower grows harder with every floor. Each life, you'll climb a little further.", "I understand"],
 ]
 
 
 ## After a rebirth: where the new life starts and where your ghost waits.
 static func reborn_text(life: int, fell_on: int, start: int) -> String:
-	return "Life %d begins. You fell on floor %d, and the tower brought you back.\n\nYou're level 1 again, with your gear, your cards and fragments, and a little more strength than last time. Your gold, items and job levels stayed behind.\n\nYour climb starts again from floor %d. Your past self is waiting on floor %d." % [life, fell_on, start, fell_on]
+	return "Life %d begins. You fell on floor %d, and the tower brought you back.\n\nYou're level 1 again, with your gear, your cards and fragments, and a little more strength than last time. The tower kept your gold, your items, your job levels and a little more of your memory.\n\nYour climb starts again from floor %d. Your past self is waiting on floor %d." % [life, fell_on, start, fell_on]
 
 
 ## The hooded figure's journal: a torn page drops each time your total
@@ -78,7 +101,7 @@ static func reborn_text(life: int, fell_on: int, start: int) -> String:
 ## so until the last one.
 const PAGE_EVERY := 100
 const PAGES := [
-	"They tell you the tower keeps what it takes. Nobody tells you it keeps count.\n\nI fell on floor 97 and woke in the middle of Tansybrook, with my sword, my cards and empty pockets. Elder Mira didn't recognise the look on my face. I didn't either.\n\nI'm writing this down because I think I'll need to remember it. Something tells me I'll be doing this again.",
+	"They tell you the tower keeps what it takes. Nobody tells you it keeps count.\n\nI fell on floor 97 and woke in the middle of Tansybrook, with my sword, my cards and empty pockets. Elder Mira didn't recognise the look on my face. I didn't either.\n\nI still don't remember anything from before the night she found me on the tower road.\n\nI'm writing this down because I think I'll need to remember it. Something tells me I'll be doing this again.",
 	"I met myself today, on floor 97.\n\nHe fought the way I did a life ago: too greedy with potions, always chasing the healer. I knew every move before he made it. It still took me two tries. When he fell, he looked relieved.\n\nI'm starting to think the tower keeps us so we can practise on ourselves.",
 	"Ilse stopped me on floor 60, before the fight. \"You again,\" she said. Not \"the farmhand\". Not \"Corvin said you'd come\". You again.\n\nI've never met her on floor 60. Not in this life, anyway.\n\nI asked Garrick how long they've been climbing. He laughed and said, \"Since before your grandmother was born, farmhand.\" I don't think he was joking.",
 	"Corvin let me sit by his fire tonight. He doesn't sleep. I don't think he can.\n\nHe told me the tower once offered him a deal: stay at the top and never fall again. He took it, and he hasn't left floor 200 since. \"It will offer you something too,\" he said. \"When it does, ask what it keeps.\"\n\nI didn't tell him I'd heard those words before. From a hooded stranger, on floor 50, the day I first died.",
@@ -92,6 +115,45 @@ const PAGES := [
 
 
 ## Elder Mira, once the King Mochi quest is done. Follows your climb.
+## The hooded figure in the tower before floor 50 (Main._hooded_scene), the
+## first time you reach each floor. A line is [speaker, text].
+const TRAIL := {
+	10: [["???", "At last... you came."]],
+	15: [["???", "Not yet. Not by these."]],
+	40: [["???", "You don't know who you are."], ["???", "I do."]],
+}
+## Floor 40's last line: the habit he has noticed most (see Journal.scores).
+const HABITS := {
+	"rolls": "You still roll away when you're scared.",
+	"potions": "Always reaching for a potion. You haven't changed.",
+	"far": "Always keeping your distance. Still afraid to get close.",
+	"close": "Always rushing in. You never learned to wait.",
+	"area": "You still love hitting a crowd.",
+	"element": "Always the same element, little climber.",
+}
+const HABIT_NONE := "You fight the way I did."
+## Shown when you skip one of his scenes.
+const SKIP_HINT := "Tap to skip"
+
+
+## [param text] with your name in place of each "%s".
+static func named(text: String) -> String:
+	return text.replace("%s", Game.hero())
+
+
+## Floor 40: the line about your habit (no numbers).
+static func habit_line() -> String:
+	var sc := Journal.scores()
+	var best := ""
+	var top := 0.0
+	for k in sc:
+		var v := float(sc[k])
+		if HABITS.has(str(k)) and v > top:
+			top = v
+			best = str(k)
+	return str(HABITS[best]) if best != "" else HABIT_NONE
+
+
 static func mira_line() -> String:
 	var best := Game.tower_best
 	if Game.finale_seen:
