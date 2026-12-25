@@ -1127,7 +1127,9 @@ func floor_50_story() -> void:
 	var hood := HoodedWatcher.new()
 	hood.line = ""
 	hood.stay = 120.0
-	hood.position = player.global_position + Vector2(170.0, 120.0)
+	# Beside the talk window, and fading in while it holds the game still.
+	hood.process_mode = Node.PROCESS_MODE_ALWAYS
+	hood.position = player.global_position + Vector2(400.0, 30.0)
 	Fx.add_entity(hood)
 	await _story(Story.HOODED)
 	if on_title or not is_instance_valid(player):
