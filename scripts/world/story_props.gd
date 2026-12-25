@@ -78,6 +78,38 @@ class Lantern:
 		draw_rect(Rect2(-3.5, -6.5, 7.0, 9.0), Color(1.0, 0.85 + 0.1 * sin(age * 9.0), 0.45))
 
 
+## A violet shield flaring up around you: the tower catching part of a
+## spell (Wren's, from your left, in the opening).
+class Shield:
+	extends Node2D
+
+	const LIFE := 0.75
+	var age := 0.0
+
+	func _ready() -> void:
+		z_index = 4
+
+	func _process(delta: float) -> void:
+		age += delta
+		if age >= LIFE:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var t := age / LIFE
+		var a := 1.0 - t
+		var c := Vector2(0.0, -8.0)
+		var r := 26.0 + 7.0 * t
+		DrawUtil.ellipse(self, c, r, r * 0.95, Color(0.62, 0.42, 1.0, 0.3 * a))
+		draw_arc(c, r, 0.0, TAU, 48, Color(0.86, 0.74, 1.0, a), 3.0, true)
+		# Cracks where the spell struck.
+		for i in 5:
+			var ang := PI * 0.8 + float(i) * 0.16
+			var d := Vector2(cos(ang), sin(ang))
+			draw_line(c + d * r, c + d * (r - 8.0 - 3.0 * float(i % 2)), Color(1.0, 0.95, 1.0, a), 2.0, true)
+
+
 ## The tower's violet light, flickering around you for a moment.
 class Glow:
 	extends Node2D

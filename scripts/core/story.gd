@@ -28,10 +28,11 @@ const PROLOGUE_CART := [
 	["Marshal Corvin", "The Ashen Banner climbs the Nether Tower, farmhand. Nobody has ever climbed it higher.\n\nWe don't stop for carts. Or for farmhands.", "You do today."],
 ]
 const PROLOGUE_KNOCKED := [
-	["Wren", "...That should have knocked them out cold.", "Ugh..."],
-	["Ilse", "Corvin. Did you see that light?"],
+	["Wren", "...That should have knocked them out cold. Something caught my spell.", "Ugh..."],
+	["Ilse", "Corvin. That light. It's the tower's."],
 	["Marshal Corvin", "...Have we met before, farmhand?", "I don't remember."],
-	["Marshal Corvin", "The tower has noticed you. It does that, now and then.\n\nClimb, then. If the tower is right about you, we'll meet further up. If it's wrong, the tower will finish what Wren started.", "I'll be there."],
+	["Marshal Corvin", "The tower knows you. It only does that with climbers it has met before.", "I've never been inside."],
+	["Marshal Corvin", "Then climb, and find out why it remembers you.", "I'll be there."],
 ]
 const PROLOGUE_MIRA := [
 	["Elder Mira", "%s! Are you hurt? Pim is fine, thanks to you. That was the Ashen Banner, the strongest party in the realm.", "That light..."],
@@ -46,6 +47,7 @@ const BANNER_BEFORE := {
 		["Ilse", "Don't worry. If you fall, I'll patch you up afterwards. After we win, of course.", "Fight!"],
 	],
 	20: [
+		["Garrick", "Funny. I could swear we've done this before.", "Done what?"],
 		["Vey", "So you're the one Garrick keeps grumbling about. I'm Vey.\n\nBlink and you'll miss me. Most people do.", "Fight!"],
 	],
 	30: [
@@ -67,7 +69,10 @@ const BANNER_AFTER := {
 	10: [["Ilse", "...You've improved. A lot. Corvin will want to hear about this."]],
 	20: [["Vey", "Fast. Not fast enough to catch Corvin, though. Nobody is."]],
 	30: [["Dorran", "The line broke. That hasn't happened in a long time.\n\nClimb on. You've earned it."]],
-	40: [["Wren", "Fine. You've earned a little respect. A very little."]],
+	40: [
+		["Wren", "Fine. You've earned a little respect. A very little."],
+		["Ilse", "Be careful up there. The tower keeps more than it gives back."],
+	],
 }
 
 ## The end of the demo: beating the Banner on floor 50.
@@ -92,7 +97,7 @@ const MARKED := [
 
 ## After a rebirth: where the new life starts and where your ghost waits.
 static func reborn_text(life: int, fell_on: int, start: int) -> String:
-	return "Life %d begins. You fell on floor %d, and the tower brought you back.\n\nYou're level 1 again, with your gear, your cards and fragments, and a little more strength than last time. The tower kept your gold, your items, your job levels and a little more of your memory.\n\nYour climb starts again from floor %d. Your past self is waiting on floor %d." % [life, fell_on, start, fell_on]
+	return "Life %d begins. You fell on floor %d, and the tower brought you back.\n\nYou're level 1 again, with your gear, your cards and fragments, and a little more strength than last time. The tower kept your gold, your items and what you'd learned: your job levels. Who you are is still yours... for now.\n\nYour climb starts again from floor %d. Your past self is waiting on floor %d." % [life, fell_on, start, fell_on]
 
 
 ## The hooded figure's journal: a torn page drops each time your total
@@ -122,6 +127,35 @@ const TRAIL := {
 	15: [["???", "Not yet. Not by these."]],
 	40: [["???", "You don't know who you are."], ["???", "I do."]],
 }
+## Little things the tower takes as your lives add up: you start to forget.
+## Life -> [who you're talking to (an NPC id), pages]; once each.
+const SLIPS := {
+	2: ["elder", [
+		["Elder Mira", "Welcome back. How are you feeling?", "Fine, Elder Mira."],
+		["Elder Mira", "\"Elder\" again? You'd started calling me just Mira.\n\nNever mind. The tower takes things, they say. Little things first.", "..."],
+	]],
+	10: ["merchant", [
+		["Pim the Merchant", "Look, the old cart's still rolling! Thanks to you.", "To me?"],
+		["Pim the Merchant", "Don't you remember? You helped me fix it, the day the Banner knocked it over.", "...No."],
+	]],
+	25: ["elder", [
+		["Elder Mira", "Welcome back, %s.", "...Who?"],
+		["Elder Mira", "%s. Your name, dear. You chose it yourself, the night I found you on the tower road.", "...Of course."],
+	]],
+}
+
+
+## The memory slip due when you talk to [param who]: [life, pages], or [].
+static func slip_for(who: String) -> Array:
+	var life := Game.rebirths + 1
+	for k in SLIPS:
+		var at := int(k)
+		var slip: Array = SLIPS[k]
+		if str(slip[0]) == who and life >= at and not Game.story.has("slip_%d" % at):
+			return [at, slip[1]]
+	return []
+
+
 ## Floor 40's last line: the habit he has noticed most (see Journal.scores).
 const HABITS := {
 	"rolls": "You still roll away when you're scared.",

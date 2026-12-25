@@ -743,8 +743,13 @@ func _prologue(fade_in: bool = false) -> void:
 		return
 	Sfx.play("magic")
 	Fx.burst(player.global_position + Vector2(0.0, -10.0), Color(1.0, 0.5, 0.2), 70.0, 0.6)
+	# The tower's shield catches part of it...
+	var shield := StoryProps.Shield.new()
+	shield.position = player.position
+	map.entities.add_child(shield)
 	Fx.shake(14.0)
 	await _wait(0.25)
+	# ...but not all of it.
 	Sfx.play("down")
 	_fall(player, true)
 	Game.hp = 1.0
@@ -1623,6 +1628,8 @@ func _talk_elder(npc: Npc) -> void:
 		open_dialog("Elder Mira", "You did it! The King Mochi is napping again and our gardens are safe.\n\nTake this: 200 gold and 3 Red Potions. Tansybrook is proud of you.", [{"text": "Thank you!"}])
 		return
 	if Game.quest_done:
+		if await _play_slip("elder"):
+			return
 		open_dialog("Elder Mira", Story.mira_line(), [{"text": "Bye"}])
 		return
 	var body := "Welcome, young %s. The King Mochi has woken in the Grove east of Mochi Meadow, and his children are squashing our gardens.\n\nGrow strong in the Meadow, then defeat the King. Level 6 is wise, and Brann by the fountain is looking for work. Guild Master Lio can teach you other jobs.\n\nBeat the King, and Vex will let you into the Nether Tower, after the Ashen Banner." % Game.job_name()
@@ -1637,11 +1644,28 @@ func _explain_cards() -> void:
 	open_dialog("Elder Mira", "Every monster you defeat leaves a fragment of its card. Collect 20 and craft the card in your menu (Album tab).\n\nInsert a card into your weapon or armor in the Bag tab: tap the card, then Insert. Try the Fire Mochi Card: it makes your sword Fire, and Fire beats Earth monsters like the King!", [{"text": "Got it"}])
 
 
+## A memory slipping (Story.SLIPS), if one is due with [param who]. True if
+## one played.
+func _play_slip(who: String) -> bool:
+	if not _story_on():
+		return false
+	var slip := Story.slip_for(who)
+	if slip.is_empty():
+		return false
+	Game.story["slip_%d" % int(slip[0])] = true
+	await _story(slip[1])
+	Game.save_game()
+	return true
+
+
 func _explain_combat() -> void:
 	open_dialog("Elder Mira", "Watch the ground. Red circles and lines show where an attack will land. Roll through them: while rolling, nothing can touch you.\n\nSpend your stat points in the menu. STR hits harder, VIT keeps you standing, AGI makes you quick.", [{"text": "Got it"}])
 
 
 func _talk_merchant() -> void:
+	await _play_slip("merchant")
+	if dialog.is_open:
+		return
 	var goo := Game.item_count("mochi_goo")
 	var options: Array = []
 	options.append({"text": "Buy Red Potion (25 g)", "action": _buy.bind("red_potion", 1, 25), "disabled": Game.gold < 25})
@@ -3407,6 +3431,30 @@ func _smoke_trail() -> void:
 		target.global_position = player.global_position + Vector2(50.0, 0.0)
 		await _hooded_rescue(target)
 		rescue_ok = (not is_instance_valid(target) or target.is_dead) and Game.story.has("trail_15") and _find_cinema() == null
+	# Memory slips: which one is due, by life and by who you talk to.
+	var reb_was := Game.rebirths
+	var story_was: Dictionary = Game.story.duplicate(true)
+	for k in ["slip_2", "slip_10", "slip_25"]:
+		Game.story.erase(k)
+	Game.rebirths = 0
+	var none_yet := Story.slip_for("elder").is_empty() and Story.slip_for("merchant").is_empty()
+	Game.rebirths = 1
+	var s2 := Story.slip_for("elder")
+	var pim_early := Story.slip_for("merchant").is_empty()
+	Game.rebirths = 29
+	var first_owed := not s2.is_empty() and int(Story.slip_for("elder")[0]) == 2
+	Game.story["slip_2"] = true
+	var s25 := Story.slip_for("elder")
+	var s10 := Story.slip_for("merchant")
+	var slips_ok := none_yet and not s2.is_empty() and int(s2[0]) == 2 and pim_early and first_owed and not s25.is_empty() and int(s25[0]) == 25 and not s10.is_empty() and int(s10[0]) == 10
+	Game.rebirths = reb_was
+	Game.story = story_was
+	var shield := StoryProps.Shield.new()
+	shield.position = player.global_position
+	map.entities.add_child(shield)
+	await _wait(StoryProps.Shield.LIFE + 0.3)
+	var shield_ok := not is_instance_valid(shield)
+	print("SMOKE: story slips %s, shield %s" % [slips_ok, shield_ok])
 	if map != here:
 		print("SMOKE: story trail left floor 12 early, map ", map.map_id if map != null else "?")
 	print("SMOKE: story name %s, ask %s, fallback %s, habit %s/%s, props %s, scene %s, rescue %s" % [name_ok, ask_ok, fallback_ok, habit_ok, habit_none, props_ok, scene_ok, rescue_ok])
