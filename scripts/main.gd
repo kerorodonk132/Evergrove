@@ -1024,6 +1024,9 @@ func _hooded_scene(f: int) -> void:
 func _rescue_watch() -> void:
 	if Game.story.has("trail_15"):
 		return
+	CrashTrail.note("rescue watch on floor %d" % map.tower_floor)
+	if testing:
+		print("JOURNEY rescue watch starts on floor %d" % map.tower_floor)
 	var here := map
 	var t := 0.0
 	while t < 240.0:
