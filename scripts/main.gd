@@ -832,7 +832,7 @@ func _cold_open() -> void:
 		return
 	# The tower road at night: dark, with Mira's lantern in the distance.
 	var night := CanvasModulate.new()
-	night.color = Color(0.28, 0.32, 0.56)
+	night.color = Color(0.2, 0.23, 0.42)
 	map.add_child(night)
 	var wake := Vector2(110.0, 470.0)
 	player.position = wake
@@ -840,15 +840,24 @@ func _cold_open() -> void:
 	player.camera.reset_smoothing()
 	var own := PointLight2D.new()
 	own.texture = StoryProps.glow_texture()
-	own.texture_scale = 1.6
+	own.texture_scale = 1.3
 	own.color = Color(0.62, 0.64, 1.0)
-	own.energy = 0.6
+	own.energy = 0.5
 	player.add_child(own)
 	var lamp := Vector2(470.0, 470.0)
 	var mira := _find_npc("elder")
 	var mira_home := mira.position if mira != null else Vector2.ZERO
 	if mira != null:
 		mira.position = lamp
+	# The town is asleep: nobody else about.
+	var asleep: Array = []
+	for n in map.entities.get_children():
+		var ci := n as CanvasItem
+		if ci == null or n == player or n == mira or not ci.visible:
+			continue
+		asleep.append([n, n.process_mode])
+		ci.visible = false
+		n.process_mode = Node.PROCESS_MODE_DISABLED
 	var lantern := StoryProps.Lantern.new()
 	lantern.position = lamp + Vector2(15.0, -6.0)
 	map.entities.add_child(lantern)
@@ -863,11 +872,10 @@ func _cold_open() -> void:
 	player.rotation = 0.0
 	await _wait(0.6)
 	# You walk to the light; behind you, the hooded shape is gone.
-	hud.visible = true
 	player.process_mode = Node.PROCESS_MODE_INHERIT
 	cutscene = false
 	touch.visible = Game.use_touch and not Game.pad_active
-	Game.toast.emit("Walk towards the light.", Color(1.0, 0.85, 0.55))
+	var hint := _hint_caption("Walk towards the light.")
 	opening_walk_target = lamp + Vector2(-44.0, 0.0)
 	var t := 0.0
 	while t < 45.0:
@@ -886,6 +894,7 @@ func _cold_open() -> void:
 		if player.global_position.distance_to(lamp) < 84.0:
 			break
 	opening_walk_target = Vector2.ZERO
+	_drop_caption(hint)
 	if is_instance_valid(hood):
 		hood.vanish()
 	cutscene = true
@@ -911,6 +920,12 @@ func _cold_open() -> void:
 	own.queue_free()
 	if mira != null and is_instance_valid(mira):
 		mira.position = mira_home
+	for a in asleep:
+		var pair: Array = a
+		var node := pair[0] as Node
+		if is_instance_valid(node):
+			(node as CanvasItem).visible = true
+			node.process_mode = pair[1]
 	player.position = map.get_spawn("start")
 	player.camera.reset_smoothing()
 	words = _black_caption(Story.SEASON_LATER)
@@ -931,6 +946,21 @@ func _black_caption(text: String) -> Label:
 	l.modulate.a = 0.0
 	fade.add_child(l)
 	create_tween().tween_property(l, "modulate:a", 1.0, 0.9)
+	return l
+
+
+## A short line low on the screen (the opening's "walk to the light").
+func _hint_caption(text: String) -> Label:
+	var l := Ui.label(text, 22, Color(1.0, 0.88, 0.62))
+	l.anchor_top = 1.0
+	l.anchor_bottom = 1.0
+	l.anchor_right = 1.0
+	l.offset_top = -170.0
+	l.offset_bottom = -130.0
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.modulate.a = 0.0
+	ui_layer.add_child(l)
+	create_tween().tween_property(l, "modulate:a", 1.0, 0.6)
 	return l
 
 
@@ -1009,7 +1039,7 @@ func _rescue_watch() -> void:
 			if m == null or m.is_dead:
 				continue
 			var d := m.global_position.distance_to(player.global_position)
-			if d < 85.0 or (hurt and d < 240.0):
+			if d < 85.0 or (hurt and d < 140.0):
 				await _hooded_rescue(m)
 				return
 
@@ -1020,23 +1050,34 @@ func _hooded_rescue(m: Monster) -> void:
 	var dir := (m.global_position - player.global_position).normalized()
 	var w := HoodedWatcher.new()
 	w.line = ""
-	w.stay = 3.6
+	w.stay = 60.0
 	w.position = m.global_position + dir * 36.0
 	if not Fx.add_entity(w):
 		return
-	Fx.slowmo(1.0)
+	Fx.slowmo(0.8)
 	await get_tree().create_timer(0.35, false).timeout
 	if is_instance_valid(m) and not m.is_dead:
 		Fx.burst(m.global_position, Color(0.62, 0.42, 1.0), 46.0, 0.4)
 		Sfx.play("magic")
 		m.hp = 0.0
 		m.die()
+	await get_tree().create_timer(0.4, false).timeout
+	if on_title or not is_instance_valid(w) or not is_instance_valid(player):
+		return
+	# The fight holds still while he speaks.
+	get_tree().paused = true
+	touch.release_all()
+	touch.visible = false
+	hud.visible = false
 	var c := Cinema.new()
-	c.bars = false
 	add_child(c)
 	await c.run(player, w.global_position, Story.TRAIL[15])
 	if is_instance_valid(w):
 		w.vanish()
+	hud.visible = true
+	if not dialog.is_open and not menu.is_open:
+		get_tree().paused = false
+	touch.visible = Game.use_touch and not Game.pad_active and not get_tree().paused
 
 
 ## A silent sighting: he stands in the distance, and fades if you come close.
@@ -1081,10 +1122,18 @@ func floor_50_story() -> void:
 	await _story(Story.FINALE)
 	if on_title:
 		return
+	var hood := HoodedWatcher.new()
+	hood.line = ""
+	hood.stay = 120.0
+	hood.position = player.global_position + Vector2(170.0, 120.0)
+	Fx.add_entity(hood)
 	await _story(Story.HOODED)
 	if on_title or not is_instance_valid(player):
 		return
-	# The strike: you fall, and wake up in town.
+	# The strike: he's at your side in a blink, you fall, and wake in town.
+	if is_instance_valid(hood):
+		Fx.burst(hood.global_position, Color(0.3, 0.26, 0.4), 40.0, 0.3)
+		hood.position = player.global_position + Vector2(26.0, -4.0)
 	cutscene = true
 	Sfx.play("magic")
 	Fx.burst(player.global_position + Vector2(0.0, -10.0), Color(0.55, 0.3, 0.8), 80.0, 0.7)
@@ -1092,7 +1141,10 @@ func floor_50_story() -> void:
 	Sfx.play("down")
 	player.rotation = PI * 0.5
 	player.process_mode = Node.PROCESS_MODE_DISABLED
-	await _wait(1.4)
+	await _wait(0.9)
+	if is_instance_valid(hood):
+		hood.vanish()
+	await _wait(0.5)
 	if on_title:
 		return
 	var d := Game.derived()
@@ -3326,7 +3378,7 @@ func _smoke_ask() -> void:
 
 func _find_cinema() -> Cinema:
 	for c in get_children():
-		if c is Cinema:
+		if c is Cinema and not (c as Node).is_queued_for_deletion():
 			return c as Cinema
 	return null
 

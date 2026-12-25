@@ -102,7 +102,7 @@ func preview_story() -> void:
 	Game.demo_end_shown = true
 	Game.quest_done = true
 	Game.tutorial_step = 99
-	Game.level = maxi(Game.level, 60)
+	Game.level = maxi(Game.level, 90)
 	Game.hp = float(Game.derived()["max_hp"])
 	# He has seen you roll a lot (floor 40's line).
 	Game.journal = {"fight": 420.0, "actions": 120.0, "rolls": 66.0}
@@ -117,6 +117,9 @@ func preview_story() -> void:
 		if p != null and is_instance_valid(p):
 			p.global_position = p.global_position.move_toward(main.map.bounds.get_center(), 150.0)
 			p.camera.reset_smoothing()
+			Game.hp = float(Game.derived()["max_hp"])
+			p.hp = Game.hp
+			Game.changed.emit()
 		await _wait(0.5)
 		await _until_quiet(1.5, 90.0)
 		if fl == 15:

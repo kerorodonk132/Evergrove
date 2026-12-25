@@ -62,14 +62,14 @@ class Lantern:
 		z_index = 2
 		light = PointLight2D.new()
 		light.texture = StoryProps.glow_texture()
-		light.texture_scale = 3.2
+		light.texture_scale = 1.9
 		light.color = Color(1.0, 0.78, 0.45)
-		light.energy = 1.3
+		light.energy = 1.2
 		add_child(light)
 
 	func _process(delta: float) -> void:
 		age += delta
-		light.energy = 1.25 + 0.08 * sin(age * 7.0)
+		light.energy = 1.15 + 0.08 * sin(age * 7.0)
 		queue_redraw()
 
 	func _draw() -> void:
