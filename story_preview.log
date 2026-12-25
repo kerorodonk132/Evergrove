@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 22.1.2, 256 bits)
+
+Movie Maker mode enabled, recording movie in 1280×720 @ 30 FPS...
+JOURNEY window "Guild Master Lio": Swordsman [Easy], Job Lv 1: Tough melee fighter  (current)
+JOURNEY at 0:13: Classic: Swordsman
+JOURNEY style swordsman classic done at 0:22
+JOURNEY at 0:22: Floating hands: Swordsman
+JOURNEY style swordsman floating done at 0:32
+JOURNEY at 0:32: Floating hands: Mage
+JOURNEY style mage floating done at 0:41
+JOURNEY at 0:42: Floating hands: Archer
+JOURNEY style archer floating done at 0:51
+JOURNEY DONE style test, 0:52 long
+WARNING: 3 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+--------------------------------------------------------------------------------
+Done recording movie at path: /home/runner/work/Evergrove/Evergrove/story.avi
+1577 frames at 30 FPS (movie length: 00:00:52:17), recorded in 00:00:56 (92% of real-time speed).
+CPU render time: 32.43 seconds (average: 20.57 ms/frame)
+GPU render time: 32.86 seconds (average: 20.83 ms/frame)
+Encoding time: 11.05 seconds (average: 7.00 ms/frame)
+--------------------------------------------------------------------------------
