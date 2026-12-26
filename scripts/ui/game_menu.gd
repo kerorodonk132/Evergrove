@@ -731,7 +731,7 @@ func _build_settings() -> void:
 	content.add_child(Ui.label("Look", 17, Ui.ACCENT))
 	var lk := _row()
 	lk.add_child(_fixed("", 170.0, 15))
-	lk.add_child(Ui.button("Hero style: %s" % ("Floating hands" if Settings.hero_style == "floating" else "Classic"), _toggle_hero_style, 300.0, 15))
+	lk.add_child(Ui.button("Hero style: %s" % str(HERO_STYLES.get(Settings.hero_style, "Classic")), _toggle_hero_style, 300.0, 15))
 	content.add_child(Ui.label("Game", 17, Ui.ACCENT))
 	var g := _row()
 	g.add_child(_fixed("", 170.0, 15))
@@ -821,8 +821,15 @@ func _toggle_shake() -> void:
 	rebuild()
 
 
+## The hero looks to try (Settings.hero_style); "sprites" only changes jobs
+## that have a sprite sheet (the Swordsman, for now).
+const HERO_STYLES := {"classic": "Classic", "floating": "Floating hands", "sprites": "Sprites (Swordsman)"}
+
+
 func _toggle_hero_style() -> void:
-	Settings.hero_style = "classic" if Settings.hero_style == "floating" else "floating"
+	var keys := HERO_STYLES.keys()
+	var i := keys.find(Settings.hero_style)
+	Settings.hero_style = str(keys[(i + 1) % keys.size()])
 	Settings.save_settings()
 	rebuild()
 

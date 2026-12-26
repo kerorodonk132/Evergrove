@@ -1161,10 +1161,34 @@ var _hand_main := Vector2.ZERO
 var _hand_off := Vector2.ZERO
 
 
+## The sprite look (Settings.hero_style "sprites"): drawn from an animation
+## sheet, for jobs that have one (the Swordsman, for now). Each cell has the
+## feet at SPRITE_ANCHOR; rows are idle, run, attack, down (hurt, falling,
+## lying) and back (walking away).
+const SPRITE_SHEETS := {"swordsman": "res://assets/sprites/hero_swordsman.png"}
+const SPRITE_CELL := Vector2(168.0, 100.0)
+const SPRITE_ANCHOR := Vector2(62.0, 96.0)
+const SPRITE_ROWS := {"idle": [0, 4], "run": [1, 6], "attack": [2, 5], "down": [3, 4], "back": [4, 4]}
+const SPRITE_SCALE := 0.45
+static var _sheets := {}
+
+
+static func sprite_sheet(for_job: String) -> Texture2D:
+	if not SPRITE_SHEETS.has(for_job):
+		return null
+	if not _sheets.has(for_job):
+		_sheets[for_job] = load(str(SPRITE_SHEETS[for_job]))
+	return _sheets[for_job] as Texture2D
+
+
 func _draw() -> void:
 	var floaty := Settings.hero_style == "floating"
+	var sheet: Texture2D = Player.sprite_sheet(job) if Settings.hero_style == "sprites" else null
 	DrawUtil.shadow(self, Vector2(0.0, 13.0 if not floaty else 19.0), 13.0)
 	var outfit := _outfit()
+	if is_dead and sheet != null:
+		_draw_sprite(sheet, "down", 3, 1.0, 0.0)
+		return
 	if is_dead:
 		DrawUtil.ellipse_outlined(self, Vector2(0.0, 6.0), 17.0, 8.0, outfit)
 		DrawUtil.circle_outlined(self, Vector2(-16.0, 4.0), 8.0, SKIN)
@@ -1174,6 +1198,10 @@ func _draw() -> void:
 		# A sure crit is ready: a pale blue glow at your feet.
 		var glow := 0.55 + 0.45 * sin(float(Time.get_ticks_msec()) * 0.012)
 		draw_arc(Vector2(0.0, 10.0), 19.0, 0.0, TAU, 32, Color(0.6, 0.9, 1.0, 0.8 * glow), 3.0, true)
+	if roll_time > 0.0 and sheet != null:
+		# Tumbling: curled up, spun round.
+		_draw_sprite(sheet, "down", 1, side, (1.0 - roll_time / ROLL_TIME) * TAU * side)
+		return
 	if roll_time > 0.0:
 		var spin := (1.0 - roll_time / ROLL_TIME) * TAU * side
 		draw_set_transform(Vector2(0.0, -4.0), spin, Vector2.ONE)
@@ -1219,6 +1247,17 @@ func _draw() -> void:
 		var hp_t := 1.0 - heal_time / 0.5
 		draw_arc(Vector2(0.0, 6.0), 180.0 * hp_t, 0.0, TAU, 48, Color(1.0, 0.95, 0.6, 0.7 * (1.0 - hp_t)), 3.0, true)
 
+	if sheet != null:
+		_draw_sprite_pose(sheet, side, back_view)
+		draw_status_effects()
+		if Game.title != "":
+			DrawUtil.label(self, Vector2(0.0, 30.0), Game.title, 11, Color(1.0, 0.85, 0.4))
+		if guard_time > 0.0:
+			draw_arc(Vector2(0.0, -14.0), 26.0, 0.0, TAU, 32, Color(0.6, 0.8, 1.0, 0.75), 3.0, true)
+		if bless_time > 0.0:
+			var glow2 := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.006)
+			draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 28, Color(1.0, 0.9, 0.5, 0.35 + 0.3 * glow2), 2.0, true)
+		return
 	if back_view:
 		_draw_weapon(side, y)
 		if floaty:
@@ -1351,6 +1390,50 @@ func _draw_job_hat(head: Vector2, back_view: bool) -> void:
 				draw_line(head + Vector2(-9.0, 4.5), head + Vector2(9.0, 4.5), Color(0.2, 0.2, 0.25, 0.9), 4.0)
 			else:
 				draw_line(head + Vector2(-2.0, -4.0), head + Vector2(-9.0, 4.0), Color(0.75, 0.2, 0.25), 3.0)
+
+
+## Picks the sheet's frame for what you're doing: attacking, hurt, running
+## (or walking away), or standing.
+func _draw_sprite_pose(sheet: Texture2D, side: float, back_view: bool) -> void:
+	var anim := "idle"
+	var frame := int(float(Time.get_ticks_msec()) * 0.005) % 4
+	var face := side
+	if swing_time > 0.0 or charge_id != "" or cyclone_time > 0.0:
+		anim = "attack"
+		frame = clampi(int((1.0 - swing_time / maxf(0.01, swing_total)) * 5.0), 0, 4)
+		if charge_id != "":
+			frame = 0
+		if absf(swing_dir.x) > 0.1:
+			face = signf(swing_dir.x)
+	elif flash > 0.35:
+		anim = "down"
+		frame = 0
+	elif velocity.length() > 20.0:
+		if back_view:
+			anim = "back"
+			frame = int(fposmod(walk_phase, TAU) / TAU * 4.0) % 4
+		else:
+			anim = "run"
+			frame = int(fposmod(walk_phase, TAU) / TAU * 6.0) % 6
+	elif back_view:
+		anim = "back"
+		frame = 0
+	_draw_sprite(sheet, anim, frame, face, 0.0)
+
+
+## One frame of the sheet, feet on the ground; [param face] < 0 mirrors it.
+func _draw_sprite(sheet: Texture2D, anim: String, frame: int, face: float, spin: float) -> void:
+	var row: Array = SPRITE_ROWS[anim]
+	var region := Rect2(Vector2(float(clampi(frame, 0, int(row[1]) - 1)), float(row[0])) * SPRITE_CELL, SPRITE_CELL)
+	var sx := SPRITE_SCALE if face >= 0.0 else -SPRITE_SCALE
+	var at := Vector2(0.0, 14.0)
+	if spin != 0.0:
+		at = Vector2(0.0, -6.0)
+	draw_set_transform(at, spin, Vector2(sx, SPRITE_SCALE))
+	var tint := Color.WHITE.lerp(Color(1.0, 0.55, 0.55), clampf(flash, 0.0, 1.0))
+	var offset := -SPRITE_ANCHOR if spin == 0.0 else -SPRITE_ANCHOR + Vector2(0.0, 44.0)
+	draw_texture_rect_region(sheet, Rect2(offset, SPRITE_CELL), region, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Where the hands are: at your sides (classic), or floating out, bobbing,

@@ -196,7 +196,10 @@ func style_test() -> void:
 	await _until_quiet(2.0, 60.0)
 	Player.film_no_death = true
 	Game.tutorial_step = 99
-	var runs := [["swordsman", "classic"], ["swordsman", "floating"], ["mage", "floating"], ["archer", "floating"]]
+	var runs := [["swordsman", "classic", 2.4], ["swordsman", "sprites", 2.4], ["swordsman", "sprites", 0.0]]
+	if "look=floating" in OS.get_cmdline_user_args():
+		runs = [["swordsman", "classic", 2.4], ["swordsman", "floating", 2.4], ["mage", "floating", 2.4], ["archer", "floating", 2.4]]
+	var zoom_was := Vector2.ONE
 	for r in runs:
 		var run: Array = r
 		Settings.hero_style = str(run[1])
@@ -204,10 +207,13 @@ func style_test() -> void:
 		Game.changed.emit()
 		await _wait(0.3)
 		var p: Player = main.player
+		if zoom_was == Vector2.ONE:
+			zoom_was = p.camera.zoom
 		p.global_position = main.map.get_spawn("start") + Vector2(120.0, 0.0)
-		p.camera.zoom = Vector2(2.4, 2.4)
+		p.camera.zoom = Vector2(float(run[2]), float(run[2])) if float(run[2]) > 0.0 else zoom_was
 		p.camera.reset_smoothing()
-		_say("%s: %s" % ["Classic" if run[1] == "classic" else "Floating hands", str(Data.job(str(run[0]))["name"])])
+		var look_name := {"classic": "Current look", "floating": "Floating hands", "sprites": "Sprites"}
+		_say("%s: %s%s" % [look_name[str(run[1])], str(Data.job(str(run[0]))["name"]), " (normal distance)" if float(run[2]) <= 0.0 else ""])
 		await _style_moves(p)
 		print("JOURNEY style %s %s done at %s" % [run[0], run[1], _clock()])
 	_say("")
@@ -239,6 +245,9 @@ func _style_moves(p: Player) -> void:
 	await _wait(0.7)
 	p._try_roll(Vector2.LEFT)
 	await _wait(0.9)
+	# Taking a hit.
+	p.flash = 1.0
+	await _wait(0.8)
 
 
 ## Defeats everyone on the floor (Banner included), as if you had won.

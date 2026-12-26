@@ -3472,8 +3472,18 @@ func _smoke_trail() -> void:
 	await _wait(0.6)
 	player.queue_redraw()
 	await _wait(0.2)
+	# The sprite look: the Swordsman's sheet loads and is drawn.
+	Settings.hero_style = "sprites"
+	var sheet_ok := Player.sprite_sheet("swordsman") != null and Player.sprite_sheet("mage") == null
+	player.attack_cd = 0.0
+	player._basic_attack()
+	await _wait(0.3)
+	player._try_roll(Vector2.LEFT)
+	await _wait(0.6)
+	player.queue_redraw()
+	await _wait(0.2)
 	Settings.hero_style = style_was
-	print("SMOKE: floating hero drawn")
+	print("SMOKE: floating hero drawn, sprite sheet %s" % sheet_ok)
 	if map != here:
 		print("SMOKE: story trail left floor 12 early, map ", map.map_id if map != null else "?")
 	print("SMOKE: story name %s, ask %s, fallback %s, habit %s/%s, props %s, scene %s, rescue %s" % [name_ok, ask_ok, fallback_ok, habit_ok, habit_none, props_ok, scene_ok, rescue_ok])
