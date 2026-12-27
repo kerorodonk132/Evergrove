@@ -3494,8 +3494,21 @@ func _smoke_trail() -> void:
 		mon_ok = mon_ok and is_instance_valid(smm) and smm.SPRITE_REGIONS.has(smm.kind)
 		smm.queue_free()
 	await _wait(0.2)
+	# Objects in the sprite look: a few props and an explosive barrel, drawn.
+	var objs: Array = []
+	for k in ["tree", "crates", "barrel", "mushroom", "pillar"]:
+		objs.append(map.add_prop(str(k), player.global_position + Vector2(-150.0 - 50.0 * float(objs.size()), 60.0)))
+	var sb := Barrel.new()
+	sb.setup_barrel(player.global_position + Vector2(-160.0, -80.0))
+	map.entities.add_child(sb)
+	objs.append(sb)
+	await _wait(0.3)
+	var objs_ok := PropSprites.has("barrel_explosive") and PropSprites.has(str(PropSprites.FOR_KIND["tree"]))
+	for o in objs:
+		if is_instance_valid(o):
+			(o as Node).queue_free()
 	Settings.hero_style = style_was
-	print("SMOKE: floating hero drawn, sprite sheet %s, monster sprites %s" % [sheet_ok, mon_ok])
+	print("SMOKE: floating hero drawn, sprite sheet %s, monster sprites %s, objects %s" % [sheet_ok, mon_ok, objs_ok])
 	if map != here:
 		print("SMOKE: story trail left floor 12 early, map ", map.map_id if map != null else "?")
 	print("SMOKE: story name %s, ask %s, fallback %s, habit %s/%s, props %s, scene %s, rescue %s" % [name_ok, ask_ok, fallback_ok, habit_ok, habit_none, props_ok, scene_ok, rescue_ok])

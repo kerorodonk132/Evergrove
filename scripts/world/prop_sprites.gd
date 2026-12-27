@@ -1,0 +1,54 @@
+class_name PropSprites
+## The sprite look for objects (Settings.hero_style "sprites"): hand-made
+## pixel art in res://assets/sprites/props.png, at the same pixel size as the
+## hero's sheet. Each picture is drawn with its bottom middle on the base.
+
+const REGIONS := {
+	"barrel": [0, 0, 78, 96],
+	"barrel_explosive": [82, 0, 78, 96],
+	"barrel_explosive_flash": [164, 0, 78, 96],
+	"crates": [246, 0, 88, 104],
+	"rock": [338, 0, 92, 68],
+	"rock_big": [434, 0, 112, 80],
+	"sign": [550, 0, 80, 88],
+	"tree": [634, 0, 148, 176],
+	"pine": [786, 0, 114, 184],
+	"bush": [904, 0, 104, 72],
+	"mushroom": [0, 188, 88, 96],
+	"crystal": [92, 188, 72, 96],
+	"bones": [168, 188, 104, 62],
+	"pillar": [276, 188, 60, 122],
+}
+## Atlas pixels to world pixels (the same as the hero's sheet).
+const SCALE := 0.45
+## Prop kinds drawn from the sheet, and the picture each uses.
+const FOR_KIND := {
+	"tree": "tree", "pine": "pine", "rock": "rock", "sign": "sign", "crates": "crates", "barrel": "barrel",
+	"mushroom": "mushroom", "crystal": "crystal", "bones": "bones", "pillar": "pillar",
+}
+static var _tex: Texture2D = null
+
+
+static func on() -> bool:
+	return Settings.hero_style == "sprites"
+
+
+static func has(pic: String) -> bool:
+	return REGIONS.has(pic)
+
+
+## Draws [param pic] on [param ci] with its bottom middle at [param base].
+static func draw(ci: CanvasItem, pic: String, base: Vector2, mult: float = 1.0, flip: bool = false, tint: Color = Color.WHITE) -> bool:
+	if not REGIONS.has(pic):
+		return false
+	if _tex == null:
+		_tex = load("res://assets/sprites/props.png") as Texture2D
+		if _tex == null:
+			return false
+	var r: Array = REGIONS[pic]
+	var region := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+	var s := SCALE * mult
+	ci.draw_set_transform(base, 0.0, Vector2(-s if flip else s, s))
+	ci.draw_texture_rect_region(_tex, Rect2(Vector2(-region.size.x * 0.5, -region.size.y), region.size), region, tint)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return true

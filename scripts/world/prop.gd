@@ -77,6 +77,13 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if PropSprites.on() and PropSprites.FOR_KIND.has(kind):
+		# The sprite look: a picture instead of shapes, mirrored on some.
+		var pic := str(PropSprites.FOR_KIND[kind])
+		var w := 30.0 if kind in ["tree", "pine"] else 16.0
+		DrawUtil.shadow(self, Vector2(0.0, 2.0), w * size)
+		PropSprites.draw(self, pic, Vector2(0.0, 4.0), size, seed_value > 0.5)
+		return
 	var o := DrawUtil.OUTLINE
 	match kind:
 		"tree":

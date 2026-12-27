@@ -199,6 +199,9 @@ func style_test() -> void:
 	if "look=monsters" in OS.get_cmdline_user_args():
 		await _monster_show()
 		return
+	if "look=props" in OS.get_cmdline_user_args():
+		await _props_show()
+		return
 	var runs := [["swordsman", "classic", 2.4], ["swordsman", "sprites", 2.4], ["swordsman", "sprites", 0.0]]
 	if "look=floating" in OS.get_cmdline_user_args():
 		runs = [["swordsman", "classic", 2.4], ["swordsman", "floating", 2.4], ["mage", "floating", 2.4], ["archer", "floating", 2.4]]
@@ -315,6 +318,79 @@ func _monster_show() -> void:
 	_say("")
 	await _wait(1.0)
 	print("JOURNEY DONE monster show, %s long" % _clock())
+	get_tree().quit(0)
+
+
+## Objects in the sprite look: the town's trees, crates, barrels and signs;
+## tower scenery; and explosive barrels going off in a chain.
+func _props_show() -> void:
+	Settings.hero_style = "sprites"
+	Game.change_job("swordsman")
+	Game.level = maxi(Game.level, 30)
+	Game.tutorial_step = 99
+	Game.changed.emit()
+	Player.film_no_death = true
+	# The town again, now built in the sprite look.
+	await main.change_map("town", "start")
+	await _wait(0.5)
+	var p: Player = main.player
+	var zoom_was := p.camera.zoom
+	p.camera.zoom = Vector2(1.9, 1.9)
+	var spots := [[Vector2(700.0, 300.0), "Sprites: trees"], [Vector2(560.0, 760.0), "Sprites: crates and barrels"],
+		[Vector2(1040.0, 470.0), "Sprites: a sign"], [Vector2(230.0, 330.0), "Sprites: trees"]]
+	for sp in spots:
+		var spot: Array = sp
+		p.global_position = spot[0]
+		p.camera.reset_smoothing()
+		_say(str(spot[1]))
+		await _wait(1.2)
+		Game.touch_move = Vector2.RIGHT * 0.6
+		await _wait(1.0)
+		Game.touch_move = Vector2.LEFT * 0.6
+		await _wait(1.0)
+		Game.touch_move = Vector2.ZERO
+		await _wait(0.6)
+	# Tower scenery, in a row.
+	Game.tower_floor = 3
+	await main.change_map("tower", "start")
+	await _wait(0.5)
+	for n in get_tree().get_nodes_in_group("enemies"):
+		(n as Node).queue_free()
+	var c: Vector2 = main.map.bounds.get_center()
+	var row := [["mushroom", 1.0], ["crystal", 1.0], ["bones", 1.0], ["pillar", 1.0], ["rock", 1.0], ["rock", 1.4]]
+	for i in row.size():
+		var it: Array = row[i]
+		main.map.add_prop(str(it[0]), c + Vector2(-150.0 + 60.0 * float(i), 20.0), float(it[1]))
+	p.global_position = c + Vector2(0.0, 90.0)
+	p.facing = Vector2.UP
+	p.camera.reset_smoothing()
+	_say("Sprites: tower scenery")
+	await _wait(4.0)
+	# Explosive barrels: hit one, step back, and they go off in a chain.
+	var b0: Vector2 = c + Vector2(0.0, 230.0)
+	for off in [Vector2.ZERO, Vector2(80.0, -10.0), Vector2(160.0, 5.0)]:
+		var b := Barrel.new()
+		b.setup_barrel(b0 + off)
+		main.map.entities.add_child(b)
+	for off in [Vector2(70.0, 50.0), Vector2(140.0, -60.0), Vector2(200.0, 60.0)]:
+		var m: Monster = main._smoke_spawn("mochi", b0 + off)
+		m.on_show = true
+	p.global_position = b0 + Vector2(-40.0, 0.0)
+	p.facing = Vector2.RIGHT
+	p.camera.reset_smoothing()
+	_say("Sprites: explosive barrels")
+	await _wait(2.0)
+	p.attack_cd = 0.0
+	p._basic_attack()
+	await _wait(0.3)
+	Game.touch_move = Vector2.LEFT
+	await _wait(0.9)
+	Game.touch_move = Vector2.ZERO
+	await _wait(3.0)
+	p.camera.zoom = zoom_was
+	_say("")
+	await _wait(1.0)
+	print("JOURNEY DONE props show, %s long" % _clock())
 	get_tree().quit(0)
 
 

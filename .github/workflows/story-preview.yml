@@ -11,7 +11,7 @@ name: Story preview video
 on:
   workflow_dispatch:
   push:
-    branches: ["video/story", "video/story-dry", "video/story-opening", "video/style", "video/monsters"]
+    branches: ["video/story", "video/story-dry", "video/story-opening", "video/style", "video/monsters", "video/props"]
 
 env:
   GODOT_VERSION: 4.7.2
@@ -60,7 +60,7 @@ jobs:
         run: |
           timeout 5400 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 \
             --resolution 1280x720 --write-movie "$GITHUB_WORKSPACE/story.avi" --fixed-fps 30 \
-            -- $(case "$GITHUB_REF_NAME" in video/story-opening) echo --story-preview part=opening;; video/style) echo --style-test;; video/monsters) echo --style-test look=monsters;; *) echo --story-preview;; esac) > rec.log 2>&1 || true
+            -- $(case "$GITHUB_REF_NAME" in video/story-opening) echo --story-preview part=opening;; video/style) echo --style-test;; video/monsters) echo --style-test look=monsters;; video/props) echo --style-test look=props;; *) echo --story-preview;; esac) > rec.log 2>&1 || true
           grep -E "SCRIPT ERROR|Parse Error|ERROR:" rec.log | sort | uniq -c | head -30 || true
           grep -E "JOURNEY" rec.log | head -100 || true
           grep -q "JOURNEY DONE" rec.log || echo "::warning::The preview did not finish."

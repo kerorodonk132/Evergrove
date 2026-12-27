@@ -823,7 +823,7 @@ func _toggle_shake() -> void:
 
 ## The hero looks to try (Settings.hero_style); "sprites" only changes jobs
 ## that have a sprite sheet (the Swordsman, for now).
-const HERO_STYLES := {"classic": "Classic", "floating": "Floating hands", "sprites": "Sprites (Swordsman)"}
+const HERO_STYLES := {"classic": "Classic", "floating": "Floating hands", "sprites": "Sprites (test)"}
 
 
 func _toggle_hero_style() -> void:
@@ -831,6 +831,11 @@ func _toggle_hero_style() -> void:
 	var i := keys.find(Settings.hero_style)
 	Settings.hero_style = str(keys[(i + 1) % keys.size()])
 	Settings.save_settings()
+	# Objects draw once: redraw what's on the map in the new look.
+	if Game.main != null and Game.main.map != null:
+		for c in Game.main.map.entities.get_children():
+			if c is CanvasItem:
+				(c as CanvasItem).queue_redraw()
 	rebuild()
 
 
