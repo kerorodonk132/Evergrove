@@ -3482,14 +3482,14 @@ func _smoke_trail() -> void:
 	await _wait(0.6)
 	player.queue_redraw()
 	# Monsters in the sprite look, King Mochi with his crown.
-	var shown: Array = []
+	var parade: Array = []
 	for k in ["mochi", "buzzbee", "hopkin", "skelly_pup", "king_mochi"]:
-		var sm := _smoke_spawn(str(k), player.global_position + Vector2(120.0 + 40.0 * float(shown.size()), 0.0))
+		var sm := _smoke_spawn(str(k), player.global_position + Vector2(120.0 + 40.0 * float(parade.size()), 0.0))
 		sm.on_show = true
-		shown.append(sm)
+		parade.append(sm)
 	await _wait(0.4)
 	var mon_ok := true
-	for sm in shown:
+	for sm in parade:
 		var smm: Monster = sm
 		mon_ok = mon_ok and is_instance_valid(smm) and smm.SPRITE_REGIONS.has("mochi" if smm.kind == "king_mochi" else smm.kind)
 		smm.queue_free()
