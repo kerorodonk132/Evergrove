@@ -245,31 +245,33 @@ func _monster_show() -> void:
 	var kinds := ["mochi", "twin_mochi", "mochi_bit", "fire_mochi", "thornling", "buzzbee", "hopkin", "shroomp",
 		"pebblet", "cactling", "clackle", "wisp", "nightwing", "skelly_pup", "ember_imp"]
 	var lineup: Array = []
+	# Two rows in front of you, King Mochi behind them.
 	for i in kinds.size():
-		var at: Vector2 = c + Vector2(-350.0 + 50.0 * float(i), 40.0 + (25.0 if i % 2 == 1 else 0.0))
+		var front := i < 8
+		var col := float(i if front else i - 8)
+		var at: Vector2 = c + Vector2(-175.0 + 50.0 * col + (0.0 if front else 25.0), 60.0 if front else 10.0)
 		var m: Monster = main._smoke_spawn(str(kinds[i]), at)
 		m.on_show = true
 		m.provoked = false
 		lineup.append(m)
-	var king: Monster = main._smoke_spawn("king_mochi", c + Vector2(0.0, -110.0))
+	var king: Monster = main._smoke_spawn("king_mochi", c + Vector2(0.0, -95.0))
 	king.on_show = true
 	king.provoked = false
 	lineup.append(king)
-	p.global_position = c + Vector2(-390.0, -20.0)
-	p.camera.zoom = Vector2(2.0, 2.0)
+	p.global_position = c + Vector2(0.0, 140.0)
+	p.facing = Vector2.UP
+	p.camera.zoom = Vector2(1.7, 1.7)
 	p.camera.reset_smoothing()
 	_say("Sprites: all the monsters")
-	await _wait(1.5)
-	# Walk along the line.
-	var t := 0.0
-	while t < 11.0 and p.global_position.x < c.x + 400.0:
-		Game.touch_move = Vector2.RIGHT * 0.55
-		await _wait(0.1)
-		t += 0.1
-	Game.touch_move = Vector2.ZERO
-	await _wait(0.6)
+	await _wait(4.5)
+	# Close up, left to right.
+	p.camera.zoom = Vector2(2.7, 2.7)
+	for x in [-125.0, 25.0, 160.0]:
+		p.global_position = c + Vector2(float(x), 125.0)
+		p.camera.reset_smoothing()
+		await _wait(3.2)
 	# King Mochi up close.
-	p.global_position = c + Vector2(-60.0, -40.0)
+	p.global_position = c + Vector2(-40.0, -10.0)
 	p.camera.reset_smoothing()
 	_say("Sprites: King Mochi")
 	await _wait(3.0)
@@ -287,7 +289,7 @@ func _monster_show() -> void:
 				mm.provoked = true
 			else:
 				mm.queue_free()
-	t = 0.0
+	var t := 0.0
 	while t < 16.0:
 		var near: Node2D = null
 		var bd := 99999.0
