@@ -356,6 +356,9 @@ func _props_show() -> void:
 	await _wait(0.5)
 	for n in get_tree().get_nodes_in_group("enemies"):
 		(n as Node).queue_free()
+	# A new map means a new hero node.
+	p = main.player
+	p.camera.zoom = Vector2(1.9, 1.9)
 	var c: Vector2 = main.map.bounds.get_center()
 	var row := [["mushroom", 1.0], ["crystal", 1.0], ["bones", 1.0], ["pillar", 1.0], ["rock", 1.0], ["rock", 1.4]]
 	for i in row.size():
