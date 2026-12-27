@@ -258,7 +258,7 @@ func _monster_show() -> void:
 	king.on_show = true
 	king.provoked = false
 	lineup.append(king)
-	p.global_position = c + Vector2(0.0, 140.0)
+	p.global_position = c + Vector2(0.0, 105.0)
 	p.facing = Vector2.UP
 	p.camera.zoom = Vector2(1.7, 1.7)
 	p.camera.reset_smoothing()
@@ -267,11 +267,12 @@ func _monster_show() -> void:
 	# Close up, left to right.
 	p.camera.zoom = Vector2(2.7, 2.7)
 	for x in [-125.0, 25.0, 160.0]:
-		p.global_position = c + Vector2(float(x), 125.0)
+		p.global_position = c + Vector2(float(x), 92.0)
 		p.camera.reset_smoothing()
 		await _wait(3.2)
-	# King Mochi up close.
-	p.global_position = c + Vector2(-40.0, -10.0)
+	# King Mochi up close, crown and all.
+	p.camera.zoom = Vector2(2.1, 2.1)
+	p.global_position = c + Vector2(-70.0, -55.0)
 	p.camera.reset_smoothing()
 	_say("Sprites: King Mochi")
 	await _wait(3.0)
