@@ -3491,7 +3491,7 @@ func _smoke_trail() -> void:
 	var mon_ok := true
 	for sm in parade:
 		var smm: Monster = sm
-		mon_ok = mon_ok and is_instance_valid(smm) and smm.SPRITE_REGIONS.has("mochi" if smm.kind == "king_mochi" else smm.kind)
+		mon_ok = mon_ok and is_instance_valid(smm) and smm.SPRITE_REGIONS.has(smm.kind)
 		smm.queue_free()
 	await _wait(0.2)
 	Settings.hero_style = style_was

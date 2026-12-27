@@ -1099,20 +1099,21 @@ func _draw() -> void:
 ## flap, walkers waddle. King Mochi is a big mochi with a crown.
 const SPRITE_REGIONS := {
 	"mochi": [0, 0, 46, 34],
-	"fire_mochi": [50, 0, 44, 47],
-	"twin_mochi": [98, 0, 44, 46],
-	"mochi_bit": [146, 0, 34, 32],
-	"thornling": [184, 0, 44, 49],
-	"buzzbee": [232, 0, 43, 43],
-	"hopkin": [279, 0, 38, 50],
-	"shroomp": [321, 0, 44, 45],
-	"pebblet": [369, 0, 48, 44],
-	"cactling": [421, 0, 38, 54],
-	"clackle": [0, 58, 52, 38],
-	"wisp": [56, 58, 31, 58],
-	"nightwing": [91, 58, 57, 42],
-	"skelly_pup": [152, 58, 50, 46],
-	"ember_imp": [206, 58, 47, 57],
+	"king_mochi": [50, 0, 91, 69],
+	"fire_mochi": [145, 0, 44, 47],
+	"twin_mochi": [193, 0, 44, 46],
+	"mochi_bit": [241, 0, 34, 32],
+	"thornling": [279, 0, 44, 49],
+	"buzzbee": [327, 0, 43, 43],
+	"hopkin": [374, 0, 38, 50],
+	"shroomp": [416, 0, 44, 45],
+	"pebblet": [0, 73, 48, 44],
+	"cactling": [52, 73, 38, 54],
+	"clackle": [94, 73, 52, 38],
+	"wisp": [150, 73, 31, 58],
+	"nightwing": [185, 73, 57, 42],
+	"skelly_pup": [246, 73, 50, 46],
+	"ember_imp": [300, 73, 47, 57],
 }
 const SPRITE_ANIM := {
 	"mochi": "jelly", "fire_mochi": "jelly", "twin_mochi": "jelly", "mochi_bit": "jelly",
@@ -1129,9 +1130,13 @@ var on_show := false
 func _draw_sprite_look() -> bool:
 	if Settings.hero_style != "sprites":
 		return false
-	var key := "mochi" if kind == "king_mochi" else kind
+	var key := kind
 	if not SPRITE_REGIONS.has(key):
 		return false
+	# Big monsters use a full-size picture with sharp pixel edges; small ones
+	# are smoothed.
+	var big := radius > 30.0
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if big else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	if _sprite_tex == null:
 		_sprite_tex = load("res://assets/sprites/monsters.png") as Texture2D
 		if _sprite_tex == null:
@@ -1143,12 +1148,14 @@ func _draw_sprite_look() -> bool:
 	if absf(velocity.x) > 10.0:
 		_face_x = signf(velocity.x)
 	var flip := float(SPRITE_FACE[key]) * _face_x if SPRITE_FACE.has(key) else 1.0
+	if big:
+		s = roundf(s * 2.0) / 2.0
 	var lift := 0.0
 	var sx := 1.0
 	var sy := 1.0
 	var rot := 0.0
 	var moving := velocity.length() > 15.0
-	match str(SPRITE_ANIM.get(key, "walker")):
+	match str(SPRITE_ANIM.get("mochi" if key == "king_mochi" else key, "walker")):
 		"jelly":
 			sx = 1.0 + sin(anim * 3.0) * 0.05
 			sy = 1.0 - sin(anim * 3.0) * 0.05
