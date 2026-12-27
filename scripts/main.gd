@@ -3481,9 +3481,21 @@ func _smoke_trail() -> void:
 	player._try_roll(Vector2.LEFT)
 	await _wait(0.6)
 	player.queue_redraw()
+	# Monsters in the sprite look, King Mochi with his crown.
+	var shown: Array = []
+	for k in ["mochi", "buzzbee", "hopkin", "skelly_pup", "king_mochi"]:
+		var sm := _smoke_spawn(str(k), player.global_position + Vector2(120.0 + 40.0 * float(shown.size()), 0.0))
+		sm.on_show = true
+		shown.append(sm)
+	await _wait(0.4)
+	var mon_ok := true
+	for sm in shown:
+		var smm: Monster = sm
+		mon_ok = mon_ok and is_instance_valid(smm) and smm.SPRITE_REGIONS.has("mochi" if smm.kind == "king_mochi" else smm.kind)
+		smm.queue_free()
 	await _wait(0.2)
 	Settings.hero_style = style_was
-	print("SMOKE: floating hero drawn, sprite sheet %s" % sheet_ok)
+	print("SMOKE: floating hero drawn, sprite sheet %s, monster sprites %s" % [sheet_ok, mon_ok])
 	if map != here:
 		print("SMOKE: story trail left floor 12 early, map ", map.map_id if map != null else "?")
 	print("SMOKE: story name %s, ask %s, fallback %s, habit %s/%s, props %s, scene %s, rescue %s" % [name_ok, ask_ok, fallback_ok, habit_ok, habit_none, props_ok, scene_ok, rescue_ok])

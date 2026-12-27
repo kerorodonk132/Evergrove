@@ -196,6 +196,9 @@ func style_test() -> void:
 	await _until_quiet(2.0, 60.0)
 	Player.film_no_death = true
 	Game.tutorial_step = 99
+	if "look=monsters" in OS.get_cmdline_user_args():
+		await _monster_show()
+		return
 	var runs := [["swordsman", "classic", 2.4], ["swordsman", "sprites", 2.4], ["swordsman", "sprites", 0.0]]
 	if "look=floating" in OS.get_cmdline_user_args():
 		runs = [["swordsman", "classic", 2.4], ["swordsman", "floating", 2.4], ["mage", "floating", 2.4], ["archer", "floating", 2.4]]
@@ -219,6 +222,96 @@ func style_test() -> void:
 	_say("")
 	await _wait(1.0)
 	print("JOURNEY DONE style test, %s long" % _clock())
+	get_tree().quit(0)
+
+
+## The monsters in the sprite look: a line-up of all sixteen (the camera
+## walks past them, close up), then the Swordsman sprite fighting a few, at
+## normal distance.
+func _monster_show() -> void:
+	Settings.hero_style = "sprites"
+	Game.change_job("swordsman")
+	Game.level = maxi(Game.level, 30)
+	Game.changed.emit()
+	Game.tower_floor = 3
+	await main.change_map("tower", "start")
+	await _wait(0.5)
+	for n in get_tree().get_nodes_in_group("enemies"):
+		(n as Node).queue_free()
+	await _wait(0.3)
+	var p: Player = main.player
+	var zoom_was := p.camera.zoom
+	var c := main.map.bounds.get_center()
+	var kinds := ["mochi", "twin_mochi", "mochi_bit", "fire_mochi", "thornling", "buzzbee", "hopkin", "shroomp",
+		"pebblet", "cactling", "clackle", "wisp", "nightwing", "skelly_pup", "ember_imp"]
+	var lineup: Array = []
+	for i in kinds.size():
+		var at := c + Vector2(-350.0 + 50.0 * float(i), 40.0 + (25.0 if i % 2 == 1 else 0.0))
+		var m := main._smoke_spawn(str(kinds[i]), at)
+		m.on_show = true
+		m.provoked = false
+		lineup.append(m)
+	var king := main._smoke_spawn("king_mochi", c + Vector2(0.0, -110.0))
+	king.on_show = true
+	king.provoked = false
+	lineup.append(king)
+	p.global_position = c + Vector2(-390.0, -20.0)
+	p.camera.zoom = Vector2(2.0, 2.0)
+	p.camera.reset_smoothing()
+	_say("Sprites: all the monsters")
+	await _wait(1.5)
+	# Walk along the line.
+	var t := 0.0
+	while t < 11.0 and p.global_position.x < c.x + 400.0:
+		Game.touch_move = Vector2.RIGHT * 0.55
+		await _wait(0.1)
+		t += 0.1
+	Game.touch_move = Vector2.ZERO
+	await _wait(0.6)
+	# King Mochi up close.
+	p.global_position = c + Vector2(-60.0, -40.0)
+	p.camera.reset_smoothing()
+	_say("Sprites: King Mochi")
+	await _wait(3.0)
+	# A fight, at normal distance.
+	p.camera.zoom = zoom_was
+	p.global_position = c + Vector2(0.0, 150.0)
+	p.camera.reset_smoothing()
+	_say("Sprites: a fight")
+	Player.film_no_death = true
+	for m in lineup:
+		if is_instance_valid(m):
+			var mm: Monster = m
+			if mm.kind == "king_mochi" or mm.kind in ["mochi", "hopkin", "buzzbee", "skelly_pup", "fire_mochi", "shroomp"]:
+				mm.on_show = false
+				mm.provoked = true
+			else:
+				mm.queue_free()
+	t = 0.0
+	while t < 16.0:
+		var near: Node2D = null
+		var bd := 99999.0
+		for n in get_tree().get_nodes_in_group("enemies"):
+			var e := n as Monster
+			if e != null and not e.is_dead and e.global_position.distance_to(p.global_position) < bd:
+				bd = e.global_position.distance_to(p.global_position)
+				near = e
+		if near == null:
+			break
+		var dir := (near.global_position - p.global_position).normalized()
+		if bd > 55.0:
+			Game.touch_move = dir
+		else:
+			Game.touch_move = Vector2.ZERO
+			p.facing = dir
+			p.attack_cd = 0.0
+			p._basic_attack()
+		await _wait(0.35)
+		t += 0.35
+	Game.touch_move = Vector2.ZERO
+	_say("")
+	await _wait(1.0)
+	print("JOURNEY DONE monster show, %s long" % _clock())
 	get_tree().quit(0)
 
 

@@ -156,6 +156,11 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		return
 	anim += delta
+	if on_show:
+		# Standing in a line-up (the sprite test video): alive, not fighting.
+		velocity = Vector2.ZERO
+		queue_redraw()
+		return
 	state_time += delta
 	alert_time = maxf(0.0, alert_time - delta)
 	attack_cd = maxf(0.0, attack_cd - delta)
@@ -1075,7 +1080,7 @@ func _draw() -> void:
 	draw_berserk_aura()
 	if info.has("parts"):
 		MonsterLook.draw(self, c, info["parts"])
-	else:
+	elif not _draw_sprite_look():
 		_draw_by_kind(c)
 	_draw_style()
 	draw_status_effects()
@@ -1086,6 +1091,111 @@ func _draw() -> void:
 		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 26.0), "★ " + display_name, 12, Color(1.0, 0.85, 0.35))
 	if hp_bar_timer > 0.0:
 		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 12.0), "Lv %d" % level, 11, Color(0.9, 0.9, 1.0))
+
+
+## The sprite look (Settings.hero_style "sprites"): the base monsters drawn
+## from the sprite sheet (res://assets/sprites/monsters.png, cut from Jack's
+## sheet), brought to life here: jellies squash and hop, flyers hover and
+## flap, walkers waddle. King Mochi is a big mochi with a crown.
+const SPRITE_REGIONS := {
+	"mochi": [0, 0, 46, 34],
+	"fire_mochi": [50, 0, 44, 47],
+	"twin_mochi": [98, 0, 44, 46],
+	"mochi_bit": [146, 0, 34, 32],
+	"thornling": [184, 0, 44, 49],
+	"buzzbee": [232, 0, 43, 43],
+	"hopkin": [279, 0, 38, 50],
+	"shroomp": [321, 0, 44, 45],
+	"pebblet": [369, 0, 48, 44],
+	"cactling": [421, 0, 38, 54],
+	"clackle": [0, 58, 52, 38],
+	"wisp": [56, 58, 31, 58],
+	"nightwing": [91, 58, 57, 42],
+	"skelly_pup": [152, 58, 50, 46],
+	"ember_imp": [206, 58, 47, 57],
+}
+const SPRITE_ANIM := {
+	"mochi": "jelly", "fire_mochi": "jelly", "twin_mochi": "jelly", "mochi_bit": "jelly",
+	"buzzbee": "flyer", "nightwing": "flyer", "wisp": "flyer", "hopkin": "hopper",
+}
+## Which way a sprite looks on the sheet (1 right, -1 left); others face you.
+const SPRITE_FACE := {"buzzbee": 1.0, "skelly_pup": 1.0, "hopkin": -1.0, "ember_imp": 1.0}
+static var _sprite_tex: Texture2D = null
+var _face_x := 1.0
+## In a line-up for the sprite test video: animates, but doesn't move or fight.
+var on_show := false
+
+
+func _draw_sprite_look() -> bool:
+	if Settings.hero_style != "sprites":
+		return false
+	var key := "mochi" if kind == "king_mochi" else kind
+	if not SPRITE_REGIONS.has(key):
+		return false
+	if _sprite_tex == null:
+		_sprite_tex = load("res://assets/sprites/monsters.png") as Texture2D
+		if _sprite_tex == null:
+			return false
+	var reg: Array = SPRITE_REGIONS[key]
+	var region := Rect2(float(reg[0]), float(reg[1]), float(reg[2]), float(reg[3]))
+	var size := region.size
+	var s := radius * 2.6 / maxf(size.x, size.y)
+	if absf(velocity.x) > 10.0:
+		_face_x = signf(velocity.x)
+	var flip := float(SPRITE_FACE[key]) * _face_x if SPRITE_FACE.has(key) else 1.0
+	var lift := 0.0
+	var sx := 1.0
+	var sy := 1.0
+	var rot := 0.0
+	var moving := velocity.length() > 15.0
+	match str(SPRITE_ANIM.get(key, "walker")):
+		"jelly":
+			sx = 1.0 + sin(anim * 3.0) * 0.05
+			sy = 1.0 - sin(anim * 3.0) * 0.05
+			if state == "hop":
+				lift = sin(hop_t * PI) * 10.0
+				sx = 0.88
+				sy = 1.14
+			elif state == "windup":
+				var p := clampf(state_time / 0.65, 0.0, 1.0)
+				sx = 1.0 + 0.3 * p
+				sy = 1.0 - 0.28 * p
+			elif moving:
+				var b := absf(sin(anim * 9.0))
+				lift = b * 4.0
+				sy = 1.0 + b * 0.08
+				sx = 2.0 - sy
+		"flyer":
+			lift = 8.0 + sin(anim * 4.0) * 3.0
+			sy = 1.0 + sin(anim * 22.0) * 0.06
+		"hopper":
+			if moving or state == "hop":
+				lift = absf(sin(anim * 8.0)) * 7.0
+			else:
+				sy = 1.0 + sin(anim * 2.5) * 0.03
+		_:
+			sy = 1.0 + sin(anim * 2.5) * 0.03
+			if moving:
+				rot = sin(anim * 10.0) * 0.1
+				lift = absf(sin(anim * 10.0)) * 1.5
+	var ground := radius * 0.75
+	DrawUtil.shadow(self, Vector2(0.0, ground), radius * maxf(0.5, 1.0 - lift * 0.02))
+	var tint := Color.WHITE.lerp(Color(1.0, 0.55, 0.55), clampf(flash, 0.0, 1.0))
+	if berserk:
+		tint = tint.lerp(Color(1.0, 0.6, 0.55), 0.35)
+	draw_set_transform(Vector2(0.0, ground - lift), rot, Vector2(s * sx * flip, s * sy))
+	draw_texture_rect_region(_sprite_tex, Rect2(Vector2(-size.x * 0.5, -size.y), size), region, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if kind == "king_mochi":
+		var top := ground - lift - size.y * s * sy + radius * 0.25
+		var cw := radius * 0.55
+		var crown := PackedVector2Array([
+			Vector2(-cw, top), Vector2(-cw, top - cw * 0.7), Vector2(-cw * 0.5, top - cw * 0.35),
+			Vector2(0.0, top - cw * 0.9), Vector2(cw * 0.5, top - cw * 0.35), Vector2(cw, top - cw * 0.7), Vector2(cw, top)])
+		draw_colored_polygon(crown, Color(1.0, 0.82, 0.25))
+		crown.append(crown[0])
+		draw_polyline(crown, DrawUtil.OUTLINE, 2.0, true)
+	return true
 
 
 func _draw_by_kind(c: Color) -> void:
