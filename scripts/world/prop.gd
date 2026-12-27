@@ -7,9 +7,26 @@ extends StaticBody2D
 var kind := "tree"
 var size := 1.0
 var seed_value := 0.0
+## In the tower every piece is at least as tall as the hero, so it's easy to
+## see in a fight. Each piece's height at size 1, as drawn here.
+const HERO_H := 42.0
+const CODE_H := {
+	"mushroom": 48.0, "lavarock": 21.0, "ice": 38.0, "sandstone": 34.0, "thornbush": 37.0, "crystal": 44.0,
+	"bones": 24.0, "pillar": 76.0, "cog": 40.0, "shelf": 54.0, "cloud": 29.0, "coral": 30.0, "banner": 84.0,
+	"rock": 30.0,
+}
+## In town, these sprite pictures are drawn smaller (their old size).
+const TOWN_SMALL := ["barrel", "crates", "sign", "rock"]
+var base_size := 1.0
+var in_tower := false
 
 
 func _ready() -> void:
+	base_size = size
+	var gm: Node = get_parent().get_parent() if get_parent() != null else null
+	in_tower = gm is GameMap and (gm as GameMap).is_tower
+	if in_tower and CODE_H.has(kind):
+		size *= maxf(1.0, HERO_H / float(CODE_H[kind]))
 	collision_layer = 1
 	collision_mask = 0
 	seed_value = fposmod(position.x * 0.37 + position.y * 0.11, 1.0)
@@ -80,9 +97,14 @@ func _draw() -> void:
 	if PropSprites.on() and PropSprites.FOR_KIND.has(kind):
 		# The sprite look: a picture instead of shapes, mirrored on some.
 		var pic := str(PropSprites.FOR_KIND[kind])
+		var mult := base_size
+		if in_tower:
+			mult *= maxf(1.0, HERO_H / PropSprites.height(pic))
+		elif kind in TOWN_SMALL:
+			mult *= 0.65
 		var w := 30.0 if kind in ["tree", "pine"] else 16.0
-		DrawUtil.shadow(self, Vector2(0.0, 2.0), w * size)
-		PropSprites.draw(self, pic, Vector2(0.0, 4.0), size, seed_value > 0.5)
+		DrawUtil.shadow(self, Vector2(0.0, 2.0), w * mult)
+		PropSprites.draw(self, pic, Vector2(0.0, 4.0), mult, seed_value > 0.5)
 		return
 	var o := DrawUtil.OUTLINE
 	match kind:

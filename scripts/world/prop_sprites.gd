@@ -37,6 +37,13 @@ static func has(pic: String) -> bool:
 	return REGIONS.has(pic)
 
 
+## How tall [param pic] is in the world at size 1.
+static func height(pic: String) -> float:
+	if not REGIONS.has(pic):
+		return 1.0
+	return float((REGIONS[pic] as Array)[3]) * SCALE
+
+
 ## Draws [param pic] on [param ci] with its bottom middle at [param base].
 static func draw(ci: CanvasItem, pic: String, base: Vector2, mult: float = 1.0, flip: bool = false, tint: Color = Color.WHITE) -> bool:
 	if not REGIONS.has(pic):

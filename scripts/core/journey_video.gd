@@ -360,15 +360,19 @@ func _props_show() -> void:
 	p = main.player
 	p.camera.zoom = Vector2(1.9, 1.9)
 	var c: Vector2 = main.map.bounds.get_center()
-	var row := [["mushroom", 1.0], ["crystal", 1.0], ["bones", 1.0], ["pillar", 1.0], ["rock", 1.0], ["rock", 1.4]]
+	var row := [["mushroom", 1.0], ["crystal", 1.0], ["bones", 1.0], ["pillar", 1.0], ["rock", 1.0]]
 	for i in row.size():
 		var it: Array = row[i]
-		main.map.add_prop(str(it[0]), c + Vector2(-150.0 + 60.0 * float(i), 20.0), float(it[1]))
+		main.map.add_prop(str(it[0]), c + Vector2(-140.0 + 70.0 * float(i), 20.0), float(it[1]))
+	# The scenery still drawn the old way, at hero height too.
+	var old := ["lavarock", "ice", "sandstone", "thornbush", "cog", "cloud", "coral"]
+	for i in old.size():
+		main.map.add_prop(str(old[i]), c + Vector2(-210.0 + 70.0 * float(i), -70.0))
 	p.global_position = c + Vector2(0.0, 90.0)
 	p.facing = Vector2.UP
 	p.camera.reset_smoothing()
-	_say("Sprites: tower scenery")
-	await _wait(4.0)
+	_say("Tower objects, as tall as the hero")
+	await _wait(5.0)
 	# Explosive barrels: hit one, step back, and they go off in a chain.
 	var b0: Vector2 = c + Vector2(0.0, 230.0)
 	for off in [Vector2.ZERO, Vector2(80.0, -10.0), Vector2(160.0, 5.0)]:
