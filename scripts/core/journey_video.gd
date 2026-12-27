@@ -241,17 +241,17 @@ func _monster_show() -> void:
 	await _wait(0.3)
 	var p: Player = main.player
 	var zoom_was := p.camera.zoom
-	var c := main.map.bounds.get_center()
+	var c: Vector2 = main.map.bounds.get_center()
 	var kinds := ["mochi", "twin_mochi", "mochi_bit", "fire_mochi", "thornling", "buzzbee", "hopkin", "shroomp",
 		"pebblet", "cactling", "clackle", "wisp", "nightwing", "skelly_pup", "ember_imp"]
 	var lineup: Array = []
 	for i in kinds.size():
-		var at := c + Vector2(-350.0 + 50.0 * float(i), 40.0 + (25.0 if i % 2 == 1 else 0.0))
-		var m := main._smoke_spawn(str(kinds[i]), at)
+		var at: Vector2 = c + Vector2(-350.0 + 50.0 * float(i), 40.0 + (25.0 if i % 2 == 1 else 0.0))
+		var m: Monster = main._smoke_spawn(str(kinds[i]), at)
 		m.on_show = true
 		m.provoked = false
 		lineup.append(m)
-	var king := main._smoke_spawn("king_mochi", c + Vector2(0.0, -110.0))
+	var king: Monster = main._smoke_spawn("king_mochi", c + Vector2(0.0, -110.0))
 	king.on_show = true
 	king.provoked = false
 	lineup.append(king)
