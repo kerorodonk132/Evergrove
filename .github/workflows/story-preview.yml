@@ -11,7 +11,7 @@ name: Story preview video
 on:
   workflow_dispatch:
   push:
-    branches: ["video/story", "video/story-dry", "video/story-opening", "video/style", "video/monsters", "video/props"]
+    branches: ["video/story", "video/story-dry", "video/story-opening", "video/style", "video/monsters", "video/props", "video/props-dry"]
 
 env:
   GODOT_VERSION: 4.7.2
@@ -42,21 +42,23 @@ jobs:
         run: ./godot --headless --import || true
 
       - name: Dry run
-        if: github.ref_name == 'video/story-dry'
+        if: endsWith(github.ref_name, '-dry')
         run: |
-          timeout 1800 ./godot --headless --path . --fixed-fps 30 -- --story-preview > rec.log 2>&1 || true
+          ARGS="--story-preview"
+          [ "$GITHUB_REF_NAME" = "video/props-dry" ] && ARGS="--style-test look=props"
+          timeout 900 ./godot --headless --path . --fixed-fps 30 -- $ARGS > rec.log 2>&1 || true
           grep -E "SCRIPT ERROR|Parse Error|ERROR:" rec.log | sort | uniq -c | head -30 || true
           grep -E "JOURNEY|SMOKE|dialog:|choice:" rec.log | head -150 || true
           grep -q "JOURNEY DONE" rec.log || { echo "::error::The preview did not finish."; tail -60 rec.log; exit 1; }
 
       - name: Install a virtual screen and ffmpeg
-        if: github.ref_name != 'video/story-dry'
+        if: ${{ !endsWith(github.ref_name, '-dry') }}
         run: |
           sudo apt-get update -qq > /dev/null
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg > /dev/null
 
       - name: Record
-        if: github.ref_name != 'video/story-dry'
+        if: ${{ !endsWith(github.ref_name, '-dry') }}
         run: |
           timeout 5400 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 \
             --resolution 1280x720 --write-movie "$GITHUB_WORKSPACE/story.avi" --fixed-fps 30 \
@@ -67,7 +69,7 @@ jobs:
           ls -la story.avi
 
       - name: Make the video
-        if: github.ref_name != 'video/story-dry'
+        if: ${{ !endsWith(github.ref_name, '-dry') }}
         run: |
           mkdir -p out
           OUT="out/thistlewake_story_preview.mp4"
@@ -82,7 +84,7 @@ jobs:
           cp rec.log out/story_preview.log
 
       - name: Save to the story-preview branch
-        if: github.ref_name != 'video/story-dry'
+        if: ${{ !endsWith(github.ref_name, '-dry') }}
         run: |
           cd out
           git init -q -b story-preview
