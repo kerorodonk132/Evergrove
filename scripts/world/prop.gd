@@ -106,6 +106,8 @@ func _draw() -> void:
 		DrawUtil.shadow(self, Vector2(0.0, 2.0), w * mult)
 		PropSprites.draw(self, pic, Vector2(0.0, 4.0), mult, seed_value > 0.5)
 		return
+	if PropSprites.on() and _draw_town_sprite():
+		return
 	var o := DrawUtil.OUTLINE
 	match kind:
 		"tree":
@@ -518,6 +520,53 @@ func _draw_town_piece() -> void:
 				draw_circle(Vector2(-28.0 + 11.0 * float(i), -44.0 - float(i % 2) * 4.0), 5.5, fruit[i % fruit.size()])
 			for i in 6:
 				draw_arc(Vector2(-28.0 + 11.0 * float(i), -44.0 - float(i % 2) * 4.0), 5.5, 0.0, TAU, 16, o, 2.0, true)
+
+
+## The sprite look for the market stalls, the fountain and the forge, with
+## their water, fire and smoke still moving. False for pieces without a
+## picture (those are drawn in code).
+func _draw_town_sprite() -> bool:
+	var t := float(Time.get_ticks_msec()) * 0.001
+	match kind:
+		"stall", "fruitstall":
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), 52.0)
+			PropSprites.draw(self, "stall_pim" if kind == "stall" else "stall_fruit", Vector2(0.0, 4.0))
+		"fountain":
+			# The basin, rings on the water, the column, then the spray.
+			PropSprites.draw(self, "fountain_base", Vector2(0.0, 34.0))
+			var water := Vector2(0.0, -13.5)
+			draw_set_transform(water, 0.0, Vector2(1.0, 0.5))
+			for i in 3:
+				var rr := fposmod(t * 18.0 + float(i) * 16.0, 46.0)
+				draw_arc(Vector2.ZERO, rr, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.4 * (1.0 - rr / 46.0)), 2.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			PropSprites.draw(self, "fountain_top", Vector2(0.0, -8.0))
+			for i in 8:
+				var a := TAU * float(i) / 8.0
+				var reach := Vector2(cos(a) * 34.0, sin(a) * 20.0)
+				for k in 4:
+					var u := fposmod(t * 1.4 + float(k) * 0.25 + float(i) * 0.07, 1.0)
+					var pos := Vector2(0.0, -71.0) + reach * u + Vector2(0.0, -26.0 * sin(u * PI) + 54.0 * u * u)
+					draw_rect(Rect2(pos - Vector2(1.8, 1.8), Vector2(3.6, 3.6)), Color(0.8, 0.94, 1.0, 0.9 * (1.0 - u * 0.5)))
+		"forge":
+			DrawUtil.shadow(self, Vector2(0.0, 2.0), 66.0)
+			PropSprites.draw(self, "forge", Vector2(0.0, 3.0))
+			# Flames dancing on the coals, a warm glow and sparks inside the mouth.
+			var flick := 0.7 + 0.3 * sin(t * 13.0) * sin(t * 7.3)
+			draw_rect(Rect2(-38.0, -44.0, 46.0, 34.0), Color(1.0, 0.45, 0.15, 0.16 * flick))
+			for k in 6:
+				var fx := -35.0 + 7.5 * float(k)
+				var fh := 6.0 + 5.0 * absf(sin(t * 8.0 + float(k) * 1.9)) + 3.0 * sin(t * 13.0 + float(k))
+				draw_rect(Rect2(fx, -12.0 - fh, 6.0, fh), Color(1.0, 0.5, 0.15, 0.9))
+				draw_rect(Rect2(fx + 1.5, -12.0 - fh * 0.6, 3.0, fh * 0.6), Color(1.0, 0.85, 0.35))
+			for k in 5:
+				var su := fposmod(t * 0.9 + float(k) * 0.2, 1.0)
+				var sp := Vector2(-15.0 + sin(float(k) * 2.3 + su * 4.0) * 14.0, -16.0 - su * 28.0)
+				draw_rect(Rect2(sp - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color(1.0, 0.8, 0.35, 1.0 - su))
+			_draw_smoke(Vector2(25.0, -154.0), t, Color(0.55, 0.55, 0.58))
+		_:
+			return false
+	return true
 
 
 func _draw_house() -> void:

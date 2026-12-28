@@ -20,6 +20,11 @@ const REGIONS := {
 	"pillar": [276, 188, 60, 122],
 	"house_red": [340, 188, 488, 412],
 	"house_blue": [0, 604, 488, 412],
+	"stall_pim": [492, 604, 228, 192],
+	"stall_fruit": [724, 604, 228, 192],
+	"fountain_base": [0, 1020, 304, 200],
+	"fountain_top": [308, 1020, 112, 148],
+	"forge": [424, 1020, 268, 344],
 }
 ## Atlas pixels to world pixels (the same as the hero's sheet).
 const SCALE := 0.45

@@ -332,45 +332,43 @@ func _town_show() -> void:
 	Game.tutorial_step = 99
 	Game.changed.emit()
 	Player.film_no_death = true
-	# Before: the town's houses drawn in code.
+	# Before: the town square drawn in code.
 	Settings.hero_style = "classic"
 	await main.change_map("town", "start")
 	await _wait(0.5)
 	var p: Player = main.player
 	var zoom_was := p.camera.zoom
 	p.camera.zoom = Vector2(1.6, 1.6)
-	var top := Vector2(960.0, 240.0)
-	var red := Vector2(1120.0, 880.0)
-	var other := Vector2(165.0, 880.0)
 	for look in ["classic", "sprites"]:
 		Settings.hero_style = str(look)
 		_redraw_map()
-		p.global_position = top + Vector2(-150.0, 62.0)
+		p.global_position = Vector2(540.0, 640.0)
 		p.facing = Vector2.RIGHT
 		p.camera.reset_smoothing()
-		_say("Before: the house drawn in code" if look == "classic" else "After: pixel-art house (blue roof)")
+		_say("Before: drawn in code" if look == "classic" else "After: pixel art")
 		await _wait(1.2)
 		Game.touch_move = Vector2.RIGHT * 0.6
-		await _wait(3.2)
+		await _wait(2.6)
 		Game.touch_move = Vector2.ZERO
 		await _wait(1.0)
-	# The other two houses: one red roof, one blue.
-	for spot in [[red + Vector2(-150.0, 10.0), Vector2.RIGHT, "Red roof"], [other + Vector2(150.0, 10.0), Vector2.LEFT, "Blue roof, the smoke still moves"]]:
+	# Close-ups of each new piece, with the hero beside it.
+	p.camera.zoom = Vector2(2.1, 2.1)
+	var spots := [[Vector2(700.0, 560.0), Vector2.LEFT, "The fountain: the water still moves"],
+		[Vector2(625.0, 845.0), Vector2.UP, "Pim's stall and the fruit stall"],
+		[Vector2(860.0, 730.0), Vector2.RIGHT, "The forge: the fire and smoke still move"],
+		[Vector2(1000.0, 310.0), Vector2.LEFT, "The houses"]]
+	for spot in spots:
 		var sp: Array = spot
 		p.global_position = sp[0]
 		p.facing = sp[1]
 		p.camera.reset_smoothing()
 		_say(str(sp[2]))
-		await _wait(2.6)
-		Game.touch_move = -(sp[1] as Vector2) * 0.6
-		await _wait(0.8)
-		Game.touch_move = Vector2.ZERO
-		await _wait(0.8)
+		await _wait(3.2)
 	# The whole town at the normal distance.
 	p.camera.zoom = zoom_was
-	p.global_position = Vector2(640.0, 560.0)
+	p.global_position = Vector2(640.0, 600.0)
 	p.camera.reset_smoothing()
-	_say("The town: new houses, the other buildings still drawn the old way")
+	_say("The town at normal distance")
 	await _wait(1.5)
 	for mv in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
 		Game.touch_move = (mv as Vector2) * 0.7
