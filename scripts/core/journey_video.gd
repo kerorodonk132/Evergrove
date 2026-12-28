@@ -347,22 +347,21 @@ func _town_show() -> void:
 			p.global_position = half
 			p.facing = Vector2.RIGHT
 			p.camera.reset_smoothing()
-			_say("Before: drawn in code" if look == "classic" else "After: pixel art, ground too")
+			_say("Before: drawn in code" if look == "classic" else "After: pixel art, townsfolk and animals too")
 			await _wait(1.6)
 			Game.touch_move = Vector2.RIGHT * 0.6
 			await _wait(1.6)
 			Game.touch_move = Vector2.ZERO
 			await _wait(0.6)
-	# Close-ups of each new piece, with the hero beside it.
-	p.camera.zoom = Vector2(2.1, 2.1)
-	var spots := [[Vector2(180.0, 232.0), Vector2.RIGHT, "The guild hall: the flags still wave", 1.6],
-		[Vector2(425.0, 735.0), Vector2.LEFT, "Hana's kitchen: the fire and steam still move", 1.9],
-		[Vector2(500.0, 245.0), Vector2.RIGHT, "The Statue of Beginnings and the training dummy", 2.1],
-		[Vector2(860.0, 730.0), Vector2.UP, "The forge, the anvil and the weapon rack", 2.1],
-		[Vector2(940.0, 420.0), Vector2.RIGHT, "The bounty board", 2.1],
-		[Vector2(700.0, 560.0), Vector2.LEFT, "The fountain", 2.1],
-		[Vector2(625.0, 800.0), Vector2.UP, "Pim's stall and the fruit stall", 2.1],
-		[Vector2(830.0, 300.0), Vector2.RIGHT, "The houses", 2.1]]
+	# Close-ups of the townsfolk and the animals (some walks to make them react).
+	var spots := [[Vector2(470.0, 335.0), Vector2.RIGHT, "Elder Mira and Guild Master Lio", 2.0, Vector2.ZERO],
+		[Vector2(445.0, 800.0), Vector2.RIGHT, "Hana the Cook and Pim the Merchant", 1.9, Vector2.ZERO],
+		[Vector2(1010.0, 440.0), Vector2.LEFT, "Bounty Clerk Odo", 2.1, Vector2.ZERO],
+		[Vector2(880.0, 760.0), Vector2.RIGHT, "Gaspar the Smith", 2.1, Vector2.ZERO],
+		[Vector2(235.0, 430.0), Vector2.LEFT, "Nether Keeper Vex", 2.1, Vector2.ZERO],
+		[Vector2(300.0, 600.0), Vector2.LEFT, "Chickens: they scatter when you run at them", 2.1, Vector2.LEFT],
+		[Vector2(1010.0, 300.0), Vector2.LEFT, "The cat naps, and wakes when you come close", 2.3, Vector2.LEFT],
+		[Vector2(470.0, 430.0), Vector2.RIGHT, "Birds on the plaza fly off when you come near", 2.0, Vector2.RIGHT]]
 	for spot in spots:
 		var sp: Array = spot
 		p.camera.zoom = Vector2.ONE * float(sp[3])
@@ -370,7 +369,15 @@ func _town_show() -> void:
 		p.facing = sp[1]
 		p.camera.reset_smoothing()
 		_say(str(sp[2]))
-		await _wait(3.0)
+		var walk: Vector2 = sp[4]
+		if walk == Vector2.ZERO:
+			await _wait(3.0)
+		else:
+			await _wait(1.6)
+			Game.touch_move = walk * 0.7
+			await _wait(1.1)
+			Game.touch_move = Vector2.ZERO
+			await _wait(1.4)
 	# The whole town at the normal distance.
 	p.camera.zoom = zoom_was
 	p.global_position = Vector2(640.0, 600.0)

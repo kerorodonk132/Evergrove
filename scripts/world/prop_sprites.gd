@@ -58,8 +58,9 @@ static func height(pic: String) -> float:
 	return float((REGIONS[pic] as Array)[3]) * SCALE
 
 
-## Draws [param pic] on [param ci] with its bottom middle at [param base].
-static func draw(ci: CanvasItem, pic: String, base: Vector2, mult: float = 1.0, flip: bool = false, tint: Color = Color.WHITE) -> bool:
+## Draws [param pic] on [param ci] with its bottom middle at [param base],
+## turned by [param rot] around that point.
+static func draw(ci: CanvasItem, pic: String, base: Vector2, mult: float = 1.0, flip: bool = false, tint: Color = Color.WHITE, rot: float = 0.0) -> bool:
 	if not REGIONS.has(pic):
 		return false
 	if _tex == null:
@@ -69,7 +70,7 @@ static func draw(ci: CanvasItem, pic: String, base: Vector2, mult: float = 1.0, 
 	var r: Array = REGIONS[pic]
 	var region := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
 	var s := SCALE * mult
-	ci.draw_set_transform(base, 0.0, Vector2(-s if flip else s, s))
+	ci.draw_set_transform(base, rot, Vector2(-s if flip else s, s))
 	ci.draw_texture_rect_region(_tex, Rect2(Vector2(-region.size.x * 0.5, -region.size.y), region.size), region, tint)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	return true

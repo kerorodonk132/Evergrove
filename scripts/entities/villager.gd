@@ -102,6 +102,40 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var pic := _sprite_pic()
+	if pic != "" and FolkSprites.on():
+		_draw_sprite(pic)
+	else:
+		_draw_body()
+	_draw_bubble()
+
+
+## Their picture in the sprite look, from what they wear.
+func _sprite_pic() -> String:
+	if kid:
+		return "kid"
+	match hat:
+		"straw":
+			return "farmer"
+		"kerchief":
+			return "girl"
+		"cap":
+			return "capman"
+	return "oldman"
+
+
+## The sprite look: a bob and a little sway as they walk, a breath when still.
+func _draw_sprite(pic: String) -> void:
+	var k := 0.78 if kid else 1.0
+	var moving := velocity.length() > 1.0
+	var hop := absf(sin(anim * 9.0)) * 2.0 if moving else 0.0
+	var sway := sin(anim * 9.0) * 0.07 if moving else 0.0
+	DrawUtil.shadow(self, Vector2(0.0, 12.0 * k), 11.0 * k)
+	var sc := FolkSprites.SCALE * (0.85 if kid else 1.0) * (1.0 if moving else 1.0 + sin(anim * 2.0) * 0.012)
+	FolkSprites.draw(self, pic, Vector2(0.0, 13.0 * k - hop), sc, _face, sway)
+
+
+func _draw_body() -> void:
 	# Drawn without a transform and with like shapes together: a transform
 	# change or a switch between lines and fills each costs a draw call.
 	var k := 0.78 if kid else 1.0
@@ -140,6 +174,10 @@ func _draw() -> void:
 		"cap":
 			DrawUtil.ellipse_outlined(self, head + Vector2(-1.0 * f, -8.0) * k, 9.0 * k, 4.5 * k, Color(0.3, 0.45, 0.7))
 			DrawUtil.ellipse(self, head + Vector2(8.0 * f, -6.0) * k, 6.0 * k, 2.0 * k, Color(0.3, 0.45, 0.7))
+
+
+func _draw_bubble() -> void:
+	var k := 0.78 if kid else 1.0
 	if _say_time > 0.0:
 		# A little speech bubble.
 		var a2 := clampf(_say_time / 0.4, 0.0, 1.0)

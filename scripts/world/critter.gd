@@ -19,6 +19,8 @@ var _goal := Vector2.ZERO
 var _vel := Vector2.ZERO
 var _home := Vector2.ZERO
 var _cluck_cd := 0.0
+## Which of the four butterfly colours (yellow, blue, pink, white).
+var _variant := 0
 static var _flutter_cd := 0.0
 
 
@@ -27,7 +29,8 @@ func _ready() -> void:
 	_home = position
 	t = randf_range(0.0, 3.0)
 	if kind == "butterfly":
-		color = [Color(1.0, 0.8, 0.35), Color(0.65, 0.8, 1.0), Color(1.0, 0.6, 0.8), Color(0.95, 0.95, 1.0)][randi() % 4]
+		_variant = randi() % 4
+		color = [Color(1.0, 0.8, 0.35), Color(0.65, 0.8, 1.0), Color(1.0, 0.6, 0.8), Color(0.95, 0.95, 1.0)][_variant]
 	if kind == "cat":
 		state = "sleep"
 		t = randf_range(6.0, 12.0)
@@ -177,6 +180,8 @@ func _bird(delta: float) -> void:
 
 
 func _draw() -> void:
+	if FolkSprites.on() and _draw_sprite():
+		return
 	var o := DrawUtil.OUTLINE
 	match kind:
 		"chicken":
@@ -247,3 +252,37 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([c, c + Vector2(-6.0 * flap, -5.0), c + Vector2(-5.0 * flap, 2.0)]), color)
 			draw_colored_polygon(PackedVector2Array([c, c + Vector2(6.0 * flap, -5.0), c + Vector2(5.0 * flap, 2.0)]), color)
 			draw_line(c + Vector2(0.0, -2.0), c + Vector2(0.0, 2.0), o, 1.5)
+
+
+## The sprite look: each animal's picture from the sheet, with the same moves
+## (pecking, hopping, napping, flapping) done as tips, bobs and squashes.
+func _draw_sprite() -> bool:
+	match kind:
+		"chicken":
+			var peck := state == "peck" and fmod(anim, 0.8) < 0.25
+			var run := state == "flee" or state == "walk"
+			var hop := absf(sin(anim * (22.0 if state == "flee" else 12.0))) * 1.5 if run else 0.0
+			DrawUtil.shadow(self, Vector2(0.0, 6.0), 8.0)
+			FolkSprites.draw(self, "chicken", Vector2(0.0, 7.0 - hop), 0.4, face, 0.45 * face if peck else 0.0)
+		"cat":
+			var grey := color.r < 0.5
+			DrawUtil.shadow(self, Vector2(0.0, 5.0), 11.0)
+			if state == "sleep":
+				FolkSprites.draw(self, "cat_grey_sleep" if grey else "cat_sleep", Vector2(0.0, 6.0), 0.46, face, 0.0, Color.WHITE, Vector2(1.0, 1.0 + sin(anim * 2.0) * 0.04))
+				var z := fposmod(anim * 0.6, 1.0)
+				DrawUtil.label(self, Vector2(10.0 + z * 6.0, -14.0 - z * 14.0), "z", 10, Color(1.0, 1.0, 1.0, 1.0 - z))
+			else:
+				var step := absf(sin(anim * 10.0)) * 1.2 if state == "walk" else 0.0
+				FolkSprites.draw(self, "cat_grey" if grey else "cat", Vector2(0.0, 6.0 - step), 0.52, face)
+		"bird":
+			var flying := state == "fly" or state == "land"
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), maxf(1.0, 5.0 - height * 0.03) if flying else 5.0)
+			var flap := 0.75 + 0.25 * sin(anim * 30.0) if flying else 1.0
+			FolkSprites.draw(self, "bird", Vector2(0.0, 4.0 - height), 0.34, face, -0.2 * face if flying else 0.0, Color.WHITE, Vector2(1.0, flap))
+		"butterfly":
+			var pics := ["butterfly_yellow", "butterfly_blue", "butterfly_pink", "butterfly_white"]
+			var wing := maxf(0.15, absf(sin(anim * 16.0)))
+			FolkSprites.draw(self, str(pics[_variant]), Vector2(0.0, 5.0 - height), 0.3, 1.0, 0.0, Color.WHITE, Vector2(wing, 1.0))
+		_:
+			return false
+	return true

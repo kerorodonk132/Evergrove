@@ -10,6 +10,8 @@ var highlight := false
 var anim := 0.0
 var has_news := false
 var hide_body := false
+## Which way they face in the sprite look (1 right, -1 left).
+var _face := 1.0
 ## Names show when you're this close (each label costs two draw calls, and a
 ## busy town has a dozen people in view).
 const NAME_RANGE := 260.0
@@ -45,6 +47,9 @@ func _draw() -> void:
 			var p := "Tap TALK" if Game.use_touch and not Game.pad_active else "[%s] Look" % Game.glyph("interact")
 			DrawUtil.label(self, Vector2(0.0, 30.0), p, 12, Color(1.0, 1.0, 1.0))
 		return
+	if FolkSprites.on() and FolkSprites.NPC_PIC.has(npc_id):
+		_draw_sprite()
+		return
 	var bob := sin(anim * 2.0) * 1.0
 	DrawUtil.shadow(self, Vector2(0.0, 13.0), 13.0)
 	DrawUtil.ellipse_outlined(self, Vector2(0.0, 2.0 + bob), 11.0, 11.0, body_color)
@@ -64,6 +69,26 @@ func _draw() -> void:
 		DrawUtil.label(self, Vector2(0.0, -30.0), display_name, 12, Color(1.0, 0.95, 0.75))
 	if has_news:
 		var y := -48.0 + sin(anim * 4.0) * 2.0
+		DrawUtil.label(self, Vector2(0.0, y), "!", 22, Color(1.0, 0.85, 0.3))
+	if highlight:
+		draw_arc(Vector2(0.0, 13.0), 20.0, 0.0, TAU, 32, Color(1.0, 0.95, 0.5, 0.8), 2.0, true)
+		var prompt := "Tap TALK" if Game.use_touch and not Game.pad_active else "[%s] Talk" % Game.glyph("interact")
+		DrawUtil.label(self, Vector2(0.0, 40.0), prompt, 12, Color(1.0, 1.0, 1.0))
+
+
+## The sprite look: their picture from the sheet, breathing a little, turned
+## towards you when you come close; name, news mark and prompt sit higher.
+func _draw_sprite() -> void:
+	var p := get_tree().get_first_node_in_group("player") as Node2D
+	if p != null and p.global_position.distance_to(global_position) < 120.0 and absf(p.global_position.x - global_position.x) > 4.0:
+		_face = signf(p.global_position.x - global_position.x)
+	DrawUtil.shadow(self, Vector2(0.0, 13.0), 13.0)
+	var breathe := 1.0 + sin(anim * 2.0) * 0.012
+	FolkSprites.draw(self, str(FolkSprites.NPC_PIC[npc_id]), Vector2(0.0, 14.0), FolkSprites.SCALE * breathe, _face)
+	if highlight or _player_near():
+		DrawUtil.label(self, Vector2(0.0, -40.0), display_name, 12, Color(1.0, 0.95, 0.75))
+	if has_news:
+		var y := -58.0 + sin(anim * 4.0) * 2.0
 		DrawUtil.label(self, Vector2(0.0, y), "!", 22, Color(1.0, 0.85, 0.3))
 	if highlight:
 		draw_arc(Vector2(0.0, 13.0), 20.0, 0.0, TAU, 32, Color(1.0, 0.95, 0.5, 0.8), 2.0, true)

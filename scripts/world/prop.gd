@@ -619,9 +619,7 @@ func _draw_town_sprite() -> bool:
 		"dummy":
 			# The dummy rocks a little on its feet.
 			DrawUtil.shadow(self, Vector2(0.0, 4.0), 16.0)
-			draw_set_transform(Vector2.ZERO, sin(t * 1.3 + seed_value * 5.0) * 0.06, Vector2.ONE)
-			PropSprites.draw(self, "dummy", Vector2(0.0, 3.6))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			PropSprites.draw(self, "dummy", Vector2(0.0, 3.6), 1.0, false, Color.WHITE, sin(t * 1.3 + seed_value * 5.0) * 0.06)
 		_:
 			return false
 	return true
