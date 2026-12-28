@@ -572,6 +572,40 @@ func _draw_town_sprite() -> bool:
 				var sp := Vector2(-15.0 + sin(float(k) * 2.3 + su * 4.0) * 14.0, -16.0 - su * 28.0)
 				draw_rect(Rect2(sp - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color(1.0, 0.8, 0.35, 1.0 - su))
 			_draw_smoke(Vector2(25.0, -154.0), t, Color(0.55, 0.55, 0.58))
+		"guildhall":
+			var s := size
+			DrawUtil.shadow(self, Vector2(0.0, 2.0), 125.0 * s)
+			PropSprites.draw(self, "guildhall", Vector2(0.0, 7.0) * s, s)
+			# A guild flag on each pole, waving (the poles are in the picture).
+			var o := DrawUtil.OUTLINE
+			for side in [-1.0, 1.0]:
+				var px: float = 128.0 * side
+				var wave := sin(t * 2.6 + side) * 4.0
+				var cloth := PackedVector2Array([Vector2(px, -150.0), Vector2(px + 36.0 * side, -147.0 + wave),
+					Vector2(px + 29.0 * side, -132.0 + wave * 0.8), Vector2(px + 36.0 * side, -116.0 + wave), Vector2(px, -114.0)])
+				for i in cloth.size():
+					cloth[i] = cloth[i] * s
+				draw_colored_polygon(cloth, Color(0.2, 0.34, 0.74))
+				draw_rect(Rect2((Vector2(px + 13.0 * side, -132.0 + wave * 0.5) - Vector2(4.0, 4.0)) * s, Vector2(8.0, 8.0) * s), Color(0.95, 0.8, 0.3))
+				cloth.append(cloth[0])
+				draw_polyline(cloth, o, 2.0)
+		"kitchen":
+			DrawUtil.shadow(self, Vector2(0.0, 2.0), 95.0)
+			PropSprites.draw(self, "kitchen", Vector2(0.0, 5.4))
+			# Fire under the pot and steam off the stew.
+			var kf := Color(1.0, 0.5, 0.15, 0.92)
+			for k in 4:
+				var kx := 41.0 + 7.0 * float(k)
+				var kh := 4.0 + 3.0 * absf(sin(t * 8.0 + float(k) * 1.7))
+				draw_rect(Rect2(kx, 1.0 - kh, 6.0, kh), kf)
+				draw_rect(Rect2(kx + 2.0, 1.0 - kh * 0.6, 2.0, kh * 0.6), Color(1.0, 0.85, 0.35))
+			_draw_smoke(Vector2(55.0, -46.0), t * 1.6, Color(1.0, 1.0, 1.0))
+		"rack":
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), 30.0)
+			PropSprites.draw(self, "rack", Vector2(0.0, 3.6))
+		"board":
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), 50.0)
+			PropSprites.draw(self, "board", Vector2(0.0, 3.6))
 		_:
 			return false
 	return true

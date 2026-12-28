@@ -339,23 +339,28 @@ func _town_show() -> void:
 	var p: Player = main.player
 	var zoom_was := p.camera.zoom
 	p.camera.zoom = Vector2(1.6, 1.6)
-	for look in ["classic", "sprites"]:
-		Settings.hero_style = str(look)
-		_redraw_map()
-		p.global_position = Vector2(540.0, 640.0)
-		p.facing = Vector2.RIGHT
-		p.camera.reset_smoothing()
-		_say("Before: drawn in code" if look == "classic" else "After: pixel art")
-		await _wait(1.2)
-		Game.touch_move = Vector2.RIGHT * 0.6
-		await _wait(2.6)
-		Game.touch_move = Vector2.ZERO
-		await _wait(1.0)
+	# Before and after: the top of the square, then the bottom.
+	for half in [Vector2(640.0, 330.0), Vector2(540.0, 640.0)]:
+		for look in ["classic", "sprites"]:
+			Settings.hero_style = str(look)
+			_redraw_map()
+			p.global_position = half
+			p.facing = Vector2.RIGHT
+			p.camera.reset_smoothing()
+			_say("Before: drawn in code" if look == "classic" else "After: pixel art")
+			await _wait(1.6)
+			Game.touch_move = Vector2.RIGHT * 0.6
+			await _wait(1.6)
+			Game.touch_move = Vector2.ZERO
+			await _wait(0.6)
 	# Close-ups of each new piece, with the hero beside it.
 	p.camera.zoom = Vector2(2.1, 2.1)
-	var spots := [[Vector2(700.0, 560.0), Vector2.LEFT, "The fountain: the water still moves"],
+	var spots := [[Vector2(205.0, 300.0), Vector2.RIGHT, "The guild hall: the flags still wave"],
+		[Vector2(190.0, 760.0), Vector2.RIGHT, "Hana's kitchen: the fire and steam still move"],
+		[Vector2(860.0, 730.0), Vector2.UP, "The forge and the weapon rack"],
+		[Vector2(940.0, 420.0), Vector2.RIGHT, "The bounty board"],
+		[Vector2(700.0, 560.0), Vector2.LEFT, "The fountain"],
 		[Vector2(625.0, 800.0), Vector2.UP, "Pim's stall and the fruit stall"],
-		[Vector2(860.0, 730.0), Vector2.RIGHT, "The forge: the fire and smoke still move"],
 		[Vector2(830.0, 300.0), Vector2.RIGHT, "The houses"]]
 	for spot in spots:
 		var sp: Array = spot
@@ -363,7 +368,7 @@ func _town_show() -> void:
 		p.facing = sp[1]
 		p.camera.reset_smoothing()
 		_say(str(sp[2]))
-		await _wait(3.2)
+		await _wait(3.0)
 	# The whole town at the normal distance.
 	p.camera.zoom = zoom_was
 	p.global_position = Vector2(640.0, 600.0)
