@@ -16,6 +16,10 @@ var paths: Array = []
 var plazas: Array = []
 ## Each deco: [String kind, Vector2 pos, float size, Color]
 var decos: Array = []
+## A painted pixel-art floor for this map (the town has one). In the sprite
+## look it is shown instead of the drawn paths, plazas and flowers.
+var pixel_texture: Texture2D = null
+var _pixel: Sprite2D = null
 
 
 func _ready() -> void:
@@ -54,6 +58,29 @@ func _bake() -> void:
 				var a := TAU * float(i) / 5.0
 				f.add_ellipse(pos + Vector2.from_angle(a) * 2.6 * sz, 2.0 * sz, 2.0 * sz, col, 8)
 			f.add_ellipse(pos, 1.6 * sz, 1.6 * sz, Color(1.0, 0.92, 0.4), 8)
+	if pixel_texture != null:
+		_pixel = Sprite2D.new()
+		_pixel.name = "Painted"
+		_pixel.texture = pixel_texture
+		_pixel.centered = false
+		_pixel.position = bounds.position
+		_pixel.scale = Vector2(PropSprites.SCALE, PropSprites.SCALE)
+		_pixel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_pixel.z_index = 1
+		add_child(_pixel)
+	refresh_look()
+
+
+## Shows the painted floor in the sprite look, the drawn one otherwise (the
+## dark grass beyond the map's edge stays either way).
+func refresh_look() -> void:
+	if _pixel == null:
+		return
+	var painted := PropSprites.on()
+	_pixel.visible = painted
+	for c in get_children():
+		if c != _pixel and c.name != "Grass" and c is CanvasItem:
+			(c as CanvasItem).visible = not painted
 
 
 ## Paths (a darker edge, then the path, round at every bend) and plazas

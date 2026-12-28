@@ -77,6 +77,8 @@ static func _town() -> GameMap:
 	m.ground.add_path(PackedVector2Array([Vector2(740.0, 580.0), Vector2(960.0, 760.0), Vector2(1120.0, 890.0)]), 44.0, DIRT)
 	m.ground.add_plaza(Vector2(620.0, 470.0), 175.0, STONE)
 	m.ground.scatter_decor(rng, 260, FLOWERS)
+	# The painted floor for the sprite look (made to match these paths and the plaza).
+	m.ground.pixel_texture = load("res://assets/sprites/town_ground.png") as Texture2D
 
 	m.add_prop("fountain", Vector2(620.0, 480.0))
 	m.add_prop("statue", Vector2(620.0, 205.0))

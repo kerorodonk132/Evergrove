@@ -836,6 +836,7 @@ func _toggle_hero_style() -> void:
 		for c in Game.main.map.entities.get_children():
 			if c is CanvasItem:
 				(c as CanvasItem).queue_redraw()
+		Game.main.map.ground.refresh_look()
 	rebuild()
 
 

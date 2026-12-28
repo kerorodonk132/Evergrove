@@ -347,7 +347,7 @@ func _town_show() -> void:
 			p.global_position = half
 			p.facing = Vector2.RIGHT
 			p.camera.reset_smoothing()
-			_say("Before: drawn in code" if look == "classic" else "After: pixel art")
+			_say("Before: drawn in code" if look == "classic" else "After: pixel art, ground too")
 			await _wait(1.6)
 			Game.touch_move = Vector2.RIGHT * 0.6
 			await _wait(1.6)
@@ -394,6 +394,7 @@ func _redraw_map() -> void:
 	for c in ents.get_children():
 		if c is CanvasItem:
 			(c as CanvasItem).queue_redraw()
+	main.map.ground.refresh_look()
 
 
 func _props_show() -> void:
