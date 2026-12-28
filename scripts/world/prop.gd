@@ -522,6 +522,13 @@ func _draw_town_piece() -> void:
 
 func _draw_house() -> void:
 	var s := size
+	if PropSprites.on():
+		# The sprite look: a timber-framed cottage, red or blue roof, with
+		# smoke from its chimney.
+		DrawUtil.shadow(self, Vector2(0.0, 2.0), 112.0 * s)
+		PropSprites.draw(self, "house_blue" if seed_value > 0.5 else "house_red", Vector2(0.0, 6.0), s)
+		_draw_smoke(Vector2(37.0, -182.0) * s, float(Time.get_ticks_msec()) * 0.001, Color(0.85, 0.85, 0.88))
+		return
 	var o := DrawUtil.OUTLINE
 	var wall := Color(0.96, 0.9, 0.78)
 	var roof := Color(0.82, 0.38, 0.32).lerp(Color(0.35, 0.5, 0.8), seed_value)

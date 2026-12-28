@@ -202,6 +202,9 @@ func style_test() -> void:
 	if "look=props" in OS.get_cmdline_user_args():
 		await _props_show()
 		return
+	if "look=town" in OS.get_cmdline_user_args():
+		await _town_show()
+		return
 	var runs := [["swordsman", "classic", 2.4], ["swordsman", "sprites", 2.4], ["swordsman", "sprites", 0.0]]
 	if "look=floating" in OS.get_cmdline_user_args():
 		runs = [["swordsman", "classic", 2.4], ["swordsman", "floating", 2.4], ["mage", "floating", 2.4], ["archer", "floating", 2.4]]
@@ -323,6 +326,71 @@ func _monster_show() -> void:
 
 ## Objects in the sprite look: the town's trees, crates, barrels and signs;
 ## tower scenery; and explosive barrels going off in a chain.
+func _town_show() -> void:
+	Game.change_job("swordsman")
+	Game.level = maxi(Game.level, 30)
+	Game.tutorial_step = 99
+	Game.changed.emit()
+	Player.film_no_death = true
+	# Before: the town's houses drawn in code.
+	Settings.hero_style = "classic"
+	await main.change_map("town", "start")
+	await _wait(0.5)
+	var p: Player = main.player
+	var zoom_was := p.camera.zoom
+	p.camera.zoom = Vector2(1.6, 1.6)
+	var top := Vector2(960.0, 240.0)
+	var red := Vector2(1120.0, 880.0)
+	var other := Vector2(165.0, 880.0)
+	for look in ["classic", "sprites"]:
+		Settings.hero_style = str(look)
+		_redraw_map()
+		p.global_position = top + Vector2(-150.0, 62.0)
+		p.facing = Vector2.RIGHT
+		p.camera.reset_smoothing()
+		_say("Before: the house drawn in code" if look == "classic" else "After: pixel-art house (blue roof)")
+		await _wait(1.2)
+		Game.touch_move = Vector2.RIGHT * 0.6
+		await _wait(3.2)
+		Game.touch_move = Vector2.ZERO
+		await _wait(1.0)
+	# The other two houses: one red roof, one blue.
+	for spot in [[red + Vector2(-150.0, 10.0), Vector2.RIGHT, "Red roof"], [other + Vector2(150.0, 10.0), Vector2.LEFT, "Blue roof, the smoke still moves"]]:
+		var sp: Array = spot
+		p.global_position = sp[0]
+		p.facing = sp[1]
+		p.camera.reset_smoothing()
+		_say(str(sp[2]))
+		await _wait(2.6)
+		Game.touch_move = -(sp[1] as Vector2) * 0.6
+		await _wait(0.8)
+		Game.touch_move = Vector2.ZERO
+		await _wait(0.8)
+	# The whole town at the normal distance.
+	p.camera.zoom = zoom_was
+	p.global_position = Vector2(640.0, 560.0)
+	p.camera.reset_smoothing()
+	_say("The town: new houses, the other buildings still drawn the old way")
+	await _wait(1.5)
+	for mv in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+		Game.touch_move = (mv as Vector2) * 0.7
+		await _wait(1.2)
+	Game.touch_move = Vector2.ZERO
+	await _wait(1.5)
+	_say("")
+	await _wait(0.5)
+	print("JOURNEY DONE town show, %s long" % _clock())
+	get_tree().quit(0)
+
+
+func _redraw_map() -> void:
+	# Objects draw once: redraw them after the look changes.
+	var ents: Node = main.map.entities
+	for c in ents.get_children():
+		if c is CanvasItem:
+			(c as CanvasItem).queue_redraw()
+
+
 func _props_show() -> void:
 	Settings.hero_style = "sprites"
 	Game.change_job("swordsman")

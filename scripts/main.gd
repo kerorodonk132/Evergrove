@@ -3503,7 +3503,7 @@ func _smoke_trail() -> void:
 	map.entities.add_child(sb)
 	objs.append(sb)
 	await _wait(0.3)
-	var objs_ok := PropSprites.has("barrel_explosive") and PropSprites.has(str(PropSprites.FOR_KIND["tree"]))
+	var objs_ok := PropSprites.has("barrel_explosive") and PropSprites.has("house_red") and PropSprites.has("house_blue") and PropSprites.has(str(PropSprites.FOR_KIND["tree"]))
 	for o in objs:
 		if is_instance_valid(o):
 			(o as Node).queue_free()

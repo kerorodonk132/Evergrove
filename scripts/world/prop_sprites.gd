@@ -18,6 +18,8 @@ const REGIONS := {
 	"crystal": [92, 188, 72, 96],
 	"bones": [168, 188, 104, 62],
 	"pillar": [276, 188, 60, 122],
+	"house_red": [340, 188, 488, 412],
+	"house_blue": [0, 604, 488, 412],
 }
 ## Atlas pixels to world pixels (the same as the hero's sheet).
 const SCALE := 0.45
