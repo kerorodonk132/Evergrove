@@ -360,7 +360,7 @@ func _town_show() -> void:
 		[Vector2(880.0, 760.0), Vector2.RIGHT, "Gaspar the Smith", 2.1, Vector2.ZERO],
 		[Vector2(235.0, 430.0), Vector2.LEFT, "Nether Keeper Vex", 2.1, Vector2.ZERO],
 		[Vector2(255.0, 548.0), Vector2.LEFT, "Chickens: they scatter when you run at them", 2.1, Vector2.LEFT],
-		[Vector2(830.0, 330.0), Vector2.RIGHT, "The cat naps, and wakes when you come close", 2.3, Vector2.RIGHT],
+		[Vector2(800.0, 290.0), Vector2.RIGHT, "The cat naps, and wakes when you come close", 2.3, Vector2.RIGHT],
 		[Vector2(470.0, 430.0), Vector2.RIGHT, "Birds on the plaza fly off when you come near", 2.0, Vector2.RIGHT]]
 	for spot in spots:
 		var sp: Array = spot
