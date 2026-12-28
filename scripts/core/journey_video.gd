@@ -354,9 +354,9 @@ func _town_show() -> void:
 	# Close-ups of each new piece, with the hero beside it.
 	p.camera.zoom = Vector2(2.1, 2.1)
 	var spots := [[Vector2(700.0, 560.0), Vector2.LEFT, "The fountain: the water still moves"],
-		[Vector2(625.0, 845.0), Vector2.UP, "Pim's stall and the fruit stall"],
+		[Vector2(625.0, 800.0), Vector2.UP, "Pim's stall and the fruit stall"],
 		[Vector2(860.0, 730.0), Vector2.RIGHT, "The forge: the fire and smoke still move"],
-		[Vector2(1000.0, 310.0), Vector2.LEFT, "The houses"]]
+		[Vector2(830.0, 300.0), Vector2.RIGHT, "The houses"]]
 	for spot in spots:
 		var sp: Array = spot
 		p.global_position = sp[0]

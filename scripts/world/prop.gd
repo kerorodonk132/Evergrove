@@ -554,11 +554,19 @@ func _draw_town_sprite() -> bool:
 			# Flames dancing on the coals, a warm glow and sparks inside the mouth.
 			var flick := 0.7 + 0.3 * sin(t * 13.0) * sin(t * 7.3)
 			draw_rect(Rect2(-38.0, -44.0, 46.0, 34.0), Color(1.0, 0.45, 0.15, 0.16 * flick))
-			for k in 6:
-				var fx := -35.0 + 7.5 * float(k)
-				var fh := 6.0 + 5.0 * absf(sin(t * 8.0 + float(k) * 1.9)) + 3.0 * sin(t * 13.0 + float(k))
-				draw_rect(Rect2(fx, -12.0 - fh, 6.0, fh), Color(1.0, 0.5, 0.15, 0.9))
-				draw_rect(Rect2(fx + 1.5, -12.0 - fh * 0.6, 3.0, fh * 0.6), Color(1.0, 0.85, 0.35))
+			# Flames: pointed tongues in steps (wide base, narrow tip), a
+			# yellow heart in each, every one flickering on its own.
+			var hot := Color(1.0, 0.85, 0.35)
+			var flame := Color(1.0, 0.48, 0.14, 0.92)
+			for k in 5:
+				var fx := -37.0 + 9.0 * float(k)
+				var fh := (9.0 if k % 2 == 0 else 13.0) + 5.0 * absf(sin(t * 7.0 + float(k) * 1.9)) + 2.0 * sin(t * 13.0 + float(k))
+				var fb := -10.0
+				draw_rect(Rect2(fx, fb - fh * 0.5, 9.0, fh * 0.5), flame)
+				draw_rect(Rect2(fx + 2.0, fb - fh * 0.8, 5.0, fh * 0.3), flame)
+				draw_rect(Rect2(fx + 3.5, fb - fh, 2.0, fh * 0.2), flame)
+				draw_rect(Rect2(fx + 2.5, fb - fh * 0.4, 4.0, fh * 0.4), hot)
+				draw_rect(Rect2(fx + 3.5, fb - fh * 0.6, 2.0, fh * 0.2), hot)
 			for k in 5:
 				var su := fposmod(t * 0.9 + float(k) * 0.2, 1.0)
 				var sp := Vector2(-15.0 + sin(float(k) * 2.3 + su * 4.0) * 14.0, -16.0 - su * 28.0)
