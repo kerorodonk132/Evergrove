@@ -354,13 +354,13 @@ func _town_show() -> void:
 			Game.touch_move = Vector2.ZERO
 			await _wait(0.6)
 	# Close-ups of the townsfolk and the animals (some walks to make them react).
-	var spots := [[Vector2(470.0, 335.0), Vector2.RIGHT, "Elder Mira and Guild Master Lio", 2.0, Vector2.ZERO],
+	var spots := [[Vector2(520.0, 345.0), Vector2.LEFT, "Elder Mira and Guild Master Lio", 1.9, Vector2.ZERO],
 		[Vector2(445.0, 800.0), Vector2.RIGHT, "Hana the Cook and Pim the Merchant", 1.9, Vector2.ZERO],
 		[Vector2(1010.0, 440.0), Vector2.LEFT, "Bounty Clerk Odo", 2.1, Vector2.ZERO],
 		[Vector2(880.0, 760.0), Vector2.RIGHT, "Gaspar the Smith", 2.1, Vector2.ZERO],
 		[Vector2(235.0, 430.0), Vector2.LEFT, "Nether Keeper Vex", 2.1, Vector2.ZERO],
-		[Vector2(300.0, 600.0), Vector2.LEFT, "Chickens: they scatter when you run at them", 2.1, Vector2.LEFT],
-		[Vector2(1010.0, 300.0), Vector2.LEFT, "The cat naps, and wakes when you come close", 2.3, Vector2.LEFT],
+		[Vector2(255.0, 548.0), Vector2.LEFT, "Chickens: they scatter when you run at them", 2.1, Vector2.LEFT],
+		[Vector2(830.0, 330.0), Vector2.RIGHT, "The cat naps, and wakes when you come close", 2.3, Vector2.RIGHT],
 		[Vector2(470.0, 430.0), Vector2.RIGHT, "Birds on the plaza fly off when you come near", 2.0, Vector2.RIGHT]]
 	for spot in spots:
 		var sp: Array = spot
