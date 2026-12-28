@@ -357,7 +357,8 @@ func _town_show() -> void:
 	p.camera.zoom = Vector2(2.1, 2.1)
 	var spots := [[Vector2(180.0, 232.0), Vector2.RIGHT, "The guild hall: the flags still wave", 1.6],
 		[Vector2(425.0, 735.0), Vector2.LEFT, "Hana's kitchen: the fire and steam still move", 1.9],
-		[Vector2(860.0, 730.0), Vector2.UP, "The forge and the weapon rack", 2.1],
+		[Vector2(500.0, 245.0), Vector2.RIGHT, "The Statue of Beginnings and the training dummy", 2.1],
+		[Vector2(860.0, 730.0), Vector2.UP, "The forge, the anvil and the weapon rack", 2.1],
 		[Vector2(940.0, 420.0), Vector2.RIGHT, "The bounty board", 2.1],
 		[Vector2(700.0, 560.0), Vector2.LEFT, "The fountain", 2.1],
 		[Vector2(625.0, 800.0), Vector2.UP, "Pim's stall and the fruit stall", 2.1],

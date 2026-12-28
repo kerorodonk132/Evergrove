@@ -29,6 +29,9 @@ const REGIONS := {
 	"kitchen": [604, 832, 424, 316],
 	"rack": [1032, 832, 132, 176],
 	"board": [1168, 832, 284, 232],
+	"anvil": [1456, 832, 200, 96],
+	"statue": [1660, 832, 152, 248],
+	"dummy": [1816, 832, 112, 160],
 }
 ## Atlas pixels to world pixels (the same as the hero's sheet).
 const SCALE := 0.45

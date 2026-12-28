@@ -606,6 +606,22 @@ func _draw_town_sprite() -> bool:
 		"board":
 			DrawUtil.shadow(self, Vector2(0.0, 3.0), 50.0)
 			PropSprites.draw(self, "board", Vector2(0.0, 3.6))
+		"anvil":
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), 34.0)
+			PropSprites.draw(self, "anvil", Vector2(0.0, 3.6))
+			# The hot bar on its stand glows and fades.
+			var heat := 0.5 + 0.5 * sin(t * 4.0)
+			draw_circle(Vector2(35.0, -9.5), 11.0, Color(1.0, 0.5, 0.2, 0.15 + 0.25 * heat))
+			draw_rect(Rect2(29.5, -12.0, 11.0, 4.0), Color(1.0, 0.85, 0.4, 0.35 * heat))
+		"statue":
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), 34.0)
+			PropSprites.draw(self, "statue", Vector2(0.0, 3.6))
+		"dummy":
+			# The dummy rocks a little on its feet.
+			DrawUtil.shadow(self, Vector2(0.0, 4.0), 16.0)
+			draw_set_transform(Vector2.ZERO, sin(t * 1.3 + seed_value * 5.0) * 0.06, Vector2.ONE)
+			PropSprites.draw(self, "dummy", Vector2(0.0, 3.6))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		_:
 			return false
 	return true
