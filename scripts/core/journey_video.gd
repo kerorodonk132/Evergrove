@@ -355,15 +355,16 @@ func _town_show() -> void:
 			await _wait(0.6)
 	# Close-ups of each new piece, with the hero beside it.
 	p.camera.zoom = Vector2(2.1, 2.1)
-	var spots := [[Vector2(205.0, 300.0), Vector2.RIGHT, "The guild hall: the flags still wave"],
-		[Vector2(190.0, 760.0), Vector2.RIGHT, "Hana's kitchen: the fire and steam still move"],
-		[Vector2(860.0, 730.0), Vector2.UP, "The forge and the weapon rack"],
-		[Vector2(940.0, 420.0), Vector2.RIGHT, "The bounty board"],
-		[Vector2(700.0, 560.0), Vector2.LEFT, "The fountain"],
-		[Vector2(625.0, 800.0), Vector2.UP, "Pim's stall and the fruit stall"],
-		[Vector2(830.0, 300.0), Vector2.RIGHT, "The houses"]]
+	var spots := [[Vector2(180.0, 232.0), Vector2.RIGHT, "The guild hall: the flags still wave", 1.6],
+		[Vector2(425.0, 735.0), Vector2.LEFT, "Hana's kitchen: the fire and steam still move", 1.9],
+		[Vector2(860.0, 730.0), Vector2.UP, "The forge and the weapon rack", 2.1],
+		[Vector2(940.0, 420.0), Vector2.RIGHT, "The bounty board", 2.1],
+		[Vector2(700.0, 560.0), Vector2.LEFT, "The fountain", 2.1],
+		[Vector2(625.0, 800.0), Vector2.UP, "Pim's stall and the fruit stall", 2.1],
+		[Vector2(830.0, 300.0), Vector2.RIGHT, "The houses", 2.1]]
 	for spot in spots:
 		var sp: Array = spot
+		p.camera.zoom = Vector2.ONE * float(sp[3])
 		p.global_position = sp[0]
 		p.facing = sp[1]
 		p.camera.reset_smoothing()
