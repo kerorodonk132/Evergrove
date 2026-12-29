@@ -568,6 +568,6 @@ func _draw_sprite() -> void:
 		var ang := facing.angle()
 		draw_arc(Vector2(side * 8.0, -6.0), 24.0, ang - 1.2 + sw * 0.5, ang - 1.2 + sw * 2.4, 12, Color(1.0, 1.0, 1.0, 0.85 * (1.0 - sw)), 3.0, true)
 	if role == "healer" and swing_time > 0.0:
-		draw_circle(Vector2(12.0 * side, -28.0 - bob), 6.0, Color(1.0, 0.95, 0.6, 0.55))
+		draw_circle(Vector2(8.0 * side, -20.0 - bob), 6.0, Color(1.0, 0.95, 0.6, 0.55))
 	draw_hp_bar(-40.0, 30.0)
 	DrawUtil.label(self, Vector2(0.0, -46.0), display_name, 11, Color(0.85, 0.9, 1.0))
