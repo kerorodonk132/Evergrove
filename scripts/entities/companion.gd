@@ -273,13 +273,6 @@ func _think_archer(p: Entity, foes: Array) -> void:
 	tactic = why
 
 
-func route_goal() -> Vector2:
-	if target != null and is_instance_valid(target):
-		return (target as Node2D).global_position
-	var p := get_tree().get_first_node_in_group("player") as Node2D
-	return p.global_position if p != null else Vector2.INF
-
-
 ## Move and attack according to the plan.
 func _act(p: Entity) -> void:
 	if target != null and (not is_instance_valid(target) or target.is_dead):

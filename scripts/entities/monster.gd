@@ -278,9 +278,6 @@ func _pick_target() -> void:
 		if e == null or e.is_dead or e.stealth > 0.0:
 			continue
 		var d := e.global_position.distance_to(global_position)
-		if d < best_d and not provoked and RoomShape.wall_between(global_position, e.global_position):
-			# Not through a wall in a shaped tower room (unless provoked).
-			continue
 		if d < best_d:
 			best_d = d
 			best = e
@@ -1135,12 +1132,6 @@ static var _sprite_tex: Texture2D = null
 var _face_x := 1.0
 ## In a line-up for the sprite test video: animates, but doesn't move or fight.
 var on_show := false
-
-
-func route_goal() -> Vector2:
-	if target != null and is_instance_valid(target):
-		return (target as Node2D).global_position
-	return Vector2.INF
 
 
 func _draw_sprite_look() -> bool:

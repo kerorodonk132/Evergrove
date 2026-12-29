@@ -80,9 +80,6 @@ const START := Vector2(650.0, 860.0)
 const EXIT := Vector2(650.0, 950.0)
 ## Where hazards may go (inside the tower's invisible walls).
 const AREA := Rect2(150.0, 130.0, 1000.0, 680.0)
-## The room's holes (RoomShape) while placing: nothing goes in their walls.
-static var _holes: Array = []
-static var _hub := Vector2(650.0, 500.0)
 
 
 static func kinds_for_floor(f: int) -> Array:
@@ -97,8 +94,6 @@ static func place(m: GameMap, f: int) -> void:
 	rng.seed = 9100 + f
 	var ramp := float((f - 1) % 10) / 9.0
 	var boss := f % 10 == 0
-	_holes = m.room_holes
-	_hub = m.hub_point()
 	var keep := _keep_clear(m)
 	var busy := kinds.size() > 2
 	# The big ones first (pools, then clouds and brambles), so they still find
@@ -175,7 +170,7 @@ static func _room_rank(key: String) -> int:
 ## Banner's formation and the scenery.
 static func _keep_clear(m: GameMap) -> Array:
 	var keep: Array = [[START, 170.0], [EXIT, 110.0]]
-	for r in m.route_spots if m.route_spots.size() >= 3 else [Vector2(650.0, 540.0), Vector2(460.0, 560.0), Vector2(840.0, 560.0)]:
+	for r in [Vector2(650.0, 540.0), Vector2(460.0, 560.0), Vector2(840.0, 560.0)]:
 		keep.append([r, 60.0])
 	# Monsters' spots only keep the hazard's own body off them (a mushroom or
 	# a pool's middle); its reach may cover them.
@@ -193,8 +188,6 @@ static func _keep_clear(m: GameMap) -> Array:
 
 static func _free(p: Vector2, keep: Array, r: float) -> bool:
 	if not AREA.has_point(p):
-		return false
-	if RoomShape.blocked(p, minf(r, 140.0) + 10.0, _holes):
 		return false
 	for k in keep:
 		var reach := minf(r, 30.0) if (k as Array).size() > 2 else r
@@ -311,21 +304,12 @@ static func _jets(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: in
 				continue
 			var a := Vector2(110.0 if left else 1190.0, y)
 			var d := Vector2.RIGHT if left else Vector2.LEFT
-			# On the room's wall, which may be a hole's edge; and the blast
-			# stops short of any hole across the room.
-			a = _wall_start(a, d)
-			if a == Vector2.INF:
-				continue
-			var want := rng.randf_range(300.0, 420.0) * (1.25 if look == "beam" else 1.0)
-			var room := _open_run(a, d, want)
-			if room < 220.0:
-				continue
 			var h := Hazard.new()
 			h.kind = "firejet"
 			h.look = look
 			h.ramp = ramp
 			h.dir = d
-			h.length = room
+			h.length = rng.randf_range(300.0, 420.0) * (1.25 if look == "beam" else 1.0)
 			h.width = 30.0 if look == "beam" else 40.0
 			h.share_you = 0.12 if look == "steam" else 0.15
 			h.share_monster = 0.2
@@ -333,31 +317,6 @@ static func _jets(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: in
 			m.ground_fx.add_child(h)
 			used.append(y)
 			break
-
-
-## A wall vent's spot: [param a] on the room's side wall, moved out onto a
-## hole's edge if a hole fills that part of the wall; INF if none fits.
-static func _wall_start(a: Vector2, d: Vector2) -> Vector2:
-	for i in 4:
-		var moved := false
-		for hh in _holes:
-			var h: Rect2 = (hh as Rect2).grow(RoomShape.PAD + 20.0)
-			if h.has_point(a):
-				a.x = h.end.x + 4.0 if d.x > 0.0 else h.position.x - 4.0
-				moved = true
-		if not moved:
-			return a if a.x > 100.0 and a.x < 1200.0 else Vector2.INF
-	return Vector2.INF
-
-
-## How far from [param a] along [param d] is open floor, up to [param most].
-static func _open_run(a: Vector2, d: Vector2, most: float) -> float:
-	var t := 20.0
-	while t <= most:
-		if RoomShape.blocked(a + d * t, 24.0, _holes):
-			return t - 30.0
-		t += 20.0
-	return most
 
 
 static func _line_free(a: Vector2, d: Vector2, length: float, keep: Array, r: float) -> bool:
@@ -441,12 +400,11 @@ static func _saws(m: GameMap, rng: RandomNumberGenerator, keep: Array, count: in
 static func _sweep(m: GameMap, keep: Array, ramp: float) -> void:
 	# Near the middle of the room: the first free spot spiralling out (the
 	# middle itself if nothing is free; the lens isn't solid).
-	var mid := Vector2(650.0, 450.0) if _holes.is_empty() else _hub
-	var spots: Array = [mid]
+	var spots: Array = [Vector2(650.0, 450.0)]
 	for ring in range(1, 6):
 		for i in 8:
-			spots.append(mid + Vector2.from_angle(TAU * float(i) / 8.0) * 32.0 * float(ring))
-	spots.append(mid)
+			spots.append(Vector2(650.0, 450.0) + Vector2.from_angle(TAU * float(i) / 8.0) * 32.0 * float(ring))
+	spots.append(Vector2(650.0, 450.0))
 	for idx in spots.size():
 		var at: Vector2 = spots[idx]
 		if idx < spots.size() - 1 and not _free(at, keep, 20.0):

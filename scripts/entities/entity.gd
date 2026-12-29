@@ -222,15 +222,7 @@ func draw_status_effects() -> void:
 			draw_circle(p, 2.5, Color(0.55, 1.0, 0.35, 0.8))
 
 
-## Where this one is trying to get to (for finding the way round a tower
-## room's holes), or Vector2.INF for nowhere in particular.
-func route_goal() -> Vector2:
-	return Vector2.INF
-
-
 func move_with_knockback(delta: float) -> void:
-	if not RoomShape.holes.is_empty() and velocity.length() > 8.0:
-		velocity = RoomShape.reroute(global_position, velocity, route_goal(), radius)
 	if steer_around and velocity.length() > 8.0 and (steer_max <= 0.0 or velocity.length() <= steer_max):
 		velocity = Steer.around(self, velocity, radius, _steer_memo)
 	velocity += knock_velocity

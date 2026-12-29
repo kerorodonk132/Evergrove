@@ -26,9 +26,6 @@ var tile_ground: Texture2D = null
 var tile_plaza: Texture2D = null
 var tile_area := 0
 var _floor: PixelFloor = null
-## Solid blocks cut out of a tower room (see RoomShape): drawn dark like the
-## ground outside the room.
-var holes: Array = []
 
 
 func _ready() -> void:
@@ -67,15 +64,6 @@ func _bake() -> void:
 				var a := TAU * float(i) / 5.0
 				f.add_ellipse(pos + Vector2.from_angle(a) * 2.6 * sz, 2.0 * sz, 2.0 * sz, col, 8)
 			f.add_ellipse(pos, 1.6 * sz, 1.6 * sz, Color(1.0, 0.92, 0.4), 8)
-	if not holes.is_empty():
-		var hm := BakedMesh.new()
-		hm.name = "Holes"
-		hm.z_index = 1
-		for h in holes:
-			var hr: Rect2 = h
-			hm.add_rect(hr.grow(4.0), base_color.darkened(0.55))
-			hm.add_rect(hr, base_color.darkened(0.35))
-		add_child(hm)
 	if pixel_texture != null:
 		_pixel = Sprite2D.new()
 		_pixel.name = "Painted"
@@ -96,7 +84,6 @@ func _bake() -> void:
 		_floor.plazas = plazas
 		_floor.paths = paths
 		_floor.decos = decos
-		_floor.holes = holes
 		_floor.z_index = 1
 		add_child(_floor)
 	refresh_look()
