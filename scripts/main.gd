@@ -3479,6 +3479,8 @@ func _smoke_trail() -> void:
 		sheet_ok = sheet_ok and Player.sprite_sheet(str(sheet_job)) != null
 	for sheet_comp in ["brann", "sena", "kit"]:
 		sheet_ok = sheet_ok and Player.companion_sheet(str(sheet_comp)) != null
+	for sheet_role in ["swordsman", "mage", "priest", "assassin", "paladin", "leader"]:
+		sheet_ok = sheet_ok and Rival.banner_sheet(str(sheet_role)) != null
 	player.attack_cd = 0.0
 	player._basic_attack()
 	await _wait(0.3)

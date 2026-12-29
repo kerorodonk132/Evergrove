@@ -203,7 +203,10 @@ func style_test() -> void:
 		await _props_show()
 		return
 	if "look=tower" in OS.get_cmdline_user_args():
-		await _tower_show()
+		await _tower_show(TOWER_PLAN)
+		return
+	if "look=banner" in OS.get_cmdline_user_args():
+		await _tower_show(BANNER_PLAN)
 		return
 	if "look=jobs" in OS.get_cmdline_user_args():
 		await _jobs_show()
@@ -339,9 +342,12 @@ func _monster_show() -> void:
 var _hold_zoom := 0.0
 const TOWER_PLAN := [["swordsman", [3, 6]], ["mage", [33, 45]], ["archer", [55, 65, 75]],
 	["acolyte", [115, 125]], ["thief", [135, 155, 165]]]
+## The Ashen Banner in the sprite look: floor 10 (Garrick, Wren, Ilse), floor
+## 30 (Vey and Dorran too) and floor 200, where Marshal Corvin joins them.
+const BANNER_PLAN := [["swordsman", [10]], ["archer", [30]], ["thief", [200]]]
 
 
-func _tower_show() -> void:
+func _tower_show(plan: Array) -> void:
 	main.story_in_tests = false
 	Game.demo = false
 	sim = BannerSim.new()
@@ -351,7 +357,7 @@ func _tower_show() -> void:
 	main.hooded_in_tests = false
 	Settings.hero_style = "sprites"
 	_hold_zoom = 1.7
-	for leg in TOWER_PLAN:
+	for leg in plan:
 		var parts: Array = leg
 		var job := str(parts[0])
 		var floors: Array = parts[1]
