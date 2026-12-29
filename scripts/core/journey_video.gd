@@ -310,7 +310,22 @@ func _floors_show() -> void:
 			(n as Node).queue_free()
 		var p: Player = main.player
 		_say("Floors %d-%d: %s" % [b * 10 + 1, b * 10 + 10, str(Biomes.LIST[b]["name"])])
-		for spot in [[Vector2(650.0, 470.0), 1.05], [Vector2(430.0, 600.0), 1.8]]:
+		# The whole floor, then close by two different kinds of trap.
+		var spots: Array = [[Vector2(650.0, 470.0), 1.05]]
+		var seen := {}
+		for n in get_tree().get_nodes_in_group(Hazard.GROUP):
+			var hz := n as Hazard
+			if hz.kind == "gust" or seen.has(hz.kind) or spots.size() >= 3:
+				continue
+			seen[hz.kind] = true
+			var at: Vector2 = hz.global_position
+			if hz.kind == "firejet" or hz.kind == "saw" or hz.kind == "lava":
+				at += hz.dir * minf(140.0, hz.length * 0.5)
+			var toward := (Vector2(650.0, 480.0) - at).normalized()
+			spots.append([at + toward * 90.0 + Vector2(0.0, 40.0), 1.8])
+		if spots.size() < 3:
+			spots.append([Vector2(430.0, 600.0), 1.8])
+		for spot in spots:
 			var sp: Array = spot
 			p.global_position = sp[0]
 			p.camera.zoom = Vector2(float(sp[1]), float(sp[1]))
