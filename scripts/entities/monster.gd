@@ -278,6 +278,9 @@ func _pick_target() -> void:
 		if e == null or e.is_dead or e.stealth > 0.0:
 			continue
 		var d := e.global_position.distance_to(global_position)
+		if d < best_d and not provoked and RoomShape.wall_between(global_position, e.global_position):
+			# Not through a wall in a shaped tower room (unless provoked).
+			continue
 		if d < best_d:
 			best_d = d
 			best = e

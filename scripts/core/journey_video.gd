@@ -335,7 +335,15 @@ func _shapes_show() -> void:
 			p.set_camera_limits(Rect2(c - view * 0.5, view))
 			p.camera.zoom = Vector2(0.7, 0.7)
 			p.camera.reset_smoothing()
-			await _wait(3.2)
+			if at == far:
+				# Every monster comes for you: watch them find the way round.
+				for n in get_tree().get_nodes_in_group("enemies"):
+					var mon := n as Monster
+					if mon != null and not mon.is_dead:
+						mon.taunt(p, 8.0)
+				await _wait(5.5)
+			else:
+				await _wait(2.5)
 			p.hp = p.max_hp
 		# Close up by a hole's edge (or the far end in the plain rectangle).
 		var near := far

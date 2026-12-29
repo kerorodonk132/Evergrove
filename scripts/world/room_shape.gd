@@ -126,6 +126,12 @@ static func reroute(p: Vector2, v: Vector2, goal: Vector2, r: float) -> Vector2:
 	return (w - p).normalized() * v.length()
 
 
+## True when a hole's wall stands between [param a] and [param b] (monsters
+## don't notice you through one).
+static func wall_between(a: Vector2, b: Vector2) -> bool:
+	return not holes.is_empty() and _seg_blocked(a, b, 0.0)
+
+
 static func _seg_blocked(a: Vector2, b: Vector2, r: float) -> bool:
 	for h in holes:
 		if _hit_t(a, b, (h as Rect2).grow(PAD + r)) < INF:
