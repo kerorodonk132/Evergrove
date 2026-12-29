@@ -461,6 +461,9 @@ func _draw() -> void:
 	if not _noted_draw:
 		_noted_draw = true
 		CrashTrail.note("%s: first drawing" % display_name)
+	if FolkSprites.on() and Player.companion_sheet(comp_id) != null:
+		_draw_sheet()
+		return
 	if FolkSprites.on() and FolkSprites.has(comp_id):
 		_draw_sprite()
 		return
@@ -571,3 +574,41 @@ func _draw_sprite() -> void:
 		draw_circle(Vector2(8.0 * side, -20.0 - bob), 6.0, Color(1.0, 0.95, 0.6, 0.55))
 	draw_hp_bar(-40.0, 30.0)
 	DrawUtil.label(self, Vector2(0.0, -46.0), display_name, 11, Color(0.85, 0.9, 1.0))
+
+
+## The sprite look with their animation sheet (laid out like the classes'):
+## standing, running, walking away, attacking, hurt, and lying down when out.
+func _draw_sheet() -> void:
+	var sheet := Player.companion_sheet(comp_id)
+	var side := 1.0 if facing.x >= 0.0 else -1.0
+	DrawUtil.shadow(self, Vector2(0.0, 13.0), 14.0)
+	var tint := Color.WHITE.lerp(Color(1.0, 0.45, 0.45), clampf(flash, 0.0, 1.0))
+	if is_dead:
+		Player.draw_sheet_frame(self, sheet, "down", 3, side, 0.0, Color(0.85, 0.85, 0.92), Vector2(0.0, 14.0))
+		DrawUtil.label(self, Vector2(0.0, -20.0), "z z", 14, Color(0.85, 0.85, 1.0))
+		return
+	self_modulate.a = 0.4 if stealth > 0.0 else 1.0
+	draw_status_effects()
+	if ward_time > 0.0:
+		draw_arc(Vector2(0.0, -14.0), 25.0, 0.0, TAU, 28, Color(0.6, 0.8, 1.0, 0.6), 2.5, true)
+	if buff_time > 0.0:
+		draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 24, Color(1.0, 0.9, 0.5, 0.6), 2.0, true)
+	var anim := "idle"
+	var frame := int(float(Time.get_ticks_msec()) * 0.004 + float(slot)) % Player.sprite_frames("idle")
+	var back_view := facing.y < -0.6 and absf(facing.x) < 0.5
+	if swing_time > 0.0:
+		anim = "attack"
+		var n := Player.sprite_frames("attack")
+		frame = clampi(int((1.0 - swing_time / 0.22) * float(n)), 0, n - 1)
+	elif flash > 0.35:
+		anim = "down"
+		frame = 0
+	elif velocity.length() > 20.0:
+		anim = "back" if back_view else "run"
+		frame = int(fposmod(walk_phase, TAU) / TAU * float(Player.sprite_frames(anim))) % Player.sprite_frames(anim)
+	elif back_view:
+		anim = "back"
+		frame = 0
+	Player.draw_sheet_frame(self, sheet, anim, frame, side, 0.0, tint, Vector2(0.0, 14.0))
+	draw_hp_bar(-36.0, 30.0)
+	DrawUtil.label(self, Vector2(0.0, -42.0), display_name, 11, Color(0.85, 0.9, 1.0))

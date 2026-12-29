@@ -3472,9 +3472,13 @@ func _smoke_trail() -> void:
 	await _wait(0.6)
 	player.queue_redraw()
 	await _wait(0.2)
-	# The sprite look: the Swordsman's sheet loads and is drawn.
+	# The sprite look: every class's sheet and the companions' load, and are drawn.
 	Settings.hero_style = "sprites"
-	var sheet_ok := Player.sprite_sheet("swordsman") != null and Player.sprite_sheet("mage") == null
+	var sheet_ok := true
+	for sheet_job in ["swordsman", "mage", "archer", "acolyte", "thief"]:
+		sheet_ok = sheet_ok and Player.sprite_sheet(str(sheet_job)) != null
+	for sheet_comp in ["brann", "sena", "kit"]:
+		sheet_ok = sheet_ok and Player.companion_sheet(str(sheet_comp)) != null
 	player.attack_cd = 0.0
 	player._basic_attack()
 	await _wait(0.3)

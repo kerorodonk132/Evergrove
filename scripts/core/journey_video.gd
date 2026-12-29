@@ -202,6 +202,9 @@ func style_test() -> void:
 	if "look=props" in OS.get_cmdline_user_args():
 		await _props_show()
 		return
+	if "look=jobs" in OS.get_cmdline_user_args():
+		await _jobs_show()
+		return
 	if "look=town" in OS.get_cmdline_user_args():
 		await _town_show()
 		return
@@ -326,6 +329,85 @@ func _monster_show() -> void:
 
 ## Objects in the sprite look: the town's trees, crates, barrels and signs;
 ## tower scenery; and explosive barrels going off in a chain.
+## The five classes from their animation sheets (standing, running, walking
+## away, attacking, rolling, getting hit), then Brann, Sena and Kit.
+func _jobs_show() -> void:
+	Game.level = maxi(Game.level, 30)
+	Game.tutorial_step = 99
+	Game.party = []
+	Settings.hero_style = "sprites"
+	Player.film_no_death = true
+	for j in ["swordsman", "mage", "archer", "acolyte", "thief"]:
+		var job_id := str(j)
+		Game.change_job(job_id)
+		Game.changed.emit()
+		await main.change_map("town", "start")
+		await _wait(0.4)
+		var p: Player = main.player
+		p.camera.zoom = Vector2(2.6, 2.6)
+		p.global_position = Vector2(560.0, 690.0)
+		p.facing = Vector2.RIGHT
+		p.camera.reset_smoothing()
+		var nm := str(Data.JOBS[job_id]["name"])
+		_say("%s: standing" % nm)
+		await _wait(1.4)
+		_say("%s: running" % nm)
+		for mv in [Vector2.RIGHT, Vector2.LEFT]:
+			Game.touch_move = (mv as Vector2) * 0.9
+			await _wait(0.9)
+		_say("%s: walking away" % nm)
+		Game.touch_move = Vector2.UP * 0.6
+		await _wait(0.9)
+		Game.touch_move = Vector2.DOWN * 0.6
+		await _wait(0.5)
+		Game.touch_move = Vector2.ZERO
+		p.facing = Vector2.RIGHT
+		_say("%s: attacking" % nm)
+		for k in 3:
+			p.attack_cd = 0.0
+			p._basic_attack()
+			await _wait(0.5)
+		_say("%s: rolling, then getting hit" % nm)
+		p.sp = 999.0
+		p._try_roll(Vector2.RIGHT)
+		await _wait(0.8)
+		p.flash = 1.0
+		await _wait(0.9)
+	# Brann, Sena and Kit in town, then fighting two at a time.
+	Game.change_job("swordsman")
+	Game.changed.emit()
+	await main.change_map("town", "start")
+	await _wait(0.4)
+	var hero: Player = main.player
+	var spots := [[Vector2(525.0, 400.0), Vector2.LEFT, "Brann, the shield knight"],
+		[Vector2(705.0, 350.0), Vector2.RIGHT, "Sena, the wandering cleric"],
+		[Vector2(825.0, 575.0), Vector2.RIGHT, "Kit, the forest scout"]]
+	for spot in spots:
+		var sp: Array = spot
+		hero.camera.zoom = Vector2(2.4, 2.4)
+		hero.global_position = sp[0]
+		hero.facing = sp[1]
+		hero.camera.reset_smoothing()
+		_say(str(sp[2]))
+		await _wait(2.6)
+	sim = BannerSim.new()
+	sim.main = main
+	add_child(sim)
+	for pair in [["brann", "sena"], ["kit", "brann"]]:
+		var two: Array = pair
+		Game.party = two.duplicate()
+		await main.change_map("field", "west")
+		await _wait(0.8)
+		var fighter: Player = main.player
+		fighter.camera.zoom = Vector2(1.8, 1.8)
+		_say("%s and %s in a fight" % [str(Data.COMPANIONS[str(two[0])]["name"]), str(Data.COMPANIONS[str(two[1])]["name"])])
+		await _fight_here(10.0, false)
+	_say("")
+	await _wait(0.5)
+	print("JOURNEY DONE jobs show, %s long" % _clock())
+	get_tree().quit(0)
+
+
 func _town_show() -> void:
 	Game.change_job("swordsman")
 	Game.level = maxi(Game.level, 30)

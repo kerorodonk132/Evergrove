@@ -1161,24 +1161,59 @@ var _hand_main := Vector2.ZERO
 var _hand_off := Vector2.ZERO
 
 
-## The sprite look (Settings.hero_style "sprites"): drawn from an animation
-## sheet, for jobs that have one (the Swordsman, for now). Each cell has the
-## feet at SPRITE_ANCHOR; rows are idle, run, attack, down (hurt, falling,
-## lying) and back (walking away).
-const SPRITE_SHEETS := {"swordsman": "res://assets/sprites/hero_swordsman.png"}
-const SPRITE_CELL := Vector2(168.0, 100.0)
-const SPRITE_ANCHOR := Vector2(62.0, 96.0)
-const SPRITE_ROWS := {"idle": [0, 4], "run": [1, 6], "attack": [2, 5], "down": [3, 4], "back": [4, 4]}
+## The sprite look (Settings.hero_style "sprites"): each class is drawn from
+## its animation sheet. Each cell has the feet at SPRITE_ANCHOR; rows are idle,
+## run, attack, down (hurt, roll, getting up, lying) and back (walking away).
+## Brann, Sena and Kit use sheets laid out the same way.
+const SPRITE_SHEETS := {
+	"swordsman": "res://assets/sprites/hero_swordsman.png", "mage": "res://assets/sprites/hero_mage.png",
+	"archer": "res://assets/sprites/hero_archer.png", "acolyte": "res://assets/sprites/hero_acolyte.png",
+	"thief": "res://assets/sprites/hero_thief.png",
+}
+const COMPANION_SHEETS := {
+	"brann": "res://assets/sprites/comp_brann.png", "sena": "res://assets/sprites/comp_sena.png",
+	"kit": "res://assets/sprites/comp_kit.png",
+}
+const SPRITE_CELL := Vector2(160.0, 120.0)
+const SPRITE_ANCHOR := Vector2(80.0, 116.0)
+const SPRITE_ROWS := {"idle": [0, 3], "run": [1, 5], "attack": [2, 4], "down": [3, 4], "back": [4, 4]}
 const SPRITE_SCALE := 0.45
+## How far above the feet the curled-up roll frame's middle is (sheet pixels).
+const SPRITE_ROLL_MID := 36.0
 static var _sheets := {}
 
 
 static func sprite_sheet(for_job: String) -> Texture2D:
-	if not SPRITE_SHEETS.has(for_job):
+	return _sheet_from(SPRITE_SHEETS, for_job)
+
+
+static func companion_sheet(id: String) -> Texture2D:
+	return _sheet_from(COMPANION_SHEETS, id)
+
+
+static func _sheet_from(table: Dictionary, key: String) -> Texture2D:
+	if not table.has(key):
 		return null
-	if not _sheets.has(for_job):
-		_sheets[for_job] = load(str(SPRITE_SHEETS[for_job]))
-	return _sheets[for_job] as Texture2D
+	if not _sheets.has(key):
+		_sheets[key] = load(str(table[key]))
+	return _sheets[key] as Texture2D
+
+
+## How many frames [param anim] has on a sheet.
+static func sprite_frames(anim: String) -> int:
+	return int((SPRITE_ROWS[anim] as Array)[1])
+
+
+## Draws one frame of a sheet on [param ci], feet at [param at] (or, spun, the
+## middle of the roll frame); [param face] < 0 mirrors it.
+static func draw_sheet_frame(ci: CanvasItem, sheet: Texture2D, anim: String, frame: int, face: float, spin: float, tint: Color, at: Vector2) -> void:
+	var row: Array = SPRITE_ROWS[anim]
+	var region := Rect2(Vector2(float(clampi(frame, 0, int(row[1]) - 1)), float(row[0])) * SPRITE_CELL, SPRITE_CELL)
+	var sx := SPRITE_SCALE if face >= 0.0 else -SPRITE_SCALE
+	ci.draw_set_transform(at, spin, Vector2(sx, SPRITE_SCALE))
+	var offset := -SPRITE_ANCHOR if spin == 0.0 else -SPRITE_ANCHOR + Vector2(0.0, SPRITE_ROLL_MID)
+	ci.draw_texture_rect_region(sheet, Rect2(offset, SPRITE_CELL), region, tint)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw() -> void:
@@ -1396,11 +1431,12 @@ func _draw_job_hat(head: Vector2, back_view: bool) -> void:
 ## (or walking away), or standing.
 func _draw_sprite_pose(sheet: Texture2D, side: float, back_view: bool) -> void:
 	var anim := "idle"
-	var frame := int(float(Time.get_ticks_msec()) * 0.005) % 4
+	var frame := int(float(Time.get_ticks_msec()) * 0.004) % sprite_frames("idle")
 	var face := side
 	if swing_time > 0.0 or charge_id != "" or cyclone_time > 0.0:
 		anim = "attack"
-		frame = clampi(int((1.0 - swing_time / maxf(0.01, swing_total)) * 5.0), 0, 4)
+		var n := sprite_frames("attack")
+		frame = clampi(int((1.0 - swing_time / maxf(0.01, swing_total)) * float(n)), 0, n - 1)
 		if charge_id != "":
 			frame = 0
 		if absf(swing_dir.x) > 0.1:
@@ -1411,10 +1447,9 @@ func _draw_sprite_pose(sheet: Texture2D, side: float, back_view: bool) -> void:
 	elif velocity.length() > 20.0:
 		if back_view:
 			anim = "back"
-			frame = int(fposmod(walk_phase, TAU) / TAU * 4.0) % 4
 		else:
 			anim = "run"
-			frame = int(fposmod(walk_phase, TAU) / TAU * 6.0) % 6
+		frame = int(fposmod(walk_phase, TAU) / TAU * float(sprite_frames(anim))) % sprite_frames(anim)
 	elif back_view:
 		anim = "back"
 		frame = 0
@@ -1423,17 +1458,8 @@ func _draw_sprite_pose(sheet: Texture2D, side: float, back_view: bool) -> void:
 
 ## One frame of the sheet, feet on the ground; [param face] < 0 mirrors it.
 func _draw_sprite(sheet: Texture2D, anim: String, frame: int, face: float, spin: float) -> void:
-	var row: Array = SPRITE_ROWS[anim]
-	var region := Rect2(Vector2(float(clampi(frame, 0, int(row[1]) - 1)), float(row[0])) * SPRITE_CELL, SPRITE_CELL)
-	var sx := SPRITE_SCALE if face >= 0.0 else -SPRITE_SCALE
-	var at := Vector2(0.0, 14.0)
-	if spin != 0.0:
-		at = Vector2(0.0, -6.0)
-	draw_set_transform(at, spin, Vector2(sx, SPRITE_SCALE))
 	var tint := Color.WHITE.lerp(Color(1.0, 0.55, 0.55), clampf(flash, 0.0, 1.0))
-	var offset := -SPRITE_ANCHOR if spin == 0.0 else -SPRITE_ANCHOR + Vector2(0.0, 44.0)
-	draw_texture_rect_region(sheet, Rect2(offset, SPRITE_CELL), region, tint)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	Player.draw_sheet_frame(self, sheet, anim, frame, face, spin, tint, Vector2(0.0, 14.0) if spin == 0.0 else Vector2(0.0, -6.0))
 
 
 ## Where the hands are: at your sides (classic), or floating out, bobbing,

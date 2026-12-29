@@ -83,8 +83,13 @@ func _draw_sprite() -> void:
 	if p != null and p.global_position.distance_to(global_position) < 120.0 and absf(p.global_position.x - global_position.x) > 4.0:
 		_face = signf(p.global_position.x - global_position.x)
 	DrawUtil.shadow(self, Vector2(0.0, 13.0), 13.0)
-	var breathe := 1.0 + sin(anim * 2.0) * 0.012
-	FolkSprites.draw(self, str(FolkSprites.NPC_PIC[npc_id]), Vector2(0.0, 14.0), FolkSprites.SCALE * breathe, _face)
+	var sheet := Player.companion_sheet(npc_id)
+	if sheet != null:
+		var fr := int(anim * 4.0) % Player.sprite_frames("idle")
+		Player.draw_sheet_frame(self, sheet, "idle", fr, _face, 0.0, Color.WHITE, Vector2(0.0, 14.0))
+	else:
+		var breathe := 1.0 + sin(anim * 2.0) * 0.012
+		FolkSprites.draw(self, str(FolkSprites.NPC_PIC[npc_id]), Vector2(0.0, 14.0), FolkSprites.SCALE * breathe, _face)
 	if highlight or _player_near():
 		DrawUtil.label(self, Vector2(0.0, -40.0), display_name, 12, Color(1.0, 0.95, 0.75))
 	if has_news:
