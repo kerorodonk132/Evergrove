@@ -309,13 +309,14 @@ func _floors_show() -> void:
 		for n in get_tree().get_nodes_in_group("enemies"):
 			(n as Node).queue_free()
 		var p: Player = main.player
-		p.camera.zoom = Vector2(1.05, 1.05)
 		_say("Floors %d-%d: %s" % [b * 10 + 1, b * 10 + 10, str(Biomes.LIST[b]["name"])])
-		for spot in [Vector2(650.0, 470.0), Vector2(430.0, 650.0)]:
-			p.global_position = spot
+		for spot in [[Vector2(650.0, 470.0), 1.05], [Vector2(430.0, 600.0), 1.8]]:
+			var sp: Array = spot
+			p.global_position = sp[0]
+			p.camera.zoom = Vector2(float(sp[1]), float(sp[1]))
 			p.facing = Vector2.DOWN
 			p.camera.reset_smoothing()
-			await _wait(2.6)
+			await _wait(2.8)
 			p.hp = p.max_hp
 		print("JOURNEY floors %s done at %s" % [str(Biomes.LIST[b]["name"]), _clock()])
 	_say("")
