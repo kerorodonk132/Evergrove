@@ -271,15 +271,14 @@ func _tower_lineup() -> void:
 		for i in ids.size():
 			var front := i < 6
 			var col := float(i if front else i - 6)
-			var at: Vector2 = c + Vector2(-150.0 + 60.0 * col + (0.0 if front else 30.0), 55.0 if front else -5.0)
+			var at: Vector2 = c + Vector2(-150.0 + 60.0 * col + (0.0 if front else 30.0), 60.0 if front else 118.0)
 			var m: Monster = main._smoke_spawn(str(ids[i]), at)
 			m.on_show = true
 			m.provoked = false
-		p.global_position = c + Vector2(0.0, 95.0)
-		p.facing = Vector2.UP
-		p.camera.zoom = Vector2(2.1, 2.1)
-		# Look a little above you, so both rows sit clear of the hints at the top.
-		p.camera.offset = Vector2(0.0, -70.0)
+		# You stand above the line-up, so both rows sit clear of the hints at the top.
+		p.global_position = c + Vector2(0.0, -10.0)
+		p.facing = Vector2.DOWN
+		p.camera.zoom = Vector2(1.8, 1.8)
 		p.camera.reset_smoothing()
 		_say("Floors %d-%d: %s" % [b * 10 + 1, b * 10 + 10, str(Biomes.LIST[b]["name"])])
 		await _wait(3.4)
