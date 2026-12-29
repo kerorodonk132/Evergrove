@@ -208,6 +208,9 @@ func style_test() -> void:
 	if "look=lineup" in OS.get_cmdline_user_args():
 		await _tower_lineup()
 		return
+	if "look=floors" in OS.get_cmdline_user_args():
+		await _floors_show()
+		return
 	if "look=banner" in OS.get_cmdline_user_args():
 		await _tower_show(BANNER_PLAN)
 		return
@@ -285,6 +288,39 @@ func _tower_lineup() -> void:
 	_say("")
 	await _wait(0.5)
 	print("JOURNEY DONE tower line-up, %s long" % _clock())
+	get_tree().quit(0)
+
+
+## Every tower area's floor and traps in the sprite look: no monsters, you
+## standing in the middle, then near the bottom, while the traps go off.
+func _floors_show() -> void:
+	Settings.hero_style = "sprites"
+	main.hooded_in_tests = false
+	main.story_in_tests = false
+	Game.demo = false
+	Game.change_job("swordsman")
+	Game.level = maxi(Game.level, 30)
+	Game.changed.emit()
+	Player.film_no_death = true
+	for b in Biomes.LIST.size():
+		Game.tower_floor = b * 10 + 8
+		await main.change_map("tower", "start")
+		await _wait(0.3)
+		for n in get_tree().get_nodes_in_group("enemies"):
+			(n as Node).queue_free()
+		var p: Player = main.player
+		p.camera.zoom = Vector2(1.05, 1.05)
+		_say("Floors %d-%d: %s" % [b * 10 + 1, b * 10 + 10, str(Biomes.LIST[b]["name"])])
+		for spot in [Vector2(650.0, 470.0), Vector2(430.0, 650.0)]:
+			p.global_position = spot
+			p.facing = Vector2.DOWN
+			p.camera.reset_smoothing()
+			await _wait(2.6)
+			p.hp = p.max_hp
+		print("JOURNEY floors %s done at %s" % [str(Biomes.LIST[b]["name"]), _clock()])
+	_say("")
+	await _wait(0.5)
+	print("JOURNEY DONE tower floors, %s long" % _clock())
 	get_tree().quit(0)
 
 
