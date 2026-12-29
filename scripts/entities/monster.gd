@@ -1081,10 +1081,11 @@ func _draw() -> void:
 	if berserk:
 		c = DrawUtil.tint(body_color.lerp(Color(1.0, 0.4, 0.35), 0.35), flash)
 	draw_berserk_aura()
-	if info.has("parts"):
-		MonsterLook.draw(self, c, info["parts"])
-	elif not _draw_sprite_look():
-		_draw_by_kind(c)
+	if not _draw_sprite_look():
+		if info.has("parts"):
+			MonsterLook.draw(self, c, info["parts"])
+		else:
+			_draw_by_kind(c)
 	_draw_style()
 	draw_status_effects()
 	if alert_time > 0.0:
@@ -1133,19 +1134,32 @@ var on_show := false
 func _draw_sprite_look() -> bool:
 	if Settings.hero_style != "sprites":
 		return false
-	var key := kind
-	if not SPRITE_REGIONS.has(key):
-		return false
+	if SPRITE_REGIONS.has(kind):
+		if _sprite_tex == null:
+			_sprite_tex = load("res://assets/sprites/monsters.png") as Texture2D
+			if _sprite_tex == null:
+				return false
+		var reg: Array = SPRITE_REGIONS[kind]
+		_draw_sprite_from(_sprite_tex, Rect2(float(reg[0]), float(reg[1]), float(reg[2]), float(reg[3])), kind)
+		return true
+	# The tower's own monsters: a base sprite recoloured (see TowerSprites).
+	if TowerSprites.REGIONS.has(kind):
+		var tt := TowerSprites.texture()
+		if tt == null:
+			return false
+		_draw_sprite_from(tt, TowerSprites.region(kind), str(TowerSprites.BASE[kind]))
+		return true
+	return false
+
+
+## Draws a monster picture with its feet on the ground, brought to life the
+## way [param key] (a base monster) moves: squashing, hovering, hopping or
+## waddling.
+func _draw_sprite_from(tex: Texture2D, region: Rect2, key: String) -> void:
 	# Big monsters use a full-size picture with sharp pixel edges; small ones
 	# are smoothed.
 	var big := radius > 30.0
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if big else CanvasItem.TEXTURE_FILTER_PARENT_NODE
-	if _sprite_tex == null:
-		_sprite_tex = load("res://assets/sprites/monsters.png") as Texture2D
-		if _sprite_tex == null:
-			return false
-	var reg: Array = SPRITE_REGIONS[key]
-	var region := Rect2(float(reg[0]), float(reg[1]), float(reg[2]), float(reg[3]))
 	var size := region.size
 	var s := radius * 2.6 / maxf(size.x, size.y)
 	if absf(velocity.x) > 10.0:
@@ -1194,7 +1208,7 @@ func _draw_sprite_look() -> bool:
 	if berserk:
 		tint = tint.lerp(Color(1.0, 0.6, 0.55), 0.35)
 	draw_set_transform(Vector2(0.0, ground - lift), rot, Vector2(s * sx * flip, s * sy))
-	draw_texture_rect_region(_sprite_tex, Rect2(Vector2(-size.x * 0.5, -size.y), size), region, tint)
+	draw_texture_rect_region(tex, Rect2(Vector2(-size.x * 0.5, -size.y), size), region, tint)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if kind == "king_mochi":
 		var top := ground - lift - size.y * s * sy + radius * 0.25
@@ -1205,7 +1219,7 @@ func _draw_sprite_look() -> bool:
 		draw_colored_polygon(crown, Color(1.0, 0.82, 0.25))
 		crown.append(crown[0])
 		draw_polyline(crown, DrawUtil.OUTLINE, 2.0, true)
-	return true
+	return
 
 
 func _draw_by_kind(c: Color) -> void:
