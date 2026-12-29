@@ -278,6 +278,8 @@ func _tower_lineup() -> void:
 		p.global_position = c + Vector2(0.0, 95.0)
 		p.facing = Vector2.UP
 		p.camera.zoom = Vector2(2.1, 2.1)
+		# Look a little above you, so both rows sit clear of the hints at the top.
+		p.camera.offset = Vector2(0.0, -70.0)
 		p.camera.reset_smoothing()
 		_say("Floors %d-%d: %s" % [b * 10 + 1, b * 10 + 10, str(Biomes.LIST[b]["name"])])
 		await _wait(3.4)
