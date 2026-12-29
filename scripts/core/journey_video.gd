@@ -205,6 +205,9 @@ func style_test() -> void:
 	if "look=tower" in OS.get_cmdline_user_args():
 		await _tower_show(TOWER_PLAN)
 		return
+	if "look=lineup" in OS.get_cmdline_user_args():
+		await _tower_lineup()
+		return
 	if "look=banner" in OS.get_cmdline_user_args():
 		await _tower_show(BANNER_PLAN)
 		return
@@ -243,6 +246,47 @@ func style_test() -> void:
 ## The monsters in the sprite look: a line-up of all sixteen (the camera
 ## walks past them, close up), then the Swordsman sprite fighting a few, at
 ## normal distance.
+## Each tower area's monsters standing in a line on their own floor (the
+## sprite look): recoloured sprites, and the species still drawn.
+func _tower_lineup() -> void:
+	Settings.hero_style = "sprites"
+	Game.demo = false
+	Game.change_job("swordsman")
+	Game.level = maxi(Game.level, 30)
+	Game.changed.emit()
+	Player.film_no_death = true
+	for b in Biomes.LIST.size():
+		Game.tower_floor = b * 10 + 2
+		await main.change_map("tower", "start")
+		await _wait(0.3)
+		for n in get_tree().get_nodes_in_group("enemies"):
+			(n as Node).queue_free()
+		await _wait(0.2)
+		var p: Player = main.player
+		var c: Vector2 = main.map.bounds.get_center()
+		var ids: Array = []
+		for e in Bestiary.NEW[b]:
+			ids.append(Bestiary.id_for(b, str((e as Array)[0])))
+		ids.append(Bestiary.rare_id(b))
+		for i in ids.size():
+			var front := i < 6
+			var col := float(i if front else i - 6)
+			var at: Vector2 = c + Vector2(-150.0 + 60.0 * col + (0.0 if front else 30.0), 55.0 if front else -5.0)
+			var m: Monster = main._smoke_spawn(str(ids[i]), at)
+			m.on_show = true
+			m.provoked = false
+		p.global_position = c + Vector2(0.0, 95.0)
+		p.facing = Vector2.UP
+		p.camera.zoom = Vector2(2.1, 2.1)
+		p.camera.reset_smoothing()
+		_say("Floors %d-%d: %s" % [b * 10 + 1, b * 10 + 10, str(Biomes.LIST[b]["name"])])
+		await _wait(3.4)
+	_say("")
+	await _wait(0.5)
+	print("JOURNEY DONE tower line-up, %s long" % _clock())
+	get_tree().quit(0)
+
+
 func _monster_show() -> void:
 	Settings.hero_style = "sprites"
 	Game.change_job("swordsman")
