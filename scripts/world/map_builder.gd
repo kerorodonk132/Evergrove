@@ -560,7 +560,8 @@ static func _tower_layout(m: GameMap, rng: RandomNumberGenerator, layout: String
 		var sz := 1.0 if fixed_size else rng.randf_range(0.9, 1.3) * (1.8 if boss else 1.0)
 		if not m.bounds.grow(-60.0).has_point(pos) or not _is_clear(pos, keep, 10.0 + 16.0 * (sz - 1.0)):
 			continue
-		if RoomShape.blocked(pos, 20.0, m.room_holes):
+		# Well clear of a hole's walls: a corridor wide enough to get round.
+		if RoomShape.blocked(pos, 90.0, m.room_holes):
 			continue
 		m.add_prop(prop, pos, sz)
 

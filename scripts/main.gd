@@ -4960,11 +4960,17 @@ func _smoke_test() -> void:
 			chaser.speed = 300.0
 			chaser.taunt(player, 30.0)
 			var t_chase := Time.get_ticks_msec()
-			while Time.get_ticks_msec() - t_chase < 15000 and is_instance_valid(chaser) and chaser.global_position.distance_to(player.global_position) > 120.0:
+			var trail: Array = []
+			var got := false
+			while Time.get_ticks_msec() - t_chase < 15000 and is_instance_valid(chaser):
+				if chaser.global_position.distance_to(player.global_position) <= 120.0:
+					got = true
+					break
 				await _wait(0.25)
 				player.global_position = pair[0]
-			var got := is_instance_valid(chaser) and chaser.global_position.distance_to(player.global_position) <= 120.0
-			chase_report.append("%s %s" % [map.room_shape, ("%.1fs" % (float(Time.get_ticks_msec() - t_chase) / 1000.0)) if got else "lost at " + str(chaser.global_position.round()) if is_instance_valid(chaser) else "gone"])
+				if is_instance_valid(chaser) and trail.size() < 60 and (Time.get_ticks_msec() - t_chase) % 1500 < 260:
+					trail.append("%s %s" % [str(chaser.global_position.round()), chaser.state])
+			chase_report.append("%s %s" % [map.room_shape, ("%.1fs" % (float(Time.get_ticks_msec() - t_chase) / 1000.0)) if got else ("lost " + str(trail) if is_instance_valid(chaser) else "died " + str(trail))])
 			if is_instance_valid(chaser):
 				chaser.queue_free()
 	MapBuilder.force_shape = ""
