@@ -937,7 +937,10 @@ func use_skill(id: String, from_action: String = "") -> void:
 			var behind := (stab_target.global_position - global_position).normalized()
 			if behind == Vector2.ZERO:
 				behind = facing
-			global_position = stab_target.global_position + behind * (stab_target.radius + radius + 6.0)
+			var behind_at: Vector2 = stab_target.global_position + behind * (stab_target.radius + radius + 6.0)
+			# Never into the walls round a tower room's holes.
+			if not RoomShape.blocked(behind_at, radius):
+				global_position = behind_at
 			Fx.burst(start_pos, Color(0.4, 0.4, 0.55), 30.0, 0.3)
 			swing_dir = -behind
 			swing_time = 0.22

@@ -62,6 +62,8 @@ var bounds := Rect2()
 var plazas: Array = []
 var paths: Array = []
 var decos: Array = []
+## Solid blocks cut out of the room (RoomShape): darker, like outside.
+var holes: Array = []
 
 
 func _ready() -> void:
@@ -77,6 +79,10 @@ func _draw() -> void:
 		_draw_path(p)
 	for pl in plazas:
 		_draw_plaza(pl)
+	for h in holes:
+		var hr: Rect2 = h
+		_fill(_rect(hr.grow(4.0)), ground_tile, Color(0.42, 0.42, 0.48))
+		_fill(_rect(hr), ground_tile, Color(0.6, 0.6, 0.66))
 	_draw_decor()
 
 

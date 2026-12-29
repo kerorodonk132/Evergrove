@@ -211,6 +211,9 @@ func style_test() -> void:
 	if "look=floors" in OS.get_cmdline_user_args():
 		await _floors_show()
 		return
+	if "look=shapes" in OS.get_cmdline_user_args():
+		await _shapes_show()
+		return
 	if "look=banner" in OS.get_cmdline_user_args():
 		await _tower_show(BANNER_PLAN)
 		return
@@ -288,6 +291,67 @@ func _tower_lineup() -> void:
 	_say("")
 	await _wait(0.5)
 	print("JOURNEY DONE tower line-up, %s long" % _clock())
+	get_tree().quit(0)
+
+
+## The tower's room shapes: each one from above with the monsters coming
+## for you round its walls (you at the start, then at the far end), then up
+## close at its edge.
+func _shapes_show() -> void:
+	Settings.hero_style = "sprites"
+	main.hooded_in_tests = false
+	main.story_in_tests = false
+	main.shapes_in_tests = true
+	Game.demo = false
+	Game.change_job("swordsman")
+	Game.level = maxi(Game.level, 30)
+	Game.changed.emit()
+	Player.film_no_death = true
+	var plan := [["rectangle", false, 3], ["square", false, 14], ["L", false, 24], ["L", true, 36],
+		["U", false, 47], ["U", true, 113], ["S", false, 63], ["S", true, 74], ["O", false, 85], ["O", true, 136]]
+	var names := {"rectangle": "Rectangle", "square": "Square", "L": "L-shaped", "U": "U-shaped", "S": "S-shaped", "O": "O-shaped (a loop)"}
+	for entry in plan:
+		var e: Array = entry
+		MapBuilder.force_shape = str(e[0])
+		MapBuilder.force_mirror = bool(e[1])
+		Game.tower_floor = int(e[2])
+		await main.change_map("tower", "start")
+		await _wait(0.3)
+		var p: Player = main.player
+		p.invuln = 99999.0
+		var view := get_viewport().get_visible_rect().size / 0.7
+		var c := main.map.bounds.get_center()
+		_say("%s room  ·  %s" % [str(names[str(e[0])]), str(main.map.biome["name"])])
+		# The far end: the monster spot furthest from the start.
+		var far: Vector2 = main.map.get_spawn("start")
+		var best := -1.0
+		for sp in main.map.tower_spots:
+			var d := (sp as Vector2).distance_to(main.map.get_spawn("start"))
+			if d > best:
+				best = d
+				far = sp
+		for at in [main.map.get_spawn("start"), far]:
+			p.global_position = at
+			p.set_camera_limits(Rect2(c - view * 0.5, view))
+			p.camera.zoom = Vector2(0.7, 0.7)
+			p.camera.reset_smoothing()
+			await _wait(3.2)
+			p.hp = p.max_hp
+		# Close up by a hole's edge (or the far end in the plain rectangle).
+		var near := far
+		if not main.map.room_holes.is_empty():
+			var h: Rect2 = main.map.room_holes[0]
+			near = main.map.open_point(Vector2(clampf(c.x, h.position.x, h.end.x), h.end.y + 90.0), 40.0)
+		p.global_position = near
+		p.set_camera_limits(main.map.bounds)
+		p.camera.zoom = Vector2(1.6, 1.6)
+		p.camera.reset_smoothing()
+		await _wait(2.6)
+		print("JOURNEY shape %s done at %s" % [str(e[0]), _clock()])
+	MapBuilder.force_shape = ""
+	_say("")
+	await _wait(0.5)
+	print("JOURNEY DONE room shapes, %s long" % _clock())
 	get_tree().quit(0)
 
 

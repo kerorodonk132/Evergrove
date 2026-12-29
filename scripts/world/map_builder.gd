@@ -362,10 +362,17 @@ static func _tower() -> GameMap:
 	# Invisible walls in front of the border scenery: nobody can slip in among
 	# it and hide (the exit gap at the bottom stays open).
 	m.add_inner_walls(TOWER_INSET_SIDE, TOWER_INSET_TOP, TOWER_INSET_SIDE, TOWER_INSET_BOTTOM, [Rect2(575.0, 880.0, 150.0, 120.0)])
+	_room_shape(m, f, str(b["border"]))
 	_tower_layout(m, rng, str(b["layout"]), str(b["prop"]), b["plaza"], f % 10 == 0)
 	# The ground fights you: barrels, falling rocks, spores, tides, lava.
 	TowerHazards.place(m, f)
 	m.ground.scatter_decor(rng, 260, b["flowers"])
+	if not m.room_holes.is_empty():
+		var kept: Array = []
+		for d in m.ground.decos:
+			if not RoomShape.blocked(d[1], -RoomShape.PAD, m.room_holes):
+				kept.append(d)
+		m.ground.decos = kept
 	# The biome's colour tint and weather.
 	var tint := CanvasModulate.new()
 	tint.color = b["tint"]
@@ -374,6 +381,86 @@ static func _tower() -> GameMap:
 	weather.kind = str(b["weather"])
 	m.top_fx.add_child(weather)
 	return m
+
+
+## Tests and recordings can pick the room shape ("" = by floor).
+static var force_shape := ""
+static var force_mirror := false
+
+
+## The floor's room shape (see RoomShape), the same every time you come to
+## that floor. Ashen Banner floors stay the whole rectangle: room to fight.
+## Tests keep the rectangle unless they ask for shapes.
+static func _room_shape(m: GameMap, f: int, border: String) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5005 + f * 7
+	var shape: String = RoomShape.SHAPES[rng.randi_range(0, RoomShape.SHAPES.size() - 1)]
+	var mirror := rng.randf() < 0.5
+	if f % 10 == 0:
+		shape = "rectangle"
+	var main := Game.main
+	if main != null and main.testing and not main.shapes_in_tests:
+		shape = "rectangle"
+	if force_shape != "":
+		shape = force_shape
+		mirror = force_mirror
+	var plan := RoomShape.plan(shape, mirror)
+	m.room_shape = shape
+	m.hub = plan["hub"]
+	m.route_spots = plan["routes"]
+	var holes: Array = plan["holes"]
+	m.add_room_walls(holes)
+	m.ground.holes = holes
+	if holes.is_empty():
+		return
+	# The holes' edges get the same scenery as the room's own edges.
+	for h in holes:
+		_hole_scenery(m, rng, h, border)
+	# Monster spots on open floor: keep the usual ones that are, then add
+	# others until there are twelve again.
+	var start: Vector2 = m.get_spawn("start")
+	var spots: Array = []
+	for sp in m.tower_spots:
+		if not RoomShape.blocked(sp, 40.0, holes):
+			spots.append(sp)
+	var tries := 0
+	while spots.size() < 12 and tries < 600:
+		tries += 1
+		var q := Vector2(rng.randf_range(m.walk_area.position.x + 50.0, m.walk_area.end.x - 50.0), rng.randf_range(m.walk_area.position.y + 50.0, m.walk_area.end.y - 40.0))
+		if RoomShape.blocked(q, 40.0, holes) or q.distance_to(start) < 230.0:
+			continue
+		var ok := true
+		for o in spots:
+			if q.distance_to(o) < 105.0:
+				ok = false
+				break
+		for r in m.route_spots:
+			if q.distance_to(r) < 70.0:
+				ok = false
+		if ok:
+			spots.append(q)
+	m.tower_spots = spots
+
+
+## A row of border scenery along each side of a hole that faces the room.
+static func _hole_scenery(m: GameMap, rng: RandomNumberGenerator, h: Rect2, kind: String) -> void:
+	var room := m.walk_area
+	var step := 64.0
+	var x := h.position.x + 26.0
+	while x < h.end.x - 10.0:
+		# Along the top (the room above) and the bottom (the room below).
+		if h.position.y > room.position.y + 20.0:
+			m.add_prop(kind, Vector2(x + rng.randf_range(-10.0, 10.0), h.position.y + 14.0 + rng.randf_range(-6.0, 6.0)), rng.randf_range(0.9, 1.2))
+		if h.end.y < room.end.y - 20.0:
+			m.add_prop(kind, Vector2(x + rng.randf_range(-10.0, 10.0), h.end.y - 8.0 + rng.randf_range(-6.0, 6.0)), rng.randf_range(0.9, 1.2))
+		x += step
+	var y := h.position.y + 70.0
+	while y < h.end.y - 40.0:
+		if h.position.x > room.position.x + 20.0:
+			m.add_prop(kind, Vector2(h.position.x + 24.0 + rng.randf_range(-6.0, 6.0), y + rng.randf_range(-10.0, 10.0)), rng.randf_range(0.9, 1.2))
+		if h.end.x < room.end.x - 20.0:
+			m.add_prop(kind, Vector2(h.end.x - 24.0 + rng.randf_range(-6.0, 6.0), y + rng.randf_range(-10.0, 10.0)), rng.randf_range(0.9, 1.2))
+		y += step
 
 
 ## Where scenery must never go: monster spots, the Ashen Banner's formation,
@@ -387,7 +474,7 @@ static func _tower_clear(m: GameMap) -> Array:
 	keep.append([m.boss_spawn, 70.0])
 	keep.append([Vector2(650.0, 860.0), 100.0])
 	keep.append([Vector2(650.0, 950.0), 80.0])
-	for r in [Vector2(650.0, 540.0), Vector2(460.0, 560.0), Vector2(840.0, 560.0)]:
+	for r in m.route_spots if m.route_spots.size() >= 3 else [Vector2(650.0, 540.0), Vector2(460.0, 560.0), Vector2(840.0, 560.0)]:
 		keep.append([r, 60.0])
 	return keep
 
@@ -472,6 +559,8 @@ static func _tower_layout(m: GameMap, rng: RandomNumberGenerator, layout: String
 		var pos: Vector2 = p2
 		var sz := 1.0 if fixed_size else rng.randf_range(0.9, 1.3) * (1.8 if boss else 1.0)
 		if not m.bounds.grow(-60.0).has_point(pos) or not _is_clear(pos, keep, 10.0 + 16.0 * (sz - 1.0)):
+			continue
+		if RoomShape.blocked(pos, 20.0, m.room_holes):
 			continue
 		m.add_prop(prop, pos, sz)
 

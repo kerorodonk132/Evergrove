@@ -31,6 +31,12 @@ var alive := 0
 var cleared := false
 ## Cleared while the hooded figure was here: the way up opens once he's gone.
 var routes_waiting := false
+## The tower room's shape (see RoomShape): its name, the solid blocks cut out
+## of it, the middle of its open floor and where the route portals go.
+var room_shape := "rectangle"
+var room_holes: Array = []
+var hub := Vector2.INF
+var route_spots: Array = []
 
 const TOWER_KINDS := [
 	"mochi", "fire_mochi", "thornling", "buzzbee", "hopkin", "twin_mochi", "shroomp", "pebblet",
@@ -86,6 +92,41 @@ static func banner_power(f: int) -> float:
 
 static func floor_level(f: int) -> int:
 	return 10 + roundi(2.55 * float(f))
+
+
+func _enter_tree() -> void:
+	RoomShape.holes = room_holes
+	RoomShape.walk = walk_area
+
+
+## The middle of the open floor: where loot drops and the way up appears.
+func hub_point() -> Vector2:
+	return hub if hub != Vector2.INF else bounds.get_center()
+
+
+## [param p], or the nearest point round it that's open floor.
+func open_point(p: Vector2, r: float = 30.0) -> Vector2:
+	return RoomShape.free_point(p, walk_area, r, room_holes)
+
+
+## Walls round the room's holes, standing RoomShape.PAD out from each.
+func add_room_walls(holes: Array) -> void:
+	room_holes = holes
+	if holes.is_empty():
+		return
+	var body := StaticBody2D.new()
+	body.name = "RoomWalls"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	for h in holes:
+		var rect: Rect2 = (h as Rect2).grow(RoomShape.PAD).intersection(bounds)
+		var cs := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = rect.size
+		cs.shape = shape
+		cs.position = rect.get_center()
+		body.add_child(cs)
+	add_child(body)
 
 
 func setup(id: String, p_name: String, rect: Rect2, grass: Color) -> void:
@@ -296,7 +337,7 @@ func _maybe_spawn_hooded() -> void:
 ## He appears at the tower spot furthest from where you came in.
 func spawn_hooded() -> HoodedFigure:
 	var from: Vector2 = spawns.get("start", bounds.get_center() + Vector2(0.0, bounds.size.y * 0.4))
-	var pos := bounds.get_center() + Vector2(0.0, -170.0)
+	var pos := open_point(hub_point() + Vector2(0.0, -170.0))
 	var best := -1.0
 	for spot in tower_spots:
 		var d := (spot as Vector2).distance_to(from)
@@ -305,7 +346,7 @@ func spawn_hooded() -> HoodedFigure:
 			pos = spot
 	if has_rivals():
 		# Off to the side of the Banner, not in the middle of them.
-		pos = boss_spawn + Vector2(260.0, -40.0)
+		pos = open_point(boss_spawn + Vector2(260.0, -40.0))
 	var h := HoodedFigure.new()
 	h.setup_hooded(pos, tower_floor, tower_level)
 	h.xp_bonus = TOWER_XP_BONUS
@@ -368,7 +409,7 @@ func _on_tower_monster_died(_m) -> void:
 	Journal.fade()
 	Game.add_mastery(gained)
 	Game.toast.emit("Floor %d cleared! %s weapon mastery Lv %d." % [tower_floor, Game.job_name(), Game.mastery_level()], Color(0.75, 0.6, 1.0))
-	LootDrop.spawn(bounds.get_center(), "gold", "", int(50.0 * pow(float(tower_level), 0.8)))
+	LootDrop.spawn(hub_point(), "gold", "", int(50.0 * pow(float(tower_level), 0.8)))
 	if tower_floor >= top_floor():
 		Game.tower_floor = top_floor()
 		if tower_floor == DEMO_TOP_FLOOR:
@@ -388,7 +429,7 @@ func _on_tower_monster_died(_m) -> void:
 	var page := Game.page_due()
 	if page > 0:
 		# A torn page of the hooded figure's journal drifts down.
-		LootDrop.spawn(bounds.get_center() + Vector2(0.0, -90.0), "page", "", page)
+		LootDrop.spawn(open_point(hub_point() + Vector2(0.0, -90.0)), "page", "", page)
 		Game.toast.emit("A torn page drifts down...", Color(0.85, 0.8, 0.65))
 	Game.save_game()
 
@@ -415,7 +456,7 @@ func _maybe_spawn_ghost() -> void:
 
 func spawn_ghost(snap: Dictionary) -> Ghost:
 	var g := Ghost.new()
-	g.setup_ghost(snap, bounds.get_center() + Vector2(0.0, -170.0), Game.party.size())
+	g.setup_ghost(snap, open_point(hub_point() + Vector2(0.0, -170.0)), Game.party.size())
 	g.xp_bonus = TOWER_XP_BONUS
 	entities.add_child(g)
 	Fx.burst(g.global_position, Color(0.75, 0.88, 1.0), 60.0, 0.6)
@@ -442,7 +483,10 @@ func _add_route_portals() -> void:
 	var order: Array = targets.keys()
 	order.sort()
 	var mine := jump_target(tower_floor, Game.tower_route)
-	var spots := [Vector2(0.0, 40.0), Vector2(-190.0, 60.0), Vector2(190.0, 60.0)]
+	var spots: Array = route_spots
+	if spots.size() < 3:
+		var c := bounds.get_center()
+		spots = [c + Vector2(0.0, 40.0), c + Vector2(-190.0, 60.0), c + Vector2(190.0, 60.0)]
 	var i := 1
 	for to in order:
 		var floor_to := int(to)
@@ -457,7 +501,7 @@ func _add_route_portals() -> void:
 			i += 1
 		if floor_to == mine and order.size() > 1:
 			label += "  (your route)"
-		add_portal(bounds.get_center() + pos, "tower_goto", "%d:%d" % [floor_to, step], label)
+		add_portal(pos, "tower_goto", "%d:%d" % [floor_to, step], label)
 	Game.tower_floor = mine
 
 

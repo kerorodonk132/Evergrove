@@ -1134,6 +1134,12 @@ var _face_x := 1.0
 var on_show := false
 
 
+func route_goal() -> Vector2:
+	if target != null and is_instance_valid(target):
+		return (target as Node2D).global_position
+	return Vector2.INF
+
+
 func _draw_sprite_look() -> bool:
 	if Settings.hero_style != "sprites":
 		return false

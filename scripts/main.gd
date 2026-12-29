@@ -37,6 +37,8 @@ var _told_errors := false
 var story_in_tests := false
 ## A test or video that wants the hooded figure's random visits.
 var hooded_in_tests := false
+## Tests keep every tower floor the whole rectangle unless they set this.
+var shapes_in_tests := false
 ## A story scene is playing: the player can't move or open the menu.
 var cutscene := false
 const AUTOSAVE_EVERY := 90.0
@@ -4909,6 +4911,41 @@ func _smoke_test() -> void:
 				names.append(mon.display_name)
 		biome_report.append("%s(%s,%d props,%d kinds)" % [str(map.biome["name"]), str(map.biome["layout"]), props, names.size()])
 	print("SMOKE: biomes ", biome_report.size(), " blocked spots ", blocked)
+
+	# Room shapes (RoomShape): each one, mirrored or not, keeps the start, the
+	# hub, the way up and twelve monster spots on open floor, walls its holes,
+	# and there's a way round them from the start to every monster spot.
+	shapes_in_tests = true
+	var shape_bad := 0
+	var shape_lost := 0
+	var shape_report: Array = []
+	for si in RoomShape.SHAPES.size():
+		MapBuilder.force_shape = str(RoomShape.SHAPES[si])
+		MapBuilder.force_mirror = si % 2 == 1
+		_set_tower_floor(21 + si * 10)
+		await change_map("tower", "start")
+		await _wait(0.2)
+		var sp2 := map.get_world_2d().direct_space_state
+		var pts: Array = [map.get_spawn("start"), map.hub_point()] + map.route_spots + map.tower_spots
+		for pt in pts:
+			var q2 := PhysicsPointQueryParameters2D.new()
+			q2.position = pt
+			q2.collision_mask = 1
+			if RoomShape.blocked(pt as Vector2, 10.0) or not map.walk_area.has_point(pt as Vector2) or not sp2.intersect_point(q2).is_empty():
+				shape_bad += 1
+		for goal in map.tower_spots:
+			var at: Vector2 = map.get_spawn("start")
+			for step in 12:
+				at = RoomShape.waypoint(at, goal as Vector2, 14.0)
+				if at == goal:
+					break
+			if at != goal:
+				shape_lost += 1
+		shape_report.append("%s:%d holes,%d spots,%s" % [map.room_shape, map.room_holes.size(), map.tower_spots.size(), str(map.has_node("RoomWalls") or map.room_holes.is_empty())])
+	MapBuilder.force_shape = ""
+	MapBuilder.force_mirror = false
+	shapes_in_tests = false
+	print("SMOKE: room shapes ", shape_report, " bad spots ", shape_bad, " no way round ", shape_lost)
 
 	# The tower's own monsters: every one of the 220 spawns, moves and draws.
 	player.invuln = 9999.0
