@@ -20,13 +20,16 @@ const REGIONS := {
 	"cat": [78, 69, 44, 42],
 	"bird": [126, 69, 40, 36],
 	"butterfly": [170, 69, 38, 35],
-	"cat_grey": [212, 69, 44, 42],
-	"butterfly_yellow": [260, 69, 38, 35],
-	"butterfly_blue": [302, 69, 38, 35],
-	"butterfly_pink": [344, 69, 38, 35],
-	"butterfly_white": [386, 69, 38, 35],
-	"cat_sleep": [428, 69, 48, 34],
-	"cat_grey_sleep": [0, 128, 48, 34],
+	"brann": [212, 69, 48, 64],
+	"sena": [264, 69, 48, 64],
+	"kit": [316, 69, 48, 64],
+	"cat_grey": [368, 69, 44, 42],
+	"butterfly_yellow": [416, 69, 38, 35],
+	"butterfly_blue": [458, 69, 38, 35],
+	"butterfly_pink": [0, 137, 38, 35],
+	"butterfly_white": [42, 137, 38, 35],
+	"cat_sleep": [84, 137, 48, 34],
+	"cat_grey_sleep": [136, 137, 48, 34],
 }
 ## Sheet texels to world pixels for townsfolk (about the hero's height).
 const SCALE := 0.72
@@ -36,6 +39,7 @@ const FACE := {"elder": -1.0, "guild": -1.0, "oldman": -1.0, "chicken": -1.0}
 const NPC_PIC := {
 	"elder": "elder", "merchant": "merchant", "smith": "smith", "guild": "guild",
 	"bounty": "bounty", "cook": "cook", "keeper": "keeper",
+	"brann": "brann", "sena": "sena", "kit": "kit",
 }
 static var _tex: Texture2D = null
 

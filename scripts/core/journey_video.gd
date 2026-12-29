@@ -337,7 +337,6 @@ func _town_show() -> void:
 	await main.change_map("town", "start")
 	await _wait(0.5)
 	var p: Player = main.player
-	var zoom_was := p.camera.zoom
 	p.camera.zoom = Vector2(1.6, 1.6)
 	# Before and after: the top of the square, then the bottom.
 	for half in [Vector2(640.0, 330.0), Vector2(540.0, 640.0)]:
@@ -353,15 +352,10 @@ func _town_show() -> void:
 			await _wait(1.6)
 			Game.touch_move = Vector2.ZERO
 			await _wait(0.6)
-	# Close-ups of the townsfolk and the animals (some walks to make them react).
-	var spots := [[Vector2(520.0, 345.0), Vector2.LEFT, "Elder Mira and Guild Master Lio", 1.9, Vector2.ZERO],
-		[Vector2(445.0, 800.0), Vector2.RIGHT, "Hana the Cook and Pim the Merchant", 1.9, Vector2.ZERO],
-		[Vector2(1010.0, 440.0), Vector2.LEFT, "Bounty Clerk Odo", 2.1, Vector2.ZERO],
-		[Vector2(880.0, 760.0), Vector2.RIGHT, "Gaspar the Smith", 2.1, Vector2.ZERO],
-		[Vector2(235.0, 430.0), Vector2.LEFT, "Nether Keeper Vex", 2.1, Vector2.ZERO],
-		[Vector2(255.0, 548.0), Vector2.LEFT, "Chickens: they scatter when you run at them", 2.1, Vector2.LEFT],
-		[Vector2(800.0, 290.0), Vector2.RIGHT, "The cat naps, and wakes when you come close", 2.3, Vector2.RIGHT],
-		[Vector2(470.0, 430.0), Vector2.RIGHT, "Birds on the plaza fly off when you come near", 2.0, Vector2.RIGHT]]
+	# Brann, Sena and Kit in town, waiting to be asked along.
+	var spots := [[Vector2(525.0, 400.0), Vector2.LEFT, "Brann, the shield knight", 2.2],
+		[Vector2(705.0, 350.0), Vector2.RIGHT, "Sena, the wandering cleric", 2.2],
+		[Vector2(825.0, 575.0), Vector2.RIGHT, "Kit, the forest scout", 2.2]]
 	for spot in spots:
 		var sp: Array = spot
 		p.camera.zoom = Vector2.ONE * float(sp[3])
@@ -369,26 +363,20 @@ func _town_show() -> void:
 		p.facing = sp[1]
 		p.camera.reset_smoothing()
 		_say(str(sp[2]))
-		var walk: Vector2 = sp[4]
-		if walk == Vector2.ZERO:
-			await _wait(3.0)
-		else:
-			await _wait(1.6)
-			Game.touch_move = walk * 0.7
-			await _wait(1.1)
-			Game.touch_move = Vector2.ZERO
-			await _wait(1.4)
-	# The whole town at the normal distance.
-	p.camera.zoom = zoom_was
-	p.global_position = Vector2(640.0, 600.0)
-	p.camera.reset_smoothing()
-	_say("The town at normal distance")
-	await _wait(1.5)
-	for mv in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
-		Game.touch_move = (mv as Vector2) * 0.7
-		await _wait(1.2)
-	Game.touch_move = Vector2.ZERO
-	await _wait(1.5)
+		await _wait(3.0)
+	# Then in a fight in Mochi Meadow, two at a time (the party holds two).
+	sim = BannerSim.new()
+	sim.main = main
+	add_child(sim)
+	for pair in [["brann", "sena"], ["kit", "brann"]]:
+		var two: Array = pair
+		Game.party = two.duplicate()
+		await main.change_map("field", "west")
+		await _wait(0.8)
+		var hero: Player = main.player
+		hero.camera.zoom = Vector2(1.5, 1.5)
+		_say("%s and %s in a fight" % [str(Data.COMPANIONS[str(two[0])]["name"]), str(Data.COMPANIONS[str(two[1])]["name"])])
+		await _fight_here(10.0, false)
 	_say("")
 	await _wait(0.5)
 	print("JOURNEY DONE town show, %s long" % _clock())

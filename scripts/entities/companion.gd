@@ -461,6 +461,9 @@ func _draw() -> void:
 	if not _noted_draw:
 		_noted_draw = true
 		CrashTrail.note("%s: first drawing" % display_name)
+	if FolkSprites.on() and FolkSprites.has(comp_id):
+		_draw_sprite()
+		return
 	var col: Color = info.get("color", Color(0.72, 0.75, 0.82))
 	var acc: Color = info.get("accent", Color(0.3, 0.45, 0.85))
 	DrawUtil.shadow(self, Vector2(0.0, 13.0), 14.0)
@@ -534,3 +537,37 @@ func _draw() -> void:
 			draw_line(a1, a2, Color(0.9, 0.9, 0.9, 0.8), 1.0)
 	draw_hp_bar(-36.0, 30.0)
 	DrawUtil.label(self, Vector2(0.0, -40.0), display_name, 11, Color(0.85, 0.9, 1.0))
+
+
+## The sprite look: their hand-drawn picture, bobbing as they walk. Brann leans
+## into a swing with a slash, Sena's staff glows when she casts, Kit rocks back
+## on a shot; knocked out, they lie down until they get back up.
+func _draw_sprite() -> void:
+	var side := 1.0 if facing.x >= 0.0 else -1.0
+	DrawUtil.shadow(self, Vector2(0.0, 13.0), 14.0)
+	if is_dead:
+		FolkSprites.draw(self, comp_id, Vector2(16.0 * side, 10.0), FolkSprites.SCALE, side, -PI * 0.5 * side, Color(0.8, 0.8, 0.88))
+		DrawUtil.label(self, Vector2(0.0, -20.0), "z z", 14, Color(0.85, 0.85, 1.0))
+		return
+	self_modulate.a = 0.4 if stealth > 0.0 else 1.0
+	draw_status_effects()
+	if ward_time > 0.0:
+		draw_arc(Vector2(0.0, -14.0), 25.0, 0.0, TAU, 28, Color(0.6, 0.8, 1.0, 0.6), 2.5, true)
+	if buff_time > 0.0:
+		draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 24, Color(1.0, 0.9, 0.5, 0.6), 2.0, true)
+	var moving := velocity.length() > 20.0
+	var bob := absf(sin(walk_phase)) * 2.0 if moving else 0.0
+	var lean := sin(walk_phase) * 0.06 if moving else 0.0
+	if swing_time > 0.0:
+		var st := 1.0 - swing_time / 0.22
+		lean = side * 0.28 * sin(clampf(st, 0.0, 1.0) * PI) if role == "tank" else -side * 0.12
+	var tint := Color.WHITE.lerp(Color(1.0, 0.45, 0.45), clampf(flash, 0.0, 1.0))
+	FolkSprites.draw(self, comp_id, Vector2(0.0, 14.0 - bob), FolkSprites.SCALE, side, lean, tint)
+	if role == "tank" and swing_time > 0.0:
+		var sw := clampf(1.0 - swing_time / 0.22, 0.0, 1.0)
+		var ang := facing.angle()
+		draw_arc(Vector2(side * 8.0, -6.0), 24.0, ang - 1.2 + sw * 0.5, ang - 1.2 + sw * 2.4, 12, Color(1.0, 1.0, 1.0, 0.85 * (1.0 - sw)), 3.0, true)
+	if role == "healer" and swing_time > 0.0:
+		draw_circle(Vector2(12.0 * side, -28.0 - bob), 6.0, Color(1.0, 0.95, 0.6, 0.55))
+	draw_hp_bar(-40.0, 30.0)
+	DrawUtil.label(self, Vector2(0.0, -46.0), display_name, 11, Color(0.85, 0.9, 1.0))
