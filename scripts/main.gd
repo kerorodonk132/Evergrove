@@ -4919,6 +4919,7 @@ func _smoke_test() -> void:
 	var shape_bad := 0
 	var shape_lost := 0
 	var shape_report: Array = []
+	var chase_report: Array = []
 	for si in RoomShape.SHAPES.size():
 		MapBuilder.force_shape = str(RoomShape.SHAPES[si])
 		MapBuilder.force_mirror = si % 2 == 1
@@ -4942,10 +4943,34 @@ func _smoke_test() -> void:
 			if at != goal:
 				shape_lost += 1
 		shape_report.append("%s:%d holes,%d spots,%s" % [map.room_shape, map.room_holes.size(), map.tower_spots.size(), str(map.has_node("RoomWalls") or map.room_holes.is_empty())])
+		# A monster that's after you finds its way round: from one arm of the
+		# U to the other, from the bottom lane of the S to the top, from the
+		# bottom of the O to the top.
+		var ends := {"U": [Vector2(1030.0, 230.0), Vector2(260.0, 230.0)], "S": [Vector2(200.0, 150.0), Vector2(1100.0, 830.0)], "O": [Vector2(650.0, 150.0), Vector2(650.0, 780.0)]}
+		if ends.has(map.room_shape):
+			_smoke_clear_enemies()
+			for hz in get_tree().get_nodes_in_group(Hazard.GROUP):
+				hz.queue_free()
+			var pair: Array = ends[map.room_shape]
+			player.global_position = pair[0]
+			var chaser := Monster.new()
+			chaser.setup("mochi", pair[1], 20)
+			Fx.add_entity(chaser)
+			await get_tree().physics_frame
+			chaser.speed = 300.0
+			chaser.taunt(player, 30.0)
+			var t_chase := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t_chase < 15000 and is_instance_valid(chaser) and chaser.global_position.distance_to(player.global_position) > 120.0:
+				await _wait(0.25)
+				player.global_position = pair[0]
+			var got := is_instance_valid(chaser) and chaser.global_position.distance_to(player.global_position) <= 120.0
+			chase_report.append("%s %s" % [map.room_shape, ("%.1fs" % (float(Time.get_ticks_msec() - t_chase) / 1000.0)) if got else "lost at " + str(chaser.global_position.round()) if is_instance_valid(chaser) else "gone"])
+			if is_instance_valid(chaser):
+				chaser.queue_free()
 	MapBuilder.force_shape = ""
 	MapBuilder.force_mirror = false
 	shapes_in_tests = false
-	print("SMOKE: room shapes ", shape_report, " bad spots ", shape_bad, " no way round ", shape_lost)
+	print("SMOKE: room shapes ", shape_report, " bad spots ", shape_bad, " no way round ", shape_lost, " chases ", chase_report)
 
 	# The tower's own monsters: every one of the 220 spawns, moves and draws.
 	player.invuln = 9999.0
