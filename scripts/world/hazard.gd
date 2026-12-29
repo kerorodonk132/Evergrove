@@ -1130,8 +1130,8 @@ func _build_crack_textures(rift: bool) -> void:
 	for p in _crack:
 		lo = lo.min(p)
 		hi = hi.max(p)
-	lo -= Vector2(9.0, 9.0)
-	hi += Vector2(9.0, 9.0)
+	lo -= Vector2(10.0, 10.0)
+	hi += Vector2(10.0, 10.0)
 	var w := int(ceilf((hi.x - lo.x) / px))
 	var h := int(ceilf((hi.y - lo.y) / px))
 	var dist := PackedFloat32Array()
@@ -1146,8 +1146,8 @@ func _build_crack_textures(rift: bool) -> void:
 		for k in n + 1:
 			var c := a.lerp(b, float(k) / float(n))
 			var wid := rng.randf_range(0.8, 1.25)
-			for dy in range(-6, 7):
-				for dx in range(-6, 7):
+			for dy in range(-7, 8):
+				for dx in range(-7, 8):
 					var x := int(c.x) + dx
 					var y := int(c.y) + dy
 					if x < 0 or y < 0 or x >= w or y >= h:
@@ -1164,14 +1164,14 @@ func _build_crack_textures(rift: bool) -> void:
 	for y in h:
 		for x in w:
 			var d: float = dist[y * w + x]
-			if d > 5.4:
+			if d > 6.4:
 				continue
-			if d < 2.4:
+			if d < 3.0:
 				rock.set_pixel(x, y, deep)
-				glow.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0 if d < 1.3 else 0.5))
-			elif d < 3.8:
-				rock.set_pixel(x, y, crust)
+				glow.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0 if d < 1.9 else 0.55))
 			elif d < 4.6:
+				rock.set_pixel(x, y, crust)
+			elif d < 5.5:
 				rock.set_pixel(x, y, lip)
 			else:
 				rock.set_pixel(x, y, DrawUtil.OUTLINE)
@@ -1340,11 +1340,9 @@ func _draw_thorns() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(position.x * 7.0 + position.y * 3.0)
 	if PropSprites.on():
-		var k := clampf(r / 70.0, 0.75, 1.35)
-		for i in 11:
-			var a := rng.randf() * TAU
-			var c := Vector2.from_angle(a) * sqrt(rng.randf()) * r * 0.72
-			TrapSprites.draw(self, "bramble_%s" % ["a", "b", "c"][i % 3], c + Vector2(0.0, 8.0), k, i % 2 == 1, Color.WHITE, sin(_anim * 1.5 + float(i)) * 0.04)
+		var pic := "bramble_a" if int(absf(position.x + position.y)) % 2 == 0 else "bramble_b"
+		var k := r * 2.1 / TrapSprites.size(pic).x
+		TrapSprites.draw(self, pic, Vector2(0.0, -r * 0.12), k, int(position.x) % 3 == 0, Color.WHITE, 0.0, true, 1.0 + 0.02 * sin(_anim * 1.3))
 		return
 	for i in 10:
 		var a := rng.randf() * TAU

@@ -39,7 +39,7 @@ const AREA_DECOR := [
 	["pebble", Color(0.95, 0.85, 0.65), "flower"],   # Sandstone Ruins
 	["tuft", Color(0.42, 0.62, 0.3), "flower"],      # Thorn Maze
 	["pebble", Color(0.6, 0.65, 0.9), "gem"],        # Crystal Caverns
-	["bone", Color.WHITE, "pebble"],                 # Bone Catacombs
+	["pebble", Color(0.62, 0.6, 0.58), "bone"],      # Bone Catacombs
 	["pebble", Color(0.8, 0.82, 0.88), "flower"],    # Storm Ramparts
 	["gear", Color.WHITE, "gear"],                   # Clockwork Workshop
 	["paper", Color.WHITE, "paper"],                 # Shadow Library
@@ -153,6 +153,10 @@ func _draw_decor() -> void:
 				_decor_at("flower_c", pos, Color.WHITE)
 			elif fk == "gem" or fk == "shell" or fk == "gear":
 				_decor_at(fk, pos, col.lightened(0.35))
+			elif fk == "bone":
+				# Only some: a floor of bones everywhere is too busy.
+				if pick == 0:
+					_decor_at("bone", pos, Color.WHITE)
 			else:
 				_decor_one(fk, pos, Color.WHITE, pick)
 
