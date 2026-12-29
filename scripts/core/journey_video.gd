@@ -320,7 +320,7 @@ func _shapes_show() -> void:
 		var p: Player = main.player
 		p.invuln = 99999.0
 		var view := get_viewport().get_visible_rect().size / 0.7
-		var c := main.map.bounds.get_center()
+		var c: Vector2 = main.map.bounds.get_center()
 		_say("%s room  ·  %s" % [str(names[str(e[0])]), str(main.map.biome["name"])])
 		# The far end: the monster spot furthest from the start.
 		var far: Vector2 = main.map.get_spawn("start")

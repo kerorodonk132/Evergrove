@@ -398,7 +398,7 @@ static func _room_shape(m: GameMap, f: int, border: String) -> void:
 	var mirror := rng.randf() < 0.5
 	if f % 10 == 0:
 		shape = "rectangle"
-	var main := Game.main
+	var main = Game.main
 	if main != null and main.testing and not main.shapes_in_tests:
 		shape = "rectangle"
 	if force_shape != "":
