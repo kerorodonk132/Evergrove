@@ -102,15 +102,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var pic := _sprite_pic()
-	if pic != "" and FolkSprites.on():
-		_draw_sprite(pic)
-	else:
-		_draw_body()
+	_draw_sprite(_sprite_pic())
 	_draw_bubble()
 
 
-## Their picture in the sprite look, from what they wear.
+## Their picture, from what they wear.
 func _sprite_pic() -> String:
 	if kid:
 		return "kid"
@@ -124,7 +120,7 @@ func _sprite_pic() -> String:
 	return "oldman"
 
 
-## The sprite look: a bob and a little sway as they walk, a breath when still.
+## A bob and a little sway as they walk, a breath when still.
 func _draw_sprite(pic: String) -> void:
 	var k := 0.78 if kid else 1.0
 	var moving := velocity.length() > 1.0
@@ -133,47 +129,6 @@ func _draw_sprite(pic: String) -> void:
 	DrawUtil.shadow(self, Vector2(0.0, 12.0 * k), 11.0 * k)
 	var sc := FolkSprites.SCALE * (0.85 if kid else 1.0) * (1.0 if moving else 1.0 + sin(anim * 2.0) * 0.012)
 	FolkSprites.draw(self, pic, Vector2(0.0, 13.0 * k - hop), sc, _face, sway)
-
-
-func _draw_body() -> void:
-	# Drawn without a transform and with like shapes together: a transform
-	# change or a switch between lines and fills each costs a draw call.
-	var k := 0.78 if kid else 1.0
-	var f := _face
-	var moving := velocity.length() > 1.0
-	var bob := absf(sin(anim * 9.0)) * -2.5 * k if moving else sin(anim * 2.0) * 0.8
-	var o := DrawUtil.OUTLINE
-	DrawUtil.shadow(self, Vector2(0.0, 12.0 * k), 11.0 * k)
-	var step := sin(anim * 9.0) * 3.0 * k if moving else 0.0
-	draw_circle(Vector2(-4.0 * k + step, 11.0 * k), 2.6 * k, o)
-	draw_circle(Vector2(4.0 * k - step, 11.0 * k), 2.6 * k, o)
-	var body_c := Vector2(0.0, (2.0 + bob) * k)
-	var head := Vector2(0.0, (-12.0 + bob) * k)
-	var hr := 9.0 * k
-	var body_pts := DrawUtil.ellipse_points(body_c, 10.0 * k, 10.0 * k, 20)
-	draw_colored_polygon(body_pts, body_color)
-	body_pts.append(body_pts[0])
-	draw_polyline(body_pts, o, 2.0, true)
-	draw_circle(head, hr, Color(1.0, 0.86, 0.72))
-	var pts := PackedVector2Array()
-	for i in 13:
-		var a := PI + PI * float(i) / 12.0
-		pts.append(head + Vector2(cos(a), sin(a)) * (hr + 0.8))
-	pts.append(head + Vector2(5.0, -3.0) * k)
-	pts.append(head + Vector2(-5.0, -3.0) * k)
-	draw_colored_polygon(pts, hair_color)
-	DrawUtil.ellipse(self, head + Vector2(1.0 * f, 1.0) * k, 1.4 * k, 2.1 * k, o)
-	DrawUtil.ellipse(self, head + Vector2(6.0 * f, 1.0) * k, 1.4 * k, 2.1 * k, o)
-	draw_arc(head, hr + 0.8, 0.0, TAU, 24, o, 2.0, true)
-	match hat:
-		"straw":
-			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -7.0) * k, 15.0 * k, 4.0 * k, Color(0.95, 0.85, 0.5))
-			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -11.0) * k, 7.0 * k, 5.0 * k, Color(0.95, 0.85, 0.5))
-		"kerchief":
-			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -6.0) * k, 10.5 * k, 5.5 * k, Color(0.85, 0.35, 0.4))
-		"cap":
-			DrawUtil.ellipse_outlined(self, head + Vector2(-1.0 * f, -8.0) * k, 9.0 * k, 4.5 * k, Color(0.3, 0.45, 0.7))
-			DrawUtil.ellipse(self, head + Vector2(8.0 * f, -6.0) * k, 6.0 * k, 2.0 * k, Color(0.3, 0.45, 0.7))
 
 
 func _draw_bubble() -> void:

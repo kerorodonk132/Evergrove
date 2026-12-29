@@ -197,9 +197,6 @@ func _on_death() -> void:
 
 
 func _draw() -> void:
-	var c := DrawUtil.tint(body_color, flash)
-	if phase == 2:
-		c = DrawUtil.tint(body_color.lerp(Color(1.0, 0.55, 0.45), 0.35), flash)
 	draw_berserk_aura()
 	var lift := 0.0
 	var sx := 1.0 + sin(anim * 2.0) * 0.03
@@ -215,7 +212,14 @@ func _draw() -> void:
 		var w := sin(state_time * 20.0) * 0.06
 		sx = 1.0 + w
 		sy = 1.0 - w
-	draw_mochi(radius, lift, sx, sy, roll_angle, c, phase == 2 or state != "idle", true)
+	var tex := Monster.sprite_texture()
+	if tex != null:
+		# Angrier (redder) in his second phase.
+		var was := flash
+		if phase == 2:
+			flash = maxf(flash, 0.3)
+		draw_picture(tex, Monster.sprite_region("king_mochi"), lift, sx, sy, roll_angle, 1.0)
+		flash = was
 	draw_status_effects()
 	DrawUtil.label(self, Vector2(0.0, -radius * 2.3 - 10.0), "Lv %d" % level, 13, Color(1.0, 0.85, 0.75))
 	if state == "intro":

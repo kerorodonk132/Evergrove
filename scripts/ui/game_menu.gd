@@ -728,10 +728,6 @@ func _build_settings() -> void:
 	cbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cb.add_child(cbl)
-	content.add_child(Ui.label("Look", 17, Ui.ACCENT))
-	var lk := _row()
-	lk.add_child(_fixed("", 170.0, 15))
-	lk.add_child(Ui.button("Hero style: %s" % str(HERO_STYLES.get(Settings.hero_style, "Classic")), _toggle_hero_style, 300.0, 15))
 	content.add_child(Ui.label("Game", 17, Ui.ACCENT))
 	var g := _row()
 	g.add_child(_fixed("", 170.0, 15))
@@ -818,25 +814,6 @@ func _toggle_shake() -> void:
 	if not Settings.screen_shake:
 		Fx.shake_strength = 0.0
 	Settings.save_settings()
-	rebuild()
-
-
-## The hero looks to try (Settings.hero_style); "sprites" only changes jobs
-## that have a sprite sheet (the Swordsman, for now).
-const HERO_STYLES := {"classic": "Classic", "floating": "Floating hands", "sprites": "Sprites (test)"}
-
-
-func _toggle_hero_style() -> void:
-	var keys := HERO_STYLES.keys()
-	var i := keys.find(Settings.hero_style)
-	Settings.hero_style = str(keys[(i + 1) % keys.size()])
-	Settings.save_settings()
-	# Objects draw once: redraw what's on the map in the new look.
-	if Game.main != null and Game.main.map != null:
-		for c in Game.main.map.entities.get_children():
-			if c is CanvasItem:
-				(c as CanvasItem).queue_redraw()
-		Game.main.map.ground.refresh_look()
 	rebuild()
 
 

@@ -47,36 +47,10 @@ func _draw() -> void:
 			var p := "Tap TALK" if Game.use_touch and not Game.pad_active else "[%s] Look" % Game.glyph("interact")
 			DrawUtil.label(self, Vector2(0.0, 30.0), p, 12, Color(1.0, 1.0, 1.0))
 		return
-	if FolkSprites.on() and FolkSprites.NPC_PIC.has(npc_id):
-		_draw_sprite()
-		return
-	var bob := sin(anim * 2.0) * 1.0
-	DrawUtil.shadow(self, Vector2(0.0, 13.0), 13.0)
-	DrawUtil.ellipse_outlined(self, Vector2(0.0, 2.0 + bob), 11.0, 11.0, body_color)
-	var head := Vector2(0.0, -12.0 + bob)
-	DrawUtil.circle_outlined(self, head, 9.5, Color(1.0, 0.86, 0.72))
-	var pts := PackedVector2Array()
-	for i in 13:
-		var a := PI + PI * float(i) / 12.0
-		pts.append(head + Vector2(cos(a), sin(a)) * 10.3)
-	pts.append(head + Vector2(5.0, -3.0))
-	pts.append(head + Vector2(-5.0, -3.0))
-	draw_colored_polygon(pts, hair_color)
-	draw_arc(head, 10.3, PI, TAU, 16, DrawUtil.OUTLINE, 2.0, true)
-	DrawUtil.ellipse(self, head + Vector2(-3.4, 1.0), 1.5, 2.3, DrawUtil.OUTLINE)
-	DrawUtil.ellipse(self, head + Vector2(3.4, 1.0), 1.5, 2.3, DrawUtil.OUTLINE)
-	if highlight or _player_near():
-		DrawUtil.label(self, Vector2(0.0, -30.0), display_name, 12, Color(1.0, 0.95, 0.75))
-	if has_news:
-		var y := -48.0 + sin(anim * 4.0) * 2.0
-		DrawUtil.label(self, Vector2(0.0, y), "!", 22, Color(1.0, 0.85, 0.3))
-	if highlight:
-		draw_arc(Vector2(0.0, 13.0), 20.0, 0.0, TAU, 32, Color(1.0, 0.95, 0.5, 0.8), 2.0, true)
-		var prompt := "Tap TALK" if Game.use_touch and not Game.pad_active else "[%s] Talk" % Game.glyph("interact")
-		DrawUtil.label(self, Vector2(0.0, 40.0), prompt, 12, Color(1.0, 1.0, 1.0))
+	_draw_sprite()
 
 
-## The sprite look: their picture from the sheet, breathing a little, turned
+## Their picture from the sheet, breathing a little, turned
 ## towards you when you come close; name, news mark and prompt sit higher.
 func _draw_sprite() -> void:
 	var p := get_tree().get_first_node_in_group("player") as Node2D
@@ -87,7 +61,7 @@ func _draw_sprite() -> void:
 	if sheet != null:
 		var fr := int(anim * 4.0) % Player.sprite_frames("idle")
 		Player.draw_sheet_frame(self, sheet, "idle", fr, _face, 0.0, Color.WHITE, Vector2(0.0, 14.0))
-	else:
+	elif FolkSprites.NPC_PIC.has(npc_id):
 		var breathe := 1.0 + sin(anim * 2.0) * 0.012
 		FolkSprites.draw(self, str(FolkSprites.NPC_PIC[npc_id]), Vector2(0.0, 14.0), FolkSprites.SCALE * breathe, _face)
 	if highlight or _player_near():

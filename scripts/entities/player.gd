@@ -33,9 +33,6 @@ const PERFECT_CRIT_TIME := 2.0
 ## Chance that a hit misses a Thief completely (evasion).
 const THIEF_EVADE := 0.15
 const SWING_TIME := 0.2
-const SKIN := Color(1.0, 0.86, 0.72)
-const HAIR := Color(0.45, 0.28, 0.18)
-const BOOTS := Color(0.32, 0.22, 0.16)
 
 ## Recording videos only: going down ends the clip (film_down) instead of a
 ## death and a rebirth.
@@ -1149,20 +1146,7 @@ func _update_interact() -> void:
 
 # ---------------------------------------------------------------- drawing
 
-func _outfit() -> Color:
-	var c: Color = jinfo.get("color", Color(0.3, 0.5, 0.95))
-	return DrawUtil.tint(c, flash)
-
-
-## The floating-hands look (Settings.hero_style): gloves and boots float
-## beside the body. Where the hands are this frame (set in _draw).
-const GLOVE := Color(0.97, 0.94, 0.86)
-var _hand_main := Vector2.ZERO
-var _hand_off := Vector2.ZERO
-
-
-## The sprite look (Settings.hero_style "sprites"): each class is drawn from
-## its animation sheet. Each cell has the feet at SPRITE_ANCHOR; rows are idle,
+## How the hero looks: each class is drawn from its animation sheet. Each cell has the feet at SPRITE_ANCHOR; rows are idle,
 ## run, attack, down (hurt, roll, getting up, lying) and back (walking away).
 ## Brann, Sena and Kit use sheets laid out the same way.
 const SPRITE_SHEETS := {
@@ -1220,49 +1204,23 @@ static func draw_sheet_frame(ci: CanvasItem, sheet: Texture2D, anim: String, fra
 
 
 func _draw() -> void:
-	var floaty := Settings.hero_style == "floating"
-	var sheet: Texture2D = Player.sprite_sheet(job) if Settings.hero_style == "sprites" else null
-	DrawUtil.shadow(self, Vector2(0.0, 13.0 if not floaty else 19.0), 13.0)
-	var outfit := _outfit()
-	if is_dead and sheet != null:
-		_draw_sprite(sheet, "down", 3, 1.0, 0.0)
+	var sheet := Player.sprite_sheet(job)
+	DrawUtil.shadow(self, Vector2(0.0, 13.0), 13.0)
+	if sheet == null:
 		return
 	if is_dead:
-		DrawUtil.ellipse_outlined(self, Vector2(0.0, 6.0), 17.0, 8.0, outfit)
-		DrawUtil.circle_outlined(self, Vector2(-16.0, 4.0), 8.0, SKIN)
+		_draw_sprite(sheet, "down", 3, 1.0, 0.0)
 		return
 	var side := 1.0 if facing.x >= 0.0 else -1.0
 	if perfect_crit > 0.0:
 		# A sure crit is ready: a pale blue glow at your feet.
 		var glow := 0.55 + 0.45 * sin(float(Time.get_ticks_msec()) * 0.012)
 		draw_arc(Vector2(0.0, 10.0), 19.0, 0.0, TAU, 32, Color(0.6, 0.9, 1.0, 0.8 * glow), 3.0, true)
-	if roll_time > 0.0 and sheet != null:
+	if roll_time > 0.0:
 		# Tumbling: curled up, spun round.
 		_draw_sprite(sheet, "down", 1, side, (1.0 - roll_time / ROLL_TIME) * TAU * side)
 		return
-	if roll_time > 0.0:
-		var spin := (1.0 - roll_time / ROLL_TIME) * TAU * side
-		draw_set_transform(Vector2(0.0, -4.0), spin, Vector2.ONE)
-		DrawUtil.circle_outlined(self, Vector2.ZERO, 12.0, outfit)
-		DrawUtil.circle_outlined(self, Vector2(0.0, -7.0), 7.0, DrawUtil.tint(SKIN, flash))
-		if floaty:
-			# Hands and feet tumble round the ball.
-			for k in 4:
-				var a := TAU * float(k) / 4.0 + 0.4
-				var col := GLOVE if k % 2 == 0 else BOOTS
-				DrawUtil.circle_outlined(self, Vector2.from_angle(a) * 17.0, 3.6, col, DrawUtil.OUTLINE, 1.5)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
-
-	var bob := 0.0
-	if velocity.length() > 20.0:
-		bob = absf(sin(walk_phase)) * 2.5
-	var y := -bob
-	if floaty:
-		y -= 2.0
 	var back_view := facing.y < -0.6 and absf(facing.x) < 0.5
-	_place_hands(side, y, floaty)
-
 	if whirl_time > 0.0:
 		var wr := float(s.get("whirl_radius", 84.0))
 		var wp := 1.0 - whirl_time / 0.35
@@ -1284,150 +1242,15 @@ func _draw() -> void:
 	if heal_time > 0.0:
 		var hp_t := 1.0 - heal_time / 0.5
 		draw_arc(Vector2(0.0, 6.0), 180.0 * hp_t, 0.0, TAU, 48, Color(1.0, 0.95, 0.6, 0.7 * (1.0 - hp_t)), 3.0, true)
-
-	if sheet != null:
-		_draw_sprite_pose(sheet, side, back_view)
-		draw_status_effects()
-		if Game.title != "":
-			DrawUtil.label(self, Vector2(0.0, 30.0), Game.title, 11, Color(1.0, 0.85, 0.4))
-		if guard_time > 0.0:
-			draw_arc(Vector2(0.0, -14.0), 26.0, 0.0, TAU, 32, Color(0.6, 0.8, 1.0, 0.75), 3.0, true)
-		if bless_time > 0.0:
-			var glow2 := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.006)
-			draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 28, Color(1.0, 0.9, 0.5, 0.35 + 0.3 * glow2), 2.0, true)
-		return
-	if back_view:
-		_draw_weapon(side, y)
-		if floaty:
-			_draw_gloves()
-
-	var step := sin(walk_phase) * 3.0 if velocity.length() > 20.0 else 0.0
-	# A garment hangs behind the body; shoes colour the boots.
-	var garment := str(Game.equipment.get("garment", ""))
-	if garment != "":
-		var cape_col: Color = ItemIcon.tier_palette(int(Data.item(garment).get("tier", 2)))["cloth"]
-		var sway := sin(walk_phase) * 1.2 if velocity.length() > 20.0 else 0.0
-		var cape := PackedVector2Array([Vector2(-8.0, -7.0 + y), Vector2(8.0, -7.0 + y), Vector2(13.0 + sway, 12.0), Vector2(-13.0 + sway, 12.0)])
-		draw_colored_polygon(cape, cape_col.darkened(0.1))
-		cape.append(cape[0])
-		draw_polyline(cape, DrawUtil.OUTLINE, 1.5, true)
-	var boots := BOOTS
-	var shoes := str(Game.equipment.get("shoes", ""))
-	if shoes != "":
-		var shoe_col: Color = ItemIcon.tier_palette(int(Data.item(shoes).get("tier", 2)))["cloth"]
-		boots = shoe_col.darkened(0.15)
-	if floaty:
-		# Boots float under the body, a gap between; each lifts in turn.
-		var lift_l := maxf(0.0, sin(walk_phase)) * 3.5 if velocity.length() > 20.0 else 0.0
-		var lift_r := maxf(0.0, -sin(walk_phase)) * 3.5 if velocity.length() > 20.0 else 0.0
-		DrawUtil.ellipse_outlined(self, Vector2(-7.5 + step * 0.5, 16.5 - lift_l), 5.0, 3.6, boots, DrawUtil.OUTLINE, 1.5)
-		DrawUtil.ellipse_outlined(self, Vector2(7.5 - step * 0.5, 16.5 - lift_r), 5.0, 3.6, boots, DrawUtil.OUTLINE, 1.5)
-	else:
-		DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0 + step * 0.3), 4.0, 3.0, boots, DrawUtil.OUTLINE, 1.5)
-		DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0 - step * 0.3), 4.0, 3.0, boots, DrawUtil.OUTLINE, 1.5)
-	_draw_body(outfit, y)
-	var head := Vector2(0.0, -12.0 + y)
-	DrawUtil.circle_outlined(self, head, 9.5, DrawUtil.tint(SKIN, flash))
-	_draw_hair(head, back_view)
-	if not back_view:
-		var ex := facing.x * 2.5
-		DrawUtil.ellipse(self, head + Vector2(-3.4 + ex, 1.0), 1.5, 2.3, DrawUtil.OUTLINE)
-		DrawUtil.ellipse(self, head + Vector2(3.4 + ex, 1.0), 1.5, 2.3, DrawUtil.OUTLINE)
-		DrawUtil.ellipse(self, head + Vector2(-6.0 + ex, 4.0), 2.2, 1.2, Color(1.0, 0.6, 0.65, 0.6))
-		DrawUtil.ellipse(self, head + Vector2(6.0 + ex, 4.0), 2.2, 1.2, Color(1.0, 0.6, 0.65, 0.6))
-	if str(Game.equipment.get("head", "")) != "":
-		_draw_headgear(head)
-	else:
-		_draw_job_hat(head, back_view)
-
-	if not back_view:
-		_draw_weapon(side, y)
-		if floaty:
-			_draw_gloves()
+	_draw_sprite_pose(sheet, side, back_view)
 	draw_status_effects()
 	if Game.title != "":
 		DrawUtil.label(self, Vector2(0.0, 30.0), Game.title, 11, Color(1.0, 0.85, 0.4))
 	if guard_time > 0.0:
 		draw_arc(Vector2(0.0, -14.0), 26.0, 0.0, TAU, 32, Color(0.6, 0.8, 1.0, 0.75), 3.0, true)
 	if bless_time > 0.0:
-		var glow := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.006)
-		draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 28, Color(1.0, 0.9, 0.5, 0.35 + 0.3 * glow), 2.0, true)
-
-	if swing_time > 0.0 and (swing_kind == "slash" or swing_kind == "bash"):
-		var p := 1.0 - swing_time / swing_total
-		var spread := 1.2 if swing_kind == "slash" else 0.8
-		var a := swing_dir.angle()
-		var col := Color(1.0, 1.0, 1.0, 0.85 * (1.0 - p))
-		var width := 5.0
-		var reach := 46.0
-		if job == "thief":
-			reach = 38.0
-			col = Color(0.85, 0.85, 1.0, 0.85 * (1.0 - p))
-		if swing_kind == "bash":
-			col = Color(1.0, 0.85, 0.4, 0.9 * (1.0 - p))
-			if job == "thief":
-				col = Color(0.6, 1.0, 0.4, 0.9 * (1.0 - p))
-			width = 8.0
-		draw_arc(Vector2(0.0, -2.0), reach, a - spread, a - spread + spread * 2.0 * minf(1.0, p * 1.6), 20, col, width, true)
-
-
-func _draw_body(outfit: Color, y: float) -> void:
-	match job:
-		"mage", "acolyte":
-			# A robe: wider at the bottom.
-			var robe := PackedVector2Array([
-				Vector2(-8.0, -6.0 + y), Vector2(8.0, -6.0 + y), Vector2(12.0, 11.0), Vector2(-12.0, 11.0),
-			])
-			draw_colored_polygon(robe, outfit)
-			robe.append(robe[0])
-			draw_polyline(robe, DrawUtil.OUTLINE, 2.0, true)
-			var trim := Color(1.0, 0.82, 0.35) if job == "acolyte" else Color(0.95, 0.85, 0.4)
-			draw_line(Vector2(0.0, -5.0 + y), Vector2(0.0, 10.0), trim, 2.0)
-		_:
-			DrawUtil.ellipse_outlined(self, Vector2(0.0, 2.0 + y), 10.5, 10.0, outfit)
-			var belt := Color(0.55, 0.36, 0.2)
-			if job == "thief":
-				belt = Color(0.75, 0.2, 0.25)
-			draw_line(Vector2(-9.0, 5.0 + y), Vector2(9.0, 5.0 + y), belt, 3.0)
-
-
-func _draw_hair(head: Vector2, back_view: bool) -> void:
-	var pts := PackedVector2Array()
-	var steps := 12
-	for i in steps + 1:
-		var a := PI + PI * float(i) / float(steps)
-		pts.append(head + Vector2(cos(a), sin(a)) * 10.3)
-	if back_view:
-		pts.append(head + Vector2(9.0, 5.0))
-		pts.append(head + Vector2(-9.0, 5.0))
-	else:
-		pts.append(head + Vector2(4.0, -3.0))
-		pts.append(head + Vector2(-2.0, -1.0))
-	draw_colored_polygon(pts, DrawUtil.tint(HAIR, flash))
-	draw_arc(head, 10.3, PI, TAU, 16, DrawUtil.OUTLINE, 2.0, true)
-
-
-func _draw_job_hat(head: Vector2, back_view: bool) -> void:
-	match job:
-		"mage":
-			var hat := PackedVector2Array([
-				head + Vector2(-13.0, -5.0), head + Vector2(13.0, -5.0), head + Vector2(4.0, -28.0),
-			])
-			draw_colored_polygon(hat, Color(0.42, 0.26, 0.7))
-			hat.append(hat[0])
-			draw_polyline(hat, DrawUtil.OUTLINE, 2.0, true)
-			draw_line(head + Vector2(-12.0, -6.0), head + Vector2(12.0, -6.0), Color(1.0, 0.85, 0.35), 2.5)
-		"archer":
-			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -8.0), 10.5, 5.0, Color(0.25, 0.5, 0.3), DrawUtil.OUTLINE, 1.5)
-			draw_line(head + Vector2(5.0, -10.0), head + Vector2(14.0, -20.0), Color(0.95, 0.35, 0.3), 3.0, true)
-		"acolyte":
-			draw_arc(head + Vector2(0.0, -3.0), 11.0, PI * 1.1, PI * 1.9, 12, Color(1.0, 0.85, 0.35), 2.5, true)
-		"thief":
-			draw_line(head + Vector2(-10.0, -4.0), head + Vector2(10.0, -4.0), Color(0.75, 0.2, 0.25), 4.0)
-			if not back_view:
-				draw_line(head + Vector2(-9.0, 4.5), head + Vector2(9.0, 4.5), Color(0.2, 0.2, 0.25, 0.9), 4.0)
-			else:
-				draw_line(head + Vector2(-2.0, -4.0), head + Vector2(-9.0, 4.0), Color(0.75, 0.2, 0.25), 3.0)
+		var glow2 := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.006)
+		draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 28, Color(1.0, 0.9, 0.5, 0.35 + 0.3 * glow2), 2.0, true)
 
 
 ## Picks the sheet's frame for what you're doing: attacking, hurt, running
@@ -1482,113 +1305,3 @@ func _draw_sprite(sheet: Texture2D, anim: String, frame: int, face: float, spin:
 	var tint := Color.WHITE.lerp(Color(1.0, 0.55, 0.55), clampf(flash, 0.0, 1.0))
 	Player.draw_sheet_frame(self, sheet, anim, frame, face, spin, tint, Vector2(0.0, 14.0 + lift) if spin == 0.0 else Vector2(0.0, -6.0))
 
-
-## Where the hands are: at your sides (classic), or floating out, bobbing,
-## swinging as you walk and reaching out with each attack (floating).
-func _place_hands(side: float, y: float, floaty: bool) -> void:
-	_hand_main = Vector2(side * 10.0, 3.0 + y)
-	_hand_off = Vector2(-side * 10.0, 3.0 + y)
-	if not floaty:
-		return
-	var t := float(Time.get_ticks_msec()) * 0.001
-	var walk := sin(walk_phase) * 2.5 if velocity.length() > 20.0 else 0.0
-	_hand_main = Vector2(side * 16.0, 3.0 + y + sin(t * 3.0) * 1.4 + walk)
-	_hand_off = Vector2(-side * 15.0, 4.0 + y + sin(t * 3.0 + 1.6) * 1.4 - walk)
-	var aiming := swing_time > 0.0 or charge_id != ""
-	if cyclone_time > 0.0:
-		_hand_main = Vector2(0.0, -2.0) + Vector2.from_angle(float(Time.get_ticks_msec()) * 0.025) * 17.0
-	elif aiming and (swing_kind == "slash" or swing_kind == "bash"):
-		var p := 1.0 - swing_time / swing_total
-		var ang := swing_dir.angle() - 1.1 + 2.2 * minf(1.0, p * 1.6)
-		_hand_main = Vector2(0.0, -2.0) + Vector2.from_angle(ang) * 17.0
-		_hand_off = Vector2(0.0, 2.0) - swing_dir * 9.0 + Vector2(-side * 8.0, 0.0)
-	elif aiming and swing_kind == "whirl":
-		_hand_main = Vector2(0.0, -2.0) + Vector2.from_angle((1.0 - swing_time / swing_total) * TAU * 2.0) * 17.0
-	elif aiming:
-		# Casting or shooting: the hand thrusts out; for a bow the other
-		# hand draws the string back.
-		_hand_main = Vector2(0.0, -2.0) + swing_dir * 18.0
-		if str(jinfo.get("wtype", "")) == "bow":
-			_hand_off = Vector2(0.0, -2.0) + swing_dir * 5.0
-		else:
-			_hand_off = Vector2(0.0, 3.0) - swing_dir * 8.0
-
-
-func _draw_gloves() -> void:
-	DrawUtil.circle_outlined(self, _hand_off, 3.6, DrawUtil.tint(GLOVE, flash), DrawUtil.OUTLINE, 1.5)
-	DrawUtil.circle_outlined(self, _hand_main, 3.9, DrawUtil.tint(GLOVE, flash), DrawUtil.OUTLINE, 1.5)
-
-
-func _draw_weapon(side: float, y: float) -> void:
-	var hand := _hand_main
-	var ang := Vector2(side * 0.5, 1.0).angle()
-	var aiming := swing_time > 0.0 or charge_id != ""
-	if cyclone_time > 0.0:
-		ang = float(Time.get_ticks_msec()) * 0.025
-	elif aiming and (swing_kind == "slash" or swing_kind == "bash"):
-		var p := 1.0 - swing_time / swing_total
-		ang = swing_dir.angle() - 1.1 + 2.2 * minf(1.0, p * 1.6)
-	elif aiming and swing_kind == "whirl":
-		ang = (1.0 - swing_time / swing_total) * TAU * 2.0
-	elif aiming:
-		ang = swing_dir.angle()
-	var d := Vector2.from_angle(ang)
-	match str(jinfo.get("wtype", "sword")):
-		"staff":
-			var top := hand + Vector2(0.0, -26.0)
-			if aiming:
-				top = hand + d * 26.0
-			draw_line(hand + (hand - top).normalized() * 6.0, top, Color(0.55, 0.36, 0.2), 4.0, true)
-			var glow := 0.5 if not aiming else 1.0
-			draw_circle(top, 7.0, Color(0.78, 0.6, 1.0, 0.3 * glow))
-			DrawUtil.circle_outlined(self, top, 4.5, Color(0.8, 0.65, 1.0), DrawUtil.OUTLINE, 1.5)
-		"bow":
-			var aim := swing_dir if aiming else Vector2(side, 0.2).normalized()
-			var c := hand + aim * 6.0
-			draw_arc(c, 14.0, aim.angle() - 1.2, aim.angle() + 1.2, 14, Color(0.55, 0.36, 0.2), 3.0, true)
-			var pull := 6.0 if aiming else 0.0
-			var tip_a := c + Vector2.from_angle(aim.angle() - 1.2) * 14.0
-			var tip_b := c + Vector2.from_angle(aim.angle() + 1.2) * 14.0
-			var mid := c + aim * (5.0 - pull)
-			draw_line(tip_a, mid, Color(0.95, 0.95, 0.9), 1.2, true)
-			draw_line(tip_b, mid, Color(0.95, 0.95, 0.9), 1.2, true)
-		"mace":
-			var head_pos := hand + d * 18.0
-			draw_line(hand, head_pos, Color(0.55, 0.36, 0.2), 4.0, true)
-			DrawUtil.circle_outlined(self, head_pos, 6.0, Color(0.7, 0.72, 0.78), DrawUtil.OUTLINE, 1.5)
-		"dagger":
-			var tip := hand + d * 13.0
-			draw_line(hand, tip, DrawUtil.OUTLINE, 5.0, true)
-			draw_line(hand, tip, Color(0.85, 0.9, 0.98), 3.0, true)
-			var off_hand := _hand_off
-			var tip2 := off_hand + Vector2(-side * 0.4, 1.0).normalized() * 11.0
-			draw_line(off_hand, tip2, DrawUtil.OUTLINE, 5.0, true)
-			draw_line(off_hand, tip2, Color(0.85, 0.9, 0.98), 3.0, true)
-		_:
-			var tip3 := hand + d * 24.0
-			draw_line(hand, tip3, DrawUtil.OUTLINE, 6.0, true)
-			draw_line(hand, tip3, Color(0.85, 0.9, 0.98), 3.5, true)
-			var guard := d.orthogonal() * 5.0
-			draw_line(hand + d * 4.0 - guard, hand + d * 4.0 + guard, Color(0.75, 0.55, 0.2), 3.0, true)
-
-
-func _draw_headgear(head: Vector2) -> void:
-	var gear := str(Game.equipment.get("head", ""))
-	if gear == "mochi_crown":
-		var c := head + Vector2(0.0, -10.0)
-		var pts := PackedVector2Array([
-			c + Vector2(-9.0, 2.0), c + Vector2(-9.0, -6.0), c + Vector2(-4.5, -2.0),
-			c + Vector2(0.0, -9.0), c + Vector2(4.5, -2.0), c + Vector2(9.0, -6.0), c + Vector2(9.0, 2.0),
-		])
-		draw_colored_polygon(pts, Color(1.0, 0.82, 0.25))
-		pts.append(pts[0])
-		draw_polyline(pts, Color(0.55, 0.4, 0.05), 1.5, true)
-		draw_circle(c + Vector2(0.0, -2.0), 1.8, Color(0.9, 0.3, 0.4))
-	elif gear == "flower_hat":
-		var c2 := head + Vector2(0.0, -8.0)
-		DrawUtil.ellipse_outlined(self, c2 + Vector2(0.0, 2.0), 13.0, 3.5, Color(0.95, 0.85, 0.55), DrawUtil.OUTLINE, 1.5)
-		DrawUtil.ellipse_outlined(self, c2 + Vector2(0.0, -2.0), 7.5, 5.0, Color(0.95, 0.85, 0.55), DrawUtil.OUTLINE, 1.5)
-		for i in 5:
-			var a := TAU * float(i) / 5.0
-			draw_circle(c2 + Vector2(6.0, -3.0) + Vector2.from_angle(a) * 2.6, 2.0, Color(1.0, 0.55, 0.7))
-		draw_circle(c2 + Vector2(6.0, -3.0), 1.6, Color(1.0, 0.9, 0.3))

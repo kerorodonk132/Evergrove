@@ -3460,20 +3460,10 @@ func _smoke_trail() -> void:
 	await _wait(StoryProps.Shield.LIFE + 0.3)
 	var shield_ok := not is_instance_valid(shield)
 	print("SMOKE: story slips %s, shield %s" % [slips_ok, shield_ok])
-	# The floating-hands look: drawn standing, attacking and rolling.
-	var style_was := Settings.hero_style
-	Settings.hero_style = "floating"
+	# Every class's sheet and the companions' load, and are drawn standing,
+	# attacking and rolling.
 	player.invuln = 9999.0
-	player.attack_cd = 0.0
-	player._basic_attack()
-	await _wait(0.3)
 	player.sp = 999.0
-	player._try_roll(Vector2.RIGHT)
-	await _wait(0.6)
-	player.queue_redraw()
-	await _wait(0.2)
-	# The sprite look: every class's sheet and the companions' load, and are drawn.
-	Settings.hero_style = "sprites"
 	var sheet_ok := true
 	for sheet_job in ["swordsman", "mage", "archer", "acolyte", "thief"]:
 		sheet_ok = sheet_ok and Player.sprite_sheet(str(sheet_job)) != null
@@ -3487,7 +3477,7 @@ func _smoke_trail() -> void:
 	player._try_roll(Vector2.LEFT)
 	await _wait(0.6)
 	player.queue_redraw()
-	# Monsters in the sprite look, King Mochi with his crown.
+	# Monsters from their pictures, King Mochi with his crown.
 	var parade: Array = []
 	for k in ["mochi", "buzzbee", "hopkin", "skelly_pup", "king_mochi"]:
 		var sm := _smoke_spawn(str(k), player.global_position + Vector2(120.0 + 40.0 * float(parade.size()), 0.0))
@@ -3500,7 +3490,7 @@ func _smoke_trail() -> void:
 		mon_ok = mon_ok and is_instance_valid(smm) and smm.SPRITE_REGIONS.has(smm.kind)
 		smm.queue_free()
 	await _wait(0.2)
-	# Objects in the sprite look: a few props and an explosive barrel, drawn.
+	# Objects from their pictures: a few props and an explosive barrel, drawn.
 	var objs: Array = []
 	for k in ["tree", "crates", "barrel", "mushroom", "pillar"]:
 		objs.append(map.add_prop(str(k), player.global_position + Vector2(-150.0 - 50.0 * float(objs.size()), 60.0)))
@@ -3513,8 +3503,7 @@ func _smoke_trail() -> void:
 	for o in objs:
 		if is_instance_valid(o):
 			(o as Node).queue_free()
-	Settings.hero_style = style_was
-	print("SMOKE: floating hero drawn, sprite sheet %s, monster sprites %s, objects %s" % [sheet_ok, mon_ok, objs_ok])
+	print("SMOKE: hero drawn, sprite sheet %s, monster sprites %s, objects %s" % [sheet_ok, mon_ok, objs_ok])
 	if map != here:
 		print("SMOKE: story trail left floor 12 early, map ", map.map_id if map != null else "?")
 	print("SMOKE: story name %s, ask %s, fallback %s, habit %s/%s, props %s, scene %s, rescue %s" % [name_ok, ask_ok, fallback_ok, habit_ok, habit_none, props_ok, scene_ok, rescue_ok])

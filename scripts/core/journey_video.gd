@@ -183,9 +183,9 @@ func _nearest_enemy() -> float:
 	return best
 
 
-## The hero-style test (--style-test): the Swordsman in the classic look,
-## then in floating hands, then the Mage and Archer, walking, attacking,
-## rolling and standing still, close up in town.
+## The look test (--style-test): the Swordsman walking, attacking, rolling
+## and standing still in town, close up and then at normal distance; look=...
+## picks one of the other recordings below.
 func style_test() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_overlay()
@@ -220,13 +220,10 @@ func style_test() -> void:
 	if "look=town" in OS.get_cmdline_user_args():
 		await _town_show()
 		return
-	var runs := [["swordsman", "classic", 2.4], ["swordsman", "sprites", 2.4], ["swordsman", "sprites", 0.0]]
-	if "look=floating" in OS.get_cmdline_user_args():
-		runs = [["swordsman", "classic", 2.4], ["swordsman", "floating", 2.4], ["mage", "floating", 2.4], ["archer", "floating", 2.4]]
+	var runs := [["swordsman", 2.4], ["swordsman", 0.0]]
 	var zoom_was := Vector2.ONE
 	for r in runs:
 		var run: Array = r
-		Settings.hero_style = str(run[1])
 		Game.change_job(str(run[0]))
 		Game.changed.emit()
 		await _wait(0.3)
@@ -234,12 +231,11 @@ func style_test() -> void:
 		if zoom_was == Vector2.ONE:
 			zoom_was = p.camera.zoom
 		p.global_position = main.map.get_spawn("start") + Vector2(120.0, 0.0)
-		p.camera.zoom = Vector2(float(run[2]), float(run[2])) if float(run[2]) > 0.0 else zoom_was
+		p.camera.zoom = Vector2(float(run[1]), float(run[1])) if float(run[1]) > 0.0 else zoom_was
 		p.camera.reset_smoothing()
-		var look_name := {"classic": "Current look", "floating": "Floating hands", "sprites": "Sprites"}
-		_say("%s: %s%s" % [look_name[str(run[1])], str(Data.job(str(run[0]))["name"]), " (normal distance)" if float(run[2]) <= 0.0 else ""])
+		_say("%s%s" % [str(Data.job(str(run[0]))["name"]), " (normal distance)" if float(run[1]) <= 0.0 else ""])
 		await _style_moves(p)
-		print("JOURNEY style %s %s done at %s" % [run[0], run[1], _clock()])
+		print("JOURNEY style %s done at %s" % [run[0], _clock()])
 	_say("")
 	await _wait(1.0)
 	print("JOURNEY DONE style test, %s long" % _clock())
@@ -252,7 +248,6 @@ func style_test() -> void:
 ## Each tower area's monsters standing in a line on their own floor (the
 ## sprite look): recoloured sprites, and the species still drawn.
 func _tower_lineup() -> void:
-	Settings.hero_style = "sprites"
 	Game.demo = false
 	Game.change_job("swordsman")
 	Game.level = maxi(Game.level, 30)
@@ -294,7 +289,6 @@ func _tower_lineup() -> void:
 ## Every tower area's floor and traps in the sprite look: no monsters, you
 ## standing in the middle, then near the bottom, while the traps go off.
 func _floors_show() -> void:
-	Settings.hero_style = "sprites"
 	main.hooded_in_tests = false
 	main.story_in_tests = false
 	Game.demo = false
@@ -341,7 +335,6 @@ func _floors_show() -> void:
 
 
 func _monster_show() -> void:
-	Settings.hero_style = "sprites"
 	Game.change_job("swordsman")
 	Game.level = maxi(Game.level, 30)
 	Game.changed.emit()
@@ -452,7 +445,6 @@ func _tower_show(plan: Array) -> void:
 	add_child(sim)
 	_setup_tower_bot()
 	main.hooded_in_tests = false
-	Settings.hero_style = "sprites"
 	_hold_zoom = 1.7
 	for leg in plan:
 		var parts: Array = leg
@@ -487,7 +479,6 @@ func _jobs_show() -> void:
 	Game.level = maxi(Game.level, 30)
 	Game.tutorial_step = 99
 	Game.party = []
-	Settings.hero_style = "sprites"
 	Player.film_no_death = true
 	for j in ["swordsman", "mage", "archer", "acolyte", "thief"]:
 		var job_id := str(j)
@@ -566,26 +557,21 @@ func _town_show() -> void:
 	Game.tutorial_step = 99
 	Game.changed.emit()
 	Player.film_no_death = true
-	# Before: the town square drawn in code.
-	Settings.hero_style = "classic"
 	await main.change_map("town", "start")
 	await _wait(0.5)
 	var p: Player = main.player
 	p.camera.zoom = Vector2(1.6, 1.6)
-	# Before and after: the top of the square, then the bottom.
+	# The top of the square, then the bottom.
 	for half in [Vector2(640.0, 330.0), Vector2(540.0, 640.0)]:
-		for look in ["classic", "sprites"]:
-			Settings.hero_style = str(look)
-			_redraw_map()
-			p.global_position = half
-			p.facing = Vector2.RIGHT
-			p.camera.reset_smoothing()
-			_say("Before: drawn in code" if look == "classic" else "After: pixel art, townsfolk and animals too")
-			await _wait(1.6)
-			Game.touch_move = Vector2.RIGHT * 0.6
-			await _wait(1.6)
-			Game.touch_move = Vector2.ZERO
-			await _wait(0.6)
+		p.global_position = half
+		p.facing = Vector2.RIGHT
+		p.camera.reset_smoothing()
+		_say("Tansybrook: the town square")
+		await _wait(1.6)
+		Game.touch_move = Vector2.RIGHT * 0.6
+		await _wait(1.6)
+		Game.touch_move = Vector2.ZERO
+		await _wait(0.6)
 	# Brann, Sena and Kit in town, waiting to be asked along.
 	var spots := [[Vector2(525.0, 400.0), Vector2.LEFT, "Brann, the shield knight", 2.2],
 		[Vector2(705.0, 350.0), Vector2.RIGHT, "Sena, the wandering cleric", 2.2],
@@ -617,17 +603,7 @@ func _town_show() -> void:
 	get_tree().quit(0)
 
 
-func _redraw_map() -> void:
-	# Objects draw once: redraw them after the look changes.
-	var ents: Node = main.map.entities
-	for c in ents.get_children():
-		if c is CanvasItem:
-			(c as CanvasItem).queue_redraw()
-	main.map.ground.refresh_look()
-
-
 func _props_show() -> void:
-	Settings.hero_style = "sprites"
 	Game.change_job("swordsman")
 	Game.level = maxi(Game.level, 30)
 	Game.tutorial_step = 99
@@ -667,7 +643,7 @@ func _props_show() -> void:
 	for i in row.size():
 		var it: Array = row[i]
 		main.map.add_prop(str(it[0]), c + Vector2(-140.0 + 70.0 * float(i), 20.0), float(it[1]))
-	# The scenery still drawn the old way, at hero height too.
+	# More tower scenery, at hero height too.
 	var old := ["lavarock", "ice", "sandstone", "thornbush", "cog", "cloud", "coral"]
 	for i in old.size():
 		main.map.add_prop(str(old[i]), c + Vector2(-210.0 + 70.0 * float(i), -70.0))

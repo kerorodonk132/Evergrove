@@ -44,10 +44,6 @@ const NPC_PIC := {
 static var _tex: Texture2D = null
 
 
-static func on() -> bool:
-	return PropSprites.on()
-
-
 static func has(pic: String) -> bool:
 	return REGIONS.has(pic)
 

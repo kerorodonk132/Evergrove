@@ -42,28 +42,30 @@ func _bake() -> void:
 	base.add_rect(bounds.grow(400.0), base_color.darkened(0.35))
 	base.add_rect(bounds, base_color)
 	add_child(base)
-	_bake_roads()
-	var under := {}
-	var over := {}
-	for d in decos:
-		var kind := str(d[0])
-		var pos: Vector2 = d[1]
-		var sz: float = d[2]
-		var col: Color = d[3]
-		var key := Vector2i(floori(pos.x / CHUNK), floori(pos.y / CHUNK))
-		if kind == "patch":
-			_chunk(under, key, -1).add_ellipse(pos, sz, sz * 0.6, col, 20)
-		elif kind == "tuft":
-			var t := _chunk(over, key, 1)
-			t.add_line(pos, pos + Vector2(-3.0, -6.0) * sz, 2.0, col)
-			t.add_line(pos, pos + Vector2(0.0, -8.0) * sz, 2.0, col)
-			t.add_line(pos, pos + Vector2(3.0, -6.0) * sz, 2.0, col)
-		elif kind == "flower":
-			var f := _chunk(over, key, 1)
-			for i in 5:
-				var a := TAU * float(i) / 5.0
-				f.add_ellipse(pos + Vector2.from_angle(a) * 2.6 * sz, 2.0 * sz, 2.0 * sz, col, 8)
-			f.add_ellipse(pos, 1.6 * sz, 1.6 * sz, Color(1.0, 0.92, 0.4), 8)
+	# The drawn ground, only where there's no pixel floor (the fields).
+	if pixel_texture == null and tile_ground == null:
+		_bake_roads()
+		var under := {}
+		var over := {}
+		for d in decos:
+			var kind := str(d[0])
+			var pos: Vector2 = d[1]
+			var sz: float = d[2]
+			var col: Color = d[3]
+			var key := Vector2i(floori(pos.x / CHUNK), floori(pos.y / CHUNK))
+			if kind == "patch":
+				_chunk(under, key, -1).add_ellipse(pos, sz, sz * 0.6, col, 20)
+			elif kind == "tuft":
+				var t := _chunk(over, key, 1)
+				t.add_line(pos, pos + Vector2(-3.0, -6.0) * sz, 2.0, col)
+				t.add_line(pos, pos + Vector2(0.0, -8.0) * sz, 2.0, col)
+				t.add_line(pos, pos + Vector2(3.0, -6.0) * sz, 2.0, col)
+			elif kind == "flower":
+				var f := _chunk(over, key, 1)
+				for i in 5:
+					var a := TAU * float(i) / 5.0
+					f.add_ellipse(pos + Vector2.from_angle(a) * 2.6 * sz, 2.0 * sz, 2.0 * sz, col, 8)
+				f.add_ellipse(pos, 1.6 * sz, 1.6 * sz, Color(1.0, 0.92, 0.4), 8)
 	if pixel_texture != null:
 		_pixel = Sprite2D.new()
 		_pixel.name = "Painted"
@@ -86,20 +88,6 @@ func _bake() -> void:
 		_floor.decos = decos
 		_floor.z_index = 1
 		add_child(_floor)
-	refresh_look()
-
-
-## Shows the painted floor in the sprite look, the drawn one otherwise (the
-## dark grass beyond the map's edge stays either way).
-func refresh_look() -> void:
-	if _pixel == null and _floor == null:
-		return
-	var painted := PropSprites.on()
-	for c in get_children():
-		if c == _pixel or c == _floor:
-			(c as CanvasItem).visible = painted
-		elif c.name != "Grass" and c is CanvasItem:
-			(c as CanvasItem).visible = not painted
 
 
 ## Paths (a darker edge, then the path, round at every bend) and plazas

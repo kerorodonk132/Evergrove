@@ -1,5 +1,5 @@
 class_name PropSprites
-## The sprite look for objects (Settings.hero_style "sprites"): hand-made
+## How objects look: hand-made
 ## pixel art in res://assets/sprites/props.png, at the same pixel size as the
 ## hero's sheet. Each picture is drawn with its bottom middle on the base.
 
@@ -55,10 +55,6 @@ const FOR_KIND := {
 	"shelf": "shelf", "cloud": "cloud", "coral": "coral", "banner": "banner", "deadtree": "deadtree",
 }
 static var _tex: Texture2D = null
-
-
-static func on() -> bool:
-	return Settings.hero_style == "sprites"
 
 
 static func has(pic: String) -> bool:

@@ -87,30 +87,10 @@ func _draw() -> void:
 		Hazard.hatch_circle(self, Vector2.ZERO, BLAST)
 		draw_arc(Vector2.ZERO, BLAST, 0.0, TAU, 40, Hazard.warn_color(Color(1.0, 0.4, 0.25, 0.75 if blink else 0.45)), 3.0, true)
 	DrawUtil.shadow(self, Vector2(0.0, 12.0), 15.0)
-	if PropSprites.on():
-		# The sprite look: the red barrel with the warning mark; it flashes pale while the fuse burns.
-		PropSprites.draw(self, "barrel_explosive_flash" if blink else "barrel_explosive", Vector2(0.0, 13.0))
-		if lit:
-			var sp2 := Vector2(5.0, -36.0)
-			draw_line(Vector2(2.0, -31.0), sp2, Color(0.25, 0.2, 0.15), 2.0)
-			draw_circle(sp2, 4.0 + 2.0 * sin(float(Time.get_ticks_msec()) * 0.05), Color(1.0, 0.75, 0.2))
-			draw_circle(sp2, 2.0, Color(1.0, 1.0, 0.8))
-		return
-	var wood := Color(0.6, 0.36, 0.2) if not blink else Color(1.0, 0.85, 0.7)
-	var body := Rect2(-12.0, -30.0, 24.0, 40.0)
-	draw_rect(body, wood)
-	for y in [-24.0, -10.0, 4.0]:
-		draw_rect(Rect2(-12.0, y, 24.0, 4.0), Color(0.3, 0.27, 0.28))
-	draw_rect(body, DrawUtil.OUTLINE, false, 2.0)
-	DrawUtil.ellipse_outlined(self, Vector2(0.0, -30.0), 12.0, 4.5, wood.darkened(0.15), DrawUtil.OUTLINE, 2.0)
-	# The warning mark.
-	var mark := PackedVector2Array([Vector2(0.0, -21.0), Vector2(7.0, -8.0), Vector2(-7.0, -8.0)])
-	draw_colored_polygon(mark, Color(1.0, 0.8, 0.2))
-	draw_line(Vector2(0.0, -18.0), Vector2(0.0, -13.0), Color(0.2, 0.1, 0.05), 2.0)
-	draw_circle(Vector2(0.0, -10.5), 1.2, Color(0.2, 0.1, 0.05))
+	# The red barrel with the warning mark; it flashes pale while the fuse burns.
+	PropSprites.draw(self, "barrel_explosive_flash" if blink else "barrel_explosive", Vector2(0.0, 13.0))
 	if lit:
-		# The fuse burning on top.
-		var sp := Vector2(4.0, -38.0)
-		draw_line(Vector2(2.0, -33.0), sp, Color(0.25, 0.2, 0.15), 2.0)
-		draw_circle(sp, 4.0 + 2.0 * sin(float(Time.get_ticks_msec()) * 0.05), Color(1.0, 0.75, 0.2))
-		draw_circle(sp, 2.0, Color(1.0, 1.0, 0.8))
+		var sp2 := Vector2(5.0, -36.0)
+		draw_line(Vector2(2.0, -31.0), sp2, Color(0.25, 0.2, 0.15), 2.0)
+		draw_circle(sp2, 4.0 + 2.0 * sin(float(Time.get_ticks_msec()) * 0.05), Color(1.0, 0.75, 0.2))
+		draw_circle(sp2, 2.0, Color(1.0, 1.0, 0.8))

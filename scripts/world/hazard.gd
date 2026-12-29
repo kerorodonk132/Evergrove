@@ -95,7 +95,7 @@ var angle := 0.0
 var wind := Vector2.RIGHT
 var _along := 0.0
 var _cool := {}
-## Sprite look: the lava or rift crack as pixel art (built the first time
+## The lava or rift crack as pixel art (built the first time
 ## it is drawn): dark crust, and a glow drawn tinted on top.
 var _crack_rock: Texture2D = null
 var _crack_glow: Texture2D = null
@@ -793,59 +793,14 @@ func _draw_strike() -> void:
 		for i in 5:
 			var ang := float(i) * 1.7
 			var c := Vector2(cos(ang), sin(ang) * 0.6) * radius * 0.45
-			if PropSprites.on():
-				TrapSprites.draw(self, "rubble_%d" % (i % 3), c, (12.0 + 4.0 * float(i % 3)) / TrapSprites.size("rubble_0").x, i % 2 == 1, Color(tint.r * 0.9, tint.g * 0.9, tint.b * 0.9, a), 0.0, true)
-				continue
-			draw_circle(c, 6.0 + float(i % 3) * 2.0, Color(tint.r * 0.8, tint.g * 0.8, tint.b * 0.8, a))
+			TrapSprites.draw(self, "rubble_%d" % (i % 3), c, (12.0 + 4.0 * float(i % 3)) / TrapSprites.size("rubble_0").x, i % 2 == 1, Color(tint.r * 0.9, tint.g * 0.9, tint.b * 0.9, a), 0.0, true)
 
 
 func _draw_drop(fall: float) -> void:
-	var y := -280.0 * (1.0 - fall)
-	var r := radius
-	if PropSprites.on() and _draw_drop_sprite(fall, y, r):
-		return
-	match look:
-		"bolt":
-			return
-		"icicle":
-			var ice := PackedVector2Array([Vector2(-r * 0.17, y - r * 0.95), Vector2(r * 0.17, y - r * 0.95), Vector2(0.0, y + r * 0.3)])
-			_poly(ice, Color(0.82, 0.94, 1.0))
-			_above.draw_line(Vector2(-r * 0.05, y - r * 0.8), Vector2(0.0, y), Color(1.0, 1.0, 1.0, 0.8), 2.0)
-		"shard":
-			var sh := PackedVector2Array([Vector2(0.0, y - r * 0.7), Vector2(r * 0.24, y - r * 0.12), Vector2(0.0, y + r * 0.35), Vector2(-r * 0.24, y - r * 0.12)])
-			_poly(sh, Color(0.72, 0.58, 1.0))
-			_above.draw_line(Vector2(0.0, y - r * 0.6), Vector2(0.0, y + r * 0.25), Color(0.95, 0.9, 1.0, 0.8), 2.0)
-		"book":
-			var spin := fall * 4.0
-			var corners: Array = [Vector2(-1.0, -0.7), Vector2(1.0, -0.7), Vector2(1.0, 0.7), Vector2(-1.0, 0.7)]
-			var bk := PackedVector2Array()
-			for c in corners:
-				bk.append(Vector2(0.0, y) + (c as Vector2).rotated(spin) * r * 0.32)
-			_poly(bk, Color(0.55, 0.22, 0.2))
-			_above.draw_line(Vector2(0.0, y) + Vector2(-0.8, 0.55).rotated(spin) * r * 0.32, Vector2(0.0, y) + Vector2(0.8, 0.55).rotated(spin) * r * 0.32, Color(0.95, 0.9, 0.78), 4.0)
-		"bomb":
-			# Lobbed in from the side.
-			var at := Vector2(140.0 * (1.0 - fall), y)
-			_above.draw_circle(at, r * 0.26, Color(0.14, 0.13, 0.15))
-			_above.draw_arc(at, r * 0.26, 0.0, TAU, 20, DrawUtil.OUTLINE, 2.0, true)
-			_above.draw_line(at + Vector2(0.0, -r * 0.26), at + Vector2(6.0, -r * 0.26 - 9.0), Color(0.6, 0.45, 0.3), 2.0)
-			_above.draw_circle(at + Vector2(6.0, -r * 0.26 - 10.0), 4.0 + 2.0 * sin(_anim * 30.0), Color(1.0, 0.8, 0.3))
-		"ember":
-			_above.draw_circle(Vector2(0.0, y - 18.0), r * 0.16, Color(1.0, 0.55, 0.2, 0.4))
-			_poly(_blob(Vector2(0.0, y), r * 0.3), Color(0.95, 0.38, 0.12))
-			_above.draw_circle(Vector2(0.0, y), r * 0.14, Color(1.0, 0.85, 0.4))
-		"meteor":
-			var at := Vector2(260.0, -340.0) * (1.0 - fall)
-			for i in 5:
-				var f := float(i) / 5.0
-				_above.draw_circle(at + Vector2(30.0, -40.0) * f * 2.0, r * 0.38 * (1.0 - f * 0.7), Color(1.0, 0.5 + 0.3 * f, 0.15, 0.55 * (1.0 - f)))
-			_poly(_blob(at, r * 0.42), Color(0.45, 0.3, 0.25))
-			_above.draw_circle(at + Vector2(-r * 0.1, -r * 0.1), r * 0.14, Color(1.0, 0.6, 0.25, 0.8))
-		_:
-			_poly(_blob(Vector2(0.0, y), r * 0.42), Color(0.45, 0.4, 0.36))
+	_draw_drop_sprite(fall, -280.0 * (1.0 - fall), radius)
 
 
-## The sprite look's falling things; false for lightning (drawn as before).
+## Falling things from their pictures; false for lightning (only the flash).
 func _draw_drop_sprite(fall: float, y: float, r: float) -> bool:
 	match look:
 		"bolt":
@@ -872,23 +827,6 @@ func _draw_drop_sprite(fall: float, y: float, r: float) -> bool:
 		_:
 			TrapSprites.draw(_above, "rock", Vector2(0.0, y), r * 0.92 / TrapSprites.size("rock").x, false, Color.WHITE, fall * 1.5, true)
 	return true
-
-
-## A lumpy round shape (rocks, embers, meteors).
-func _blob(at: Vector2, r: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in 7:
-		var a := TAU * float(i) / 7.0
-		pts.append(at + Vector2(cos(a) * r * (0.85 + 0.15 * float(i % 2)), sin(a) * r * 0.8))
-	return pts
-
-
-## A filled shape with the game's dark outline, drawn above the monsters.
-func _poly(pts: PackedVector2Array, fill: Color) -> void:
-	_above.draw_colored_polygon(pts, fill)
-	var edge := pts.duplicate()
-	edge.append(pts[0])
-	_above.draw_polyline(edge, DrawUtil.OUTLINE, 2.0, true)
 
 
 func _draw_bolt(f: float) -> void:
@@ -939,23 +877,7 @@ func _draw_mushroom() -> void:
 	var swell := _draw_cloud_ring()
 	_drift(Vector2(0.0, -40.0), Color(0.8, 1.0, 0.35))
 	DrawUtil.shadow(self, Vector2(0.0, 6.0), 22.0)
-	if PropSprites.on():
-		TrapSprites.draw(self, "mushroom", Vector2(0.0, 6.0), _swell_scale(swell), false, _swell_tint(swell))
-		return
-	draw_rect(Rect2(-6.0, -18.0, 12.0, 22.0), Color(0.92, 0.88, 0.78))
-	draw_rect(Rect2(-6.0, -18.0, 12.0, 22.0), DrawUtil.OUTLINE, false, 2.0)
-	var cap_r := 24.0 * (1.0 + 0.25 * swell + 0.04 * sin(_anim * (14.0 if swell > 0.0 else 2.0)))
-	var cap := PackedVector2Array()
-	for i in 17:
-		var a := PI + PI * float(i) / 16.0
-		cap.append(Vector2(cos(a) * cap_r, -16.0 + sin(a) * cap_r * 0.75))
-	# Toxic green with dark spots: unlike any of the Grotto's own mushrooms.
-	draw_colored_polygon(cap, Color(0.55, 0.78, 0.2).lerp(Color(0.9, 1.0, 0.45), swell * 0.7))
-	var edge := cap.duplicate()
-	edge.append(cap[0])
-	draw_polyline(edge, DrawUtil.OUTLINE, 2.0, true)
-	for sp in [Vector2(-9.0, -26.0), Vector2(6.0, -30.0), Vector2(12.0, -21.0), Vector2(-15.0, -19.0)]:
-		draw_circle(sp * (cap_r / 24.0) + Vector2(0.0, -16.0 + 16.0 * (cap_r / 24.0)), 3.2, Color(0.3, 0.12, 0.35, 0.9))
+	TrapSprites.draw(self, "mushroom", Vector2(0.0, 6.0), _swell_scale(swell), false, _swell_tint(swell))
 
 
 ## Thorn Maze: a puffball flower that bursts into stinging pollen.
@@ -963,24 +885,10 @@ func _draw_flower() -> void:
 	var swell := _draw_cloud_ring()
 	_drift(Vector2(0.0, -44.0), Color(1.0, 0.95, 0.5))
 	DrawUtil.shadow(self, Vector2(0.0, 6.0), 18.0)
-	if PropSprites.on():
-		TrapSprites.draw(self, "puffball", Vector2(0.0, 6.0), _swell_scale(swell) * 1.05, false, _swell_tint(swell))
-		return
-	draw_line(Vector2(0.0, 4.0), Vector2(0.0, -20.0), Color(0.3, 0.55, 0.22), 4.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(0.0, -6.0), Vector2(-16.0, -14.0), Vector2(-4.0, -2.0)]), Color(0.35, 0.62, 0.25))
-	draw_colored_polygon(PackedVector2Array([Vector2(0.0, -10.0), Vector2(15.0, -18.0), Vector2(4.0, -5.0)]), Color(0.35, 0.62, 0.25))
-	var pr := 18.0 * (1.0 + 0.3 * swell + 0.04 * sin(_anim * (14.0 if swell > 0.0 else 2.0)))
-	var head := Vector2(0.0, -24.0)
-	for i in 10:
-		var a := TAU * float(i) / 10.0 + _anim * 0.2
-		draw_circle(head + Vector2.from_angle(a) * pr * 0.75, pr * 0.32, Color(1.0, 0.85, 0.3).lerp(Color(1.0, 0.95, 0.6), swell))
-	draw_circle(head, pr * 0.55, Color(0.95, 0.7, 0.2))
-	draw_arc(head, pr * 0.55, 0.0, TAU, 20, DrawUtil.OUTLINE, 2.0, true)
-	for i in 5:
-		draw_circle(head + Vector2.from_angle(float(i) * 1.3) * pr * 0.25, 2.0, Color(0.55, 0.35, 0.1))
+	TrapSprites.draw(self, "puffball", Vector2(0.0, 6.0), _swell_scale(swell) * 1.05, false, _swell_tint(swell))
 
 
-## Sprite look: a cap or puffball swelling before it bursts.
+## A cap or puffball swelling before it bursts.
 func _swell_scale(swell: float) -> float:
 	return 1.0 + 0.25 * swell + 0.04 * sin(_anim * (14.0 if swell > 0.0 else 2.0))
 
@@ -995,23 +903,7 @@ func _draw_grave() -> void:
 	_drift(Vector2(0.0, -46.0), Color(0.75, 0.65, 0.95))
 	DrawUtil.shadow(self, Vector2(0.0, 6.0), 24.0)
 	var shake := Vector2(sin(_anim * 40.0) * 1.5 * swell, 0.0)
-	if PropSprites.on():
-		TrapSprites.draw(self, "grave", Vector2(0.0, 7.0) + shake)
-		if swell > 0.0:
-			draw_circle(Vector2(0.0, -10.0), 10.0 + 8.0 * swell, Color(0.62, 0.5, 0.82, 0.3 * swell))
-		return
-	var slab := PackedVector2Array()
-	slab.append(Vector2(-16.0, 4.0) + shake)
-	slab.append(Vector2(16.0, 4.0) + shake)
-	for i in 9:
-		var a := float(i) / 8.0 * PI
-		slab.append(Vector2(cos(a) * 16.0, -30.0 - sin(a) * 12.0) + shake)
-	draw_colored_polygon(slab, Color(0.56, 0.56, 0.62))
-	var edge := slab.duplicate()
-	edge.append(slab[0])
-	draw_polyline(edge, DrawUtil.OUTLINE, 2.0, true)
-	draw_polyline(PackedVector2Array([Vector2(-4.0, -34.0), Vector2(2.0, -24.0), Vector2(-3.0, -14.0), Vector2(3.0, -4.0)]) , Color(0.3, 0.3, 0.36), 2.0, true)
-	draw_circle(Vector2(-9.0, 0.0), 5.0, Color(0.35, 0.5, 0.3, 0.8))
+	TrapSprites.draw(self, "grave", Vector2(0.0, 7.0) + shake)
 	if swell > 0.0:
 		draw_circle(Vector2(0.0, -10.0), 10.0 + 8.0 * swell, Color(0.62, 0.5, 0.82, 0.3 * swell))
 
@@ -1031,12 +923,7 @@ func _draw_water() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, squash))
 			hatch_circle(self, Vector2.ZERO, radius * 1.35)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if PropSprites.on():
-		_draw_pool_sprite(pal, rx, ry)
-	else:
-		_ellipse(rx + 6.0, ry + 5.0, pal[0], Color(0, 0, 0, 0))
-		_ellipse(rx, ry, pal[1], pal[2])
-		_ellipse(rx * 0.62, ry * 0.62, pal[3], Color(0, 0, 0, 0))
+	_draw_pool_sprite(pal, rx, ry)
 	var rip: Color = pal[4]
 	for i in 3:
 		var ph := fmod(_anim * (0.25 if look == "quicksand" else 0.5) + float(i) / 3.0, 1.0)
@@ -1047,7 +934,7 @@ func _draw_water() -> void:
 			draw_circle(Vector2(cos(float(i) * 2.1) * rx * 0.4, sin(float(i) * 2.1) * ry * 0.4), 3.0 + 5.0 * f, Color(0.6, 0.7, 0.35, 0.6 * (1.0 - f)))
 
 
-## Sprite look: the pool's pixel texture, drifting slowly (water and tide
+## The pool's pixel texture, drifting slowly (water and tide
 ## flow, the rest barely move), darker in the deep middle, with pebbles
 ## round the shore.
 func _draw_pool_sprite(pal: Array, rx: float, ry: float) -> void:
@@ -1107,14 +994,10 @@ func _draw_lava() -> void:
 		# The whole width that will erupt.
 		_line_band(Color(0.8, 0.4, 1.0, 0.18 + 0.2 * clampf(t / wait, 0.0, 1.0)) if rift else Color(1.0, 0.45, 0.15, 0.18 + 0.2 * clampf(t / wait, 0.0, 1.0)))
 	var hot := Color(0.7, 0.3 + 0.2 * glow, 1.0, 0.5 + 0.5 * glow) if rift else Color(1.0, 0.4 + 0.3 * glow, 0.1, 0.5 + 0.5 * glow)
-	if PropSprites.on():
-		if _crack_rock == null:
-			_build_crack_textures(rift)
-		draw_texture_rect(_crack_rock, _crack_box, false)
-		draw_texture_rect(_crack_glow, _crack_box, false, Color(hot.r * (0.8 + 0.4 * glow), hot.g * (0.8 + 0.4 * glow), hot.b, 0.45 + 0.55 * glow))
-	else:
-		draw_polyline(_crack, Color(0.06, 0.02, 0.1) if rift else Color(0.12, 0.06, 0.04), 12.0, true)
-		draw_polyline(_crack, hot, 5.0 + 3.0 * glow, true)
+	if _crack_rock == null:
+		_build_crack_textures(rift)
+	draw_texture_rect(_crack_rock, _crack_box, false)
+	draw_texture_rect(_crack_glow, _crack_box, false, Color(hot.r * (0.8 + 0.4 * glow), hot.g * (0.8 + 0.4 * glow), hot.b, 0.45 + 0.55 * glow))
 	if phase == "warn":
 		for i in 4:
 			var f := fmod(_anim * 1.3 + float(i) * 0.27, 1.0)
@@ -1189,43 +1072,15 @@ func _draw_firejet() -> void:
 		draw_set_transform(Vector2.ZERO, dir.angle(), Vector2.ONE)
 		draw_rect(Rect2(0.0, -width * 0.5, length, width), warn_color(Color(warm.r, warm.g, warm.b, 0.7)), false, 2.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if PropSprites.on():
-		var left := dir.x < 0.0
-		var sgn := -1.0 if left else 1.0
-		match look:
-			"steam":
-				TrapSprites.draw(self, "pipe", Vector2(-4.0 * sgn, 0.0), 1.0, left, Color.WHITE, 0.0, true)
-			"beam":
-				TrapSprites.draw(self, "crystals" if phase == "idle" else "crystals_lit", Vector2(-6.0 * sgn, 0.0), 1.0, left, Color.WHITE, 0.0, true)
-			_:
-				TrapSprites.draw(self, "vent" if phase == "idle" else "vent_hot", Vector2(-3.0 * sgn, 0.0), 1.0, left, Color.WHITE, 0.0, true)
-		return
-	draw_set_transform(Vector2.ZERO, dir.angle(), Vector2.ONE)
+	var left := dir.x < 0.0
+	var sgn := -1.0 if left else 1.0
 	match look:
 		"steam":
-			# A brass pipe.
-			draw_rect(Rect2(-16.0, -14.0, 24.0, 28.0), Color(0.72, 0.55, 0.28))
-			draw_rect(Rect2(4.0, -17.0, 8.0, 34.0), Color(0.62, 0.45, 0.22))
-			draw_rect(Rect2(-16.0, -14.0, 24.0, 28.0), DrawUtil.OUTLINE, false, 2.0)
-			draw_circle(Vector2(-6.0, 0.0), 4.0, Color(0.4, 0.3, 0.2))
+			TrapSprites.draw(self, "pipe", Vector2(-4.0 * sgn, 0.0), 1.0, left, Color.WHITE, 0.0, true)
 		"beam":
-			# A crystal cluster.
-			var lit := 0.0 if phase == "idle" else 1.0
-			for c in [[Vector2(-6.0, 0.0), 16.0], [Vector2(-14.0, -10.0), 11.0], [Vector2(-14.0, 11.0), 10.0]]:
-				var at: Vector2 = c[0]
-				var h: float = c[1]
-				var cr := PackedVector2Array([at + Vector2(h, 0.0), at + Vector2(0.0, -h * 0.45), at + Vector2(-h * 0.6, 0.0), at + Vector2(0.0, h * 0.45)])
-				draw_colored_polygon(cr, Color(0.5, 0.85, 1.0).lerp(Color(0.9, 1.0, 1.0), lit * 0.6))
-				var e := cr.duplicate()
-				e.append(cr[0])
-				draw_polyline(e, DrawUtil.OUTLINE, 2.0, true)
+			TrapSprites.draw(self, "crystals" if phase == "idle" else "crystals_lit", Vector2(-6.0 * sgn, 0.0), 1.0, left, Color.WHITE, 0.0, true)
 		_:
-			# The vent: an iron grate.
-			draw_rect(Rect2(-14.0, -16.0, 22.0, 32.0), Color(0.22, 0.2, 0.2))
-			for i in 3:
-				draw_line(Vector2(-12.0 + float(i) * 7.0, -13.0), Vector2(-12.0 + float(i) * 7.0, 13.0), Color(0.55, 0.3, 0.15) if phase != "idle" else Color(0.35, 0.32, 0.3), 2.0)
-			draw_rect(Rect2(-14.0, -16.0, 22.0, 32.0), DrawUtil.OUTLINE, false, 2.0)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			TrapSprites.draw(self, "vent" if phase == "idle" else "vent_hot", Vector2(-3.0 * sgn, 0.0), 1.0, left, Color.WHITE, 0.0, true)
 
 
 func _draw_flames() -> void:
@@ -1237,13 +1092,8 @@ func _draw_flames() -> void:
 		var along := (float(i) + 0.5) / float(count)
 		var flick := 0.75 + 0.25 * sin(_anim * 30.0 + float(i) * 2.1)
 		var c := dir * length * along
-		var h := width * (0.9 + 0.5 * flick)
-		if PropSprites.on():
-			var pic := ("void_" if rift else "flame_") + ("a" if (int(_anim * 10.0) + i) % 2 == 0 else "b")
-			TrapSprites.draw(_above, pic, c + Vector2(0.0, width * 0.3), width / 40.0 * (1.05 + 0.3 * flick), i % 3 == 0, Color(1.0, 1.0, 1.0, fade))
-			continue
-		_above.draw_circle(c + Vector2(0.0, -h * 0.3), width * 0.45 * flick, Color(0.65, 0.3, 1.0, 0.75 * fade) if rift else Color(1.0, 0.45, 0.12, 0.75 * fade))
-		_above.draw_circle(c + Vector2(0.0, -h * 0.45), width * 0.28 * flick, Color(0.95, 0.85, 1.0, 0.85 * fade) if rift else Color(1.0, 0.85, 0.35, 0.85 * fade))
+		var pic := ("void_" if rift else "flame_") + ("a" if (int(_anim * 10.0) + i) % 2 == 0 else "b")
+		TrapSprites.draw(_above, pic, c + Vector2(0.0, width * 0.3), width / 40.0 * (1.05 + 0.3 * flick), i % 3 == 0, Color(1.0, 1.0, 1.0, fade))
 
 
 func _draw_steam() -> void:
@@ -1254,11 +1104,7 @@ func _draw_steam() -> void:
 		var along := (float(i) + 0.5) / float(count)
 		var puff := 0.8 + 0.2 * sin(_anim * 20.0 + float(i) * 1.7)
 		var c := dir * length * along * (0.6 + 0.4 * minf(1.0, f * 3.0))
-		if PropSprites.on():
-			TrapSprites.draw(_above, "puff_a" if i % 2 == 0 else "puff_b", c + Vector2(0.0, -width * 0.25), width / 40.0 * 1.4 * puff, i % 3 == 1, Color(1.0, 1.0, 1.0, 0.85 * fade), 0.0, true)
-			continue
-		_above.draw_circle(c + Vector2(0.0, -width * 0.2), width * 0.5 * puff, Color(0.95, 0.95, 0.98, 0.55 * fade))
-		_above.draw_circle(c + Vector2(width * 0.15, -width * 0.35), width * 0.3 * puff, Color(1.0, 1.0, 1.0, 0.7 * fade))
+		TrapSprites.draw(_above, "puff_a" if i % 2 == 0 else "puff_b", c + Vector2(0.0, -width * 0.25), width / 40.0 * 1.4 * puff, i % 3 == 1, Color(1.0, 1.0, 1.0, 0.85 * fade), 0.0, true)
 
 
 ## A light beam from [param from] along [param d] (crystal beams, the star
@@ -1287,15 +1133,7 @@ func _holes() -> Array:
 func _draw_spikes() -> void:
 	var bone := look == "bone"
 	var r := Rect2(-radius, -radius, radius * 2.0, radius * 2.0)
-	var sprites := PropSprites.on()
-	if sprites:
-		TrapSprites.draw(self, "plate_bone" if bone else "plate", Vector2.ZERO, radius * 2.0 / TrapSprites.size("plate").x, false, Color.WHITE, 0.0, true)
-	else:
-		draw_rect(r, Color(0.55, 0.52, 0.5) if bone else Color(0.62, 0.55, 0.42))
-		draw_rect(r.grow(-5.0), Color(0.5, 0.47, 0.45) if bone else Color(0.56, 0.49, 0.37))
-		draw_rect(r, DrawUtil.OUTLINE, false, 2.0)
-		for h in _holes():
-			draw_circle(h, 3.5, Color(0.15, 0.1, 0.06, 0.8))
+	TrapSprites.draw(self, "plate_bone" if bone else "plate", Vector2.ZERO, radius * 2.0 / TrapSprites.size("plate").x, false, Color.WHITE, 0.0, true)
 	if phase == "warn":
 		var p := clampf(t / wait, 0.0, 1.0)
 		draw_rect(r, warn_color(Color(1.0, 0.3, 0.15, 0.2 + 0.35 * p)))
@@ -1304,25 +1142,13 @@ func _draw_spikes() -> void:
 		# The tips peek out.
 		for h in _holes():
 			var hp: Vector2 = h
-			if sprites:
-				TrapSprites.draw(self, "spike_bone" if bone else "spike", hp + Vector2(0.0, 2.0), 1.0, false, Color.WHITE, 0.0, false, 0.2 * p)
-				continue
-			draw_colored_polygon(PackedVector2Array([hp + Vector2(-3.0, 0.0), hp + Vector2(3.0, 0.0), hp + Vector2(0.0, -5.0 * p)]), Color(0.9, 0.88, 0.8))
+			TrapSprites.draw(self, "spike_bone" if bone else "spike", hp + Vector2(0.0, 2.0), 1.0, false, Color.WHITE, 0.0, false, 0.2 * p)
 
 
 func _draw_spike_tips(rise: float) -> void:
 	var bone := look == "bone"
-	if PropSprites.on():
-		for h2 in _holes():
-			TrapSprites.draw(_above, "spike_bone" if bone else "spike", (h2 as Vector2) + Vector2(0.0, 2.0), 1.0, false, Color.WHITE, 0.0, false, 0.92 * rise)
-		return
-	for h in _holes():
-		var hp: Vector2 = h
-		var tip := PackedVector2Array([hp + Vector2(-5.0, 2.0), hp + Vector2(5.0, 2.0), hp + Vector2(0.0, -28.0 * rise)])
-		_above.draw_colored_polygon(tip, Color(0.95, 0.92, 0.82) if bone else Color(0.82, 0.82, 0.86))
-		var e := tip.duplicate()
-		e.append(tip[0])
-		_above.draw_polyline(e, DrawUtil.OUTLINE, 1.5, true)
+	for h2 in _holes():
+		TrapSprites.draw(_above, "spike_bone" if bone else "spike", (h2 as Vector2) + Vector2(0.0, 2.0), 1.0, false, Color.WHITE, 0.0, false, 0.92 * rise)
 
 
 # ---- brambles
@@ -1339,24 +1165,9 @@ func _draw_thorns() -> void:
 	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(0.4, 0.5, 0.22, 0.8), 2.0, true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(position.x * 7.0 + position.y * 3.0)
-	if PropSprites.on():
-		var pic := "bramble_a" if int(absf(position.x + position.y)) % 2 == 0 else "bramble_b"
-		var k := r * 2.1 / TrapSprites.size(pic).x
-		TrapSprites.draw(self, pic, Vector2(0.0, -r * 0.12), k, int(position.x) % 3 == 0, Color.WHITE, 0.0, true, 1.0 + 0.02 * sin(_anim * 1.3))
-		return
-	for i in 10:
-		var a := rng.randf() * TAU
-		var c := Vector2.from_angle(a) * rng.randf_range(0.05, 0.7) * r
-		var pts := PackedVector2Array()
-		for k in 6:
-			var f := float(k) / 5.0
-			pts.append(c + Vector2.from_angle(a + f * 2.2) * r * 0.3 * f + Vector2(0.0, sin(f * 6.0 + float(i) + _anim) * 2.0))
-		draw_polyline(pts, Color(0.2, 0.3, 0.12), 5.0, true)
-		draw_polyline(pts, Color(0.36, 0.55, 0.22), 2.5, true)
-		for k in [1, 3, 5]:
-			var at: Vector2 = pts[k]
-			var out := (at - c).orthogonal().normalized()
-			draw_colored_polygon(PackedVector2Array([at - out.orthogonal() * 2.5, at + out.orthogonal() * 2.5, at + out * 6.0]), Color(0.9, 0.85, 0.7))
+	var pic := "bramble_a" if int(absf(position.x + position.y)) % 2 == 0 else "bramble_b"
+	var k := r * 2.1 / TrapSprites.size(pic).x
+	TrapSprites.draw(self, pic, Vector2(0.0, -r * 0.12), k, int(position.x) % 3 == 0, Color.WHITE, 0.0, true, 1.0 + 0.02 * sin(_anim * 1.3))
 
 
 # ---- saw blades
@@ -1367,37 +1178,19 @@ func _draw_rail() -> void:
 	var path := Rect2(-radius, -radius, length + radius * 2.0, radius * 2.0)
 	draw_rect(path, warn_color(Color(1.0, 0.35, 0.2, 0.07)))
 	hatch_rect(self, path)
-	if PropSprites.on():
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		var seg := TrapSprites.size("rail").x
-		var n := maxi(1, int(roundf(length / seg)))
-		var step := length / float(n)
-		for k in n:
-			TrapSprites.draw(self, "rail", dir * step * (float(k) + 0.5), step / seg, false, Color.WHITE, dir.angle(), true)
-		for end in [Vector2.ZERO, dir * length]:
-			TrapSprites.draw(self, "rail_end", end, 1.0, false, Color.WHITE, 0.0, true)
-		return
-	draw_rect(Rect2(0.0, -6.0, length, 12.0), Color(0.18, 0.16, 0.16))
-	draw_rect(Rect2(0.0, -2.0, length, 4.0), Color(0.5, 0.47, 0.44))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var seg := TrapSprites.size("rail").x
+	var n := maxi(1, int(roundf(length / seg)))
+	var step := length / float(n)
+	for k in n:
+		TrapSprites.draw(self, "rail", dir * step * (float(k) + 0.5), step / seg, false, Color.WHITE, dir.angle(), true)
 	for end in [Vector2.ZERO, dir * length]:
-		draw_circle(end, 9.0, Color(0.3, 0.28, 0.27))
-		draw_arc(end, 9.0, 0.0, TAU, 16, DrawUtil.OUTLINE, 2.0, true)
+		TrapSprites.draw(self, "rail_end", end, 1.0, false, Color.WHITE, 0.0, true)
 
 
 func _draw_blade() -> void:
 	var at := _blade()
-	if PropSprites.on():
-		TrapSprites.draw(_above, "saw", at, radius * 2.0 / TrapSprites.size("saw").x, false, Color.WHITE, _anim * 14.0, true)
-		_saw_sparks(at)
-		return
-	var teeth := PackedVector2Array()
-	for i in 24:
-		var a := TAU * float(i) / 24.0 + _anim * 14.0
-		teeth.append(at + Vector2.from_angle(a) * (radius if i % 2 == 0 else radius * 0.8))
-	_poly(teeth, Color(0.78, 0.8, 0.84))
-	_above.draw_circle(at, radius * 0.5, Color(0.6, 0.62, 0.66))
-	_above.draw_circle(at, 4.0, Color(0.25, 0.25, 0.28))
+	TrapSprites.draw(_above, "saw", at, radius * 2.0 / TrapSprites.size("saw").x, false, Color.WHITE, _anim * 14.0, true)
 	_saw_sparks(at)
 
 
@@ -1414,22 +1207,12 @@ func _saw_sparks(at: Vector2) -> void:
 
 func _draw_lens() -> void:
 	DrawUtil.shadow(self, Vector2(0.0, 8.0), 26.0)
-	if PropSprites.on():
-		var dd := Vector2.from_angle(angle)
-		TrapSprites.draw(self, "lens_base", Vector2.ZERO, 50.0 / TrapSprites.size("lens_base").x, false, Color.WHITE, 0.0, true)
-		TrapSprites.draw(self, "lens_glass_lit" if phase == "fire" else "lens_glass", dd * 8.0, 28.0 / TrapSprites.size("lens_glass").x, false, Color.WHITE, 0.0, true)
-		for i in 4:
-			var sp := Vector2.from_angle(float(i) * TAU / 4.0 + _anim * 0.3) * 30.0
-			draw_rect(Rect2(sp - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color(1.0, 0.95, 0.7, 0.8))
-		return
-	draw_circle(Vector2.ZERO, 24.0, Color(0.6, 0.48, 0.26))
-	draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 32, DrawUtil.OUTLINE, 2.0, true)
-	var d := Vector2.from_angle(angle)
-	draw_circle(d * 8.0, 13.0, Color(0.55, 0.75, 1.0).lerp(Color(0.95, 1.0, 1.0), 1.0 if phase == "fire" else 0.0))
-	draw_arc(d * 8.0, 13.0, 0.0, TAU, 24, DrawUtil.OUTLINE, 2.0, true)
+	var dd := Vector2.from_angle(angle)
+	TrapSprites.draw(self, "lens_base", Vector2.ZERO, 50.0 / TrapSprites.size("lens_base").x, false, Color.WHITE, 0.0, true)
+	TrapSprites.draw(self, "lens_glass_lit" if phase == "fire" else "lens_glass", dd * 8.0, 28.0 / TrapSprites.size("lens_glass").x, false, Color.WHITE, 0.0, true)
 	for i in 4:
-		var s := Vector2.from_angle(float(i) * TAU / 4.0 + _anim * 0.3) * 30.0
-		draw_circle(s, 2.0, Color(1.0, 0.95, 0.7, 0.7))
+		var sp := Vector2.from_angle(float(i) * TAU / 4.0 + _anim * 0.3) * 30.0
+		draw_rect(Rect2(sp - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color(1.0, 0.95, 0.7, 0.8))
 
 
 func _draw_sweep_beam() -> void:
@@ -1458,11 +1241,7 @@ func _draw_geyser() -> void:
 		draw_circle(Vector2.ZERO, radius, warn_color(Color(1.0, 0.35, 0.2, 0.12 + 0.2 * p)))
 		hatch_circle(self, Vector2.ZERO, radius)
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 36, warn_color(Color(1.0, 0.4, 0.25, 0.6 + 0.4 * sin(_anim * 18.0))), 3.0, true)
-	if PropSprites.on():
-		TrapSprites.draw(self, "geyser", Vector2.ZERO, radius * 1.35 / TrapSprites.size("geyser").x, false, Color.WHITE, 0.0, true)
-	else:
-		_ellipse(radius * 0.62, radius * 0.38, Color(0.3, 0.32, 0.36), Color(0.15, 0.15, 0.18))
-		_ellipse(radius * 0.42, radius * 0.24, Color(0.08, 0.2, 0.3), Color(0, 0, 0, 0))
+	TrapSprites.draw(self, "geyser", Vector2.ZERO, radius * 1.35 / TrapSprites.size("geyser").x, false, Color.WHITE, 0.0, true)
 	var busy := 3 if phase == "warn" else 1
 	for i in busy * 2:
 		var f := fmod(_anim * (1.6 if phase == "warn" else 0.5) + float(i) * 0.37, 1.0)
