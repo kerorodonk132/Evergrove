@@ -192,7 +192,8 @@ static func _make(monsters: Dictionary, b: int, biome: Dictionary, e: Array, rar
 	var tpl := str(sp["template"])
 	var d: Dictionary = monsters[tpl].duplicate(true)
 	var mult: Array = sp["mult"]
-	d["name"] = str(e[0])
+	# The "knight" species is drawn as an iron golem; its ids keep "knight" so old saves still match.
+	d["name"] = str(e[0]).replace(" Knight", " Golem")
 	d["hp"] = int(float(d["hp"]) * float(mult[0]))
 	d["atk"] = int(maxf(1.0, float(d["atk"]) * float(mult[1])))
 	d["def"] = int(float(d["def"]) * float(mult[2]))
