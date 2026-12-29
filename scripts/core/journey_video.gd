@@ -211,6 +211,9 @@ func style_test() -> void:
 	if "look=floors" in OS.get_cmdline_user_args():
 		await _floors_show()
 		return
+	if "look=fields" in OS.get_cmdline_user_args():
+		await _fields_show()
+		return
 	if "look=banner" in OS.get_cmdline_user_args():
 		await _tower_show(BANNER_PLAN)
 		return
@@ -283,6 +286,64 @@ func _tower_lineup() -> void:
 	_say("")
 	await _wait(0.5)
 	print("JOURNEY DONE tower line-up, %s long" % _clock())
+	get_tree().quit(0)
+
+
+## The fields' new pixel floors (Mochi Meadow, Hollow Woods, the Grove of the
+## King), the hooded figure watching in the grove, then fighting you in the
+## tower.
+func _fields_show() -> void:
+	Game.demo = false
+	Game.change_job("swordsman")
+	Game.level = maxi(Game.level, 30)
+	Game.changed.emit()
+	Player.film_no_death = true
+	var shots := [["field", "west", "Mochi Meadow", [[Vector2(420.0, 885.0), 1.5, Vector2.RIGHT], [Vector2(1520.0, 790.0), 0.85, Vector2.ZERO]]],
+		["hollow", "south", "Hollow Woods", [[Vector2(1080.0, 1180.0), 1.5, Vector2.UP], [Vector2(1100.0, 380.0), 1.0, Vector2.ZERO]]],
+		["grove", "south", "Grove of the King", [[Vector2(700.0, 900.0), 1.0, Vector2.ZERO]]]]
+	for shot in shots:
+		var sh: Array = shot
+		await main.change_map(str(sh[0]), str(sh[1]))
+		await _wait(0.4)
+		var p: Player = main.player
+		p.invuln = 99999.0
+		_say(str(sh[2]))
+		for spot in sh[3]:
+			var sp: Array = spot
+			p.global_position = sp[0]
+			p.camera.zoom = Vector2(float(sp[1]), float(sp[1]))
+			p.camera.reset_smoothing()
+			Game.touch_move = (sp[2] as Vector2) * 0.7
+			await _wait(3.0)
+			Game.touch_move = Vector2.ZERO
+		print("JOURNEY fields %s done at %s" % [str(sh[0]), _clock()])
+	# The hooded figure, watching from the edge of the grove.
+	var p2: Player = main.player
+	p2.camera.zoom = Vector2(1.9, 1.9)
+	var w := HoodedWatcher.new()
+	w.position = p2.global_position + Vector2(110.0, -30.0)
+	main.map.entities.add_child(w)
+	p2.camera.reset_smoothing()
+	_say("The hooded figure")
+	await _wait(3.8)
+	# And in the tower, fighting you.
+	main.hooded_in_tests = false
+	Game.tower_floor = 14
+	await main.change_map("tower", "start")
+	await _wait(0.4)
+	for n in get_tree().get_nodes_in_group("enemies"):
+		(n as Node).queue_free()
+	var p3: Player = main.player
+	p3.invuln = 99999.0
+	p3.global_position = Vector2(650.0, 600.0)
+	p3.camera.zoom = Vector2(1.9, 1.9)
+	p3.camera.reset_smoothing()
+	var h := main.map.spawn_hooded()
+	h.global_position = Vector2(780.0, 560.0)
+	_say("He fights you in the tower")
+	await _wait(9.0)
+	_say("")
+	print("JOURNEY DONE fields and hooded figure, %s long" % _clock())
 	get_tree().quit(0)
 
 

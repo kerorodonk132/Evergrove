@@ -760,43 +760,34 @@ func _drop_rare_card() -> void:
 
 # ---------------------------------------------------------------- looks
 
+## His sheet (props/hooded.py), laid out like the Ashen Banner's.
+const SHEET := "res://assets/sprites/hooded.png"
+static var _sheet: Texture2D = null
+
+
+static func sheet() -> Texture2D:
+	if _sheet == null:
+		_sheet = load(SHEET) as Texture2D
+	return _sheet
+
+
+func _look_sheet() -> Texture2D:
+	return HoodedFigure.sheet()
+
+
 func _draw() -> void:
-	var c := DrawUtil.tint(CLOAK, flash)
-	DrawUtil.shadow(self, Vector2(0.0, 13.0), 13.0)
-	var moving := velocity.length() > 20.0
-	var y := -absf(sin(walk_phase)) * 2.0 if moving else 0.0
-	var step := sin(walk_phase) * 3.0 if moving else 0.0
-	DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0 + step * 0.3), 4.0, 3.0, BOOTS, DrawUtil.OUTLINE, 1.5)
-	DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0 - step * 0.3), 4.0, 3.0, BOOTS, DrawUtil.OUTLINE, 1.5)
-	# A long cloak, ragged at the hem.
-	var sway := sin(walk_phase * 0.5) * 2.0 if moving else 0.0
-	var cloak := PackedVector2Array([
-		Vector2(-9.0, -8.0 + y), Vector2(9.0, -8.0 + y), Vector2(13.0 + sway, 12.0),
-		Vector2(7.0, 9.5), Vector2(2.0, 13.0), Vector2(-3.0, 9.5), Vector2(-8.0, 13.0), Vector2(-13.0 + sway, 12.0),
-	])
-	draw_colored_polygon(cloak, c)
-	var edge := cloak.duplicate()
-	edge.append(cloak[0])
-	draw_polyline(edge, DrawUtil.OUTLINE, 2.0, true)
-	_draw_blade(y)
-	# The hood: a deep shadow where the face should be, and pale eyes.
-	var head := Vector2(0.0, -13.0 + y)
-	var hood := PackedVector2Array()
-	for i in 17:
-		var a := PI * 0.85 + PI * 1.3 * float(i) / 16.0
-		# Rounded, with a slight point at the top.
-		var peak := 3.5 * pow(maxf(0.0, -sin(a)), 8.0)
-		hood.append(head + Vector2(cos(a) * 11.5, sin(a) * 12.5 - peak))
-	draw_colored_polygon(hood, c.lightened(0.06))
-	var hood_edge := hood.duplicate()
-	hood_edge.append(hood[0])
-	draw_polyline(hood_edge, DrawUtil.OUTLINE, 2.0, true)
-	DrawUtil.ellipse(self, head + Vector2(face.x * 1.5, 2.0), 7.0, 6.5, Color(0.04, 0.04, 0.06))
-	var glow := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) * 0.004)
-	var eye := Color(EYES.r, EYES.g, EYES.b, glow)
-	var ex := face.x * 2.2
-	DrawUtil.ellipse(self, head + Vector2(-2.6 + ex, 2.0), 1.3, 1.0, eye)
-	DrawUtil.ellipse(self, head + Vector2(2.6 + ex, 2.0), 1.3, 1.0, eye)
+	DrawUtil.shadow(self, Vector2(0.0, 13.0), 14.0)
+	var sh := HoodedFigure.sheet()
+	if sh != null:
+		var tint := Color.WHITE.lerp(Color(1.0, 0.5, 0.55), clampf(flash, 0.0, 1.0))
+		if is_dead:
+			_banner_frame(sh, "down", 0, _sheet_side, tint)
+		else:
+			var pose := _sheet_pose()
+			_banner_frame(sh, str(pose[0]), int(pose[1]), _sheet_side, tint)
+			# The eyes burn a little brighter now and then.
+			var glow := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.004)
+			draw_circle(Vector2(4.0 * _sheet_side, -14.0), 6.0, Color(EYES.r, EYES.g, EYES.b, 0.07 + 0.08 * glow))
 	draw_status_effects()
 	if state == "flash":
 		var g := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.05)
@@ -811,14 +802,3 @@ func _draw() -> void:
 		# Where he'll leave: a notch at FLEE_AT.
 		var nx := r.position.x + w * FLEE_AT
 		draw_line(Vector2(nx, top - 1.0), Vector2(nx, top + 6.0), Color(1.0, 1.0, 1.0, 0.7), 1.0)
-
-
-func _draw_blade(y: float) -> void:
-	var side := 1.0 if face.x >= 0.0 else -1.0
-	var hand := Vector2(10.0 * side, 3.0 + y)
-	var dir := Vector2(side, -0.35).normalized()
-	if swing_t > 0.0:
-		dir = face.rotated(-0.6 * side + 1.2 * side * (1.0 - swing_t / 0.25))
-	draw_line(hand, hand + dir * 20.0, Color(0.78, 0.82, 0.9), 3.0, true)
-	draw_line(hand, hand + dir * 20.0, DrawUtil.OUTLINE, 1.0, true)
-	draw_line(hand - dir.orthogonal() * 4.0, hand + dir.orthogonal() * 4.0, Color(0.3, 0.28, 0.34), 2.5, true)

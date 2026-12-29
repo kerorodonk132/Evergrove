@@ -22,6 +22,17 @@ static func build(id: String) -> GameMap:
 	return _town()
 
 
+## A field's pixel floor: tiles/<key>_ground, _path and (if any) _plaza, and
+## what its tufts and flowers become (see PixelFloor.AREA_DECOR).
+static func _field_floor(m: GameMap, key: String, tuft_tint: Color) -> void:
+	var dir := "res://assets/sprites/tiles/%s_%s.png"
+	m.ground.tile_ground = load(dir % [key, "ground"]) as Texture2D
+	m.ground.tile_path = load(dir % [key, "path"]) as Texture2D
+	if ResourceLoader.exists(dir % [key, "plaza"]):
+		m.ground.tile_plaza = load(dir % [key, "plaza"]) as Texture2D
+	m.ground.tile_decor = ["tuft", tuft_tint, "flower"]
+
+
 static func _dist_to_path(p: Vector2, pts: PackedVector2Array) -> float:
 	var best := 999999.0
 	for i in pts.size() - 1:
@@ -205,6 +216,7 @@ static func _field() -> GameMap:
 	m.ground.add_path(path, 64.0, DIRT)
 	m.ground.add_path(north_path, 54.0, DIRT)
 	m.ground.scatter_decor(rng, 950, FLOWERS)
+	_field_floor(m, "meadow", Color(0.5, 0.78, 0.36))
 	_border_trees(m, rng, [Rect2(-40.0, 800.0, 140.0, 200.0), Rect2(2700.0, 800.0, 140.0, 200.0), Rect2(1300.0, -40.0, 200.0, 170.0)], "tree")
 
 	var keep_clear := [
@@ -280,6 +292,7 @@ static func _hollow() -> GameMap:
 	m.ground.add_path(path, 58.0, Color(0.42, 0.36, 0.33))
 	m.ground.add_plaza(Vector2(1100.0, 300.0), 180.0, Color(0.32, 0.3, 0.38))
 	m.ground.scatter_decor(rng, 620, [Color(0.55, 0.85, 1.0), Color(0.75, 0.55, 1.0), Color(0.4, 0.55, 0.45)])
+	_field_floor(m, "hollow", Color(0.32, 0.46, 0.4))
 	_border_trees(m, rng, [Rect2(1000.0, 1380.0, 200.0, 200.0)], "deadtree")
 
 	var keep_clear := [Vector2(1100.0, 1440.0), Vector2(1100.0, 1330.0), Vector2(1100.0, 300.0)]
@@ -486,6 +499,7 @@ static func _grove() -> GameMap:
 	m.ground.add_plaza(Vector2(700.0, 560.0), 400.0, Color(0.46, 0.68, 0.38))
 	m.ground.add_path(PackedVector2Array([Vector2(700.0, 950.0), Vector2(700.0, 1200.0)]), 60.0, DIRT)
 	m.ground.scatter_decor(rng, 420, [Color(1.0, 0.85, 0.35), Color(1.0, 1.0, 1.0)])
+	_field_floor(m, "grove", Color(0.42, 0.66, 0.34))
 	_border_trees(m, rng, [Rect2(600.0, 1060.0, 200.0, 200.0)], "pine")
 	var count := 22
 	for i in count:

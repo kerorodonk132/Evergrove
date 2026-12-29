@@ -17,7 +17,6 @@ extends Monster
 ## stop it), Dorran's shield only blocks from the front, Vey flashes before he dives.
 
 const GUILD := "Ashen Banner"
-const BOOTS := Color(0.22, 0.2, 0.22)
 const CRIMSON := Color(0.78, 0.16, 0.2)
 const HEAL_WIND := 1.4
 ## Their cooldowns run out 20% sooner than written (they tick 1.25x as fast).
@@ -875,6 +874,31 @@ func _look_sheet() -> Texture2D:
 	return Rival.banner_sheet(role)
 
 
+## Which frame of the sheet for what they're doing: [anim, frame]. Turns
+## them left or right on a clear sideways look.
+func _sheet_pose() -> Array:
+	if absf(face.x) > 0.3:
+		_sheet_side = signf(face.x)
+	var anim := "idle"
+	var frame := int(float(Time.get_ticks_msec()) * 0.004 + float(get_instance_id() % 7)) % 3
+	if swing_t > 0.0:
+		anim = "attack"
+		frame = 2 + clampi(int((1.0 - swing_t / 0.25) * 2.0), 0, 1)
+	elif state in ["windup", "cast", "heal", "flash"]:
+		anim = "attack"
+		frame = clampi(int(state_time * 3.0), 0, 1)
+	elif state == "stab":
+		anim = "attack"
+		frame = 3
+	elif state == "dive":
+		anim = "run"
+		frame = 1
+	elif velocity.length() > 20.0:
+		anim = "run"
+		frame = int(fposmod(walk_phase, TAU) / TAU * 2.0) % 2
+	return [anim, frame]
+
+
 ## One frame of [method _look_sheet], feet on the ground.
 func _look_frame(sheet: Texture2D, anim: String, frame: int, side: float, tint: Color) -> void:
 	_banner_frame(sheet, anim, frame, side, tint)
@@ -900,26 +924,8 @@ func _draw_sheet() -> void:
 		draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 24, Color(1.0, 0.35, 0.3, 0.6), 2.0, true)
 	if ward_time > 0.0:
 		draw_arc(Vector2(0.0, -12.0), 24.0, 0.0, TAU, 24, Color(1.0, 0.85, 0.4, 0.6), 2.0, true)
-	if absf(face.x) > 0.3:
-		_sheet_side = signf(face.x)
-	var anim := "idle"
-	var frame := int(float(Time.get_ticks_msec()) * 0.004 + float(get_instance_id() % 7)) % 3
-	if swing_t > 0.0:
-		anim = "attack"
-		frame = 2 + clampi(int((1.0 - swing_t / 0.25) * 2.0), 0, 1)
-	elif state in ["windup", "cast", "heal", "flash"]:
-		anim = "attack"
-		frame = clampi(int(state_time * 3.0), 0, 1)
-	elif state == "stab":
-		anim = "attack"
-		frame = 3
-	elif state == "dive":
-		anim = "run"
-		frame = 1
-	elif velocity.length() > 20.0:
-		anim = "run"
-		frame = int(fposmod(walk_phase, TAU) / TAU * 2.0) % 2
-	_look_frame(sheet, anim, frame, _sheet_side, tint)
+	var pose := _sheet_pose()
+	_look_frame(sheet, str(pose[0]), int(pose[1]), _sheet_side, tint)
 	draw_status_effects()
 	if role == "assassin" and state == "flash":
 		var g := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.05)

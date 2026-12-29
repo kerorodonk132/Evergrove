@@ -1,8 +1,9 @@
 class_name PixelFloor
 extends Node2D
-## A tower floor in the sprite look: the area's ground and plaza tiles
-## (seamless pixel art from assets/sprites/tiles), its plazas and paths, and
-## the small decorations (tufts, pebbles, flowers and the like) in pixel art.
+## A pixel floor (the tower's areas and the fields outside): the ground,
+## plaza and path tiles (seamless pixel art from assets/sprites/tiles), its
+## plazas and paths, and the small decorations (tufts, pebbles, flowers and
+## the like) in pixel art.
 
 ## Texels to world: the tiles are saved 2x, so one art pixel is 0.9 world
 ## pixels, the same as the scenery (PropSprites.SCALE).
@@ -55,7 +56,12 @@ static var _decor_tex: Texture2D = null
 
 var ground_tile: Texture2D
 var plaza_tile: Texture2D
+## Paths (the plaza tile when there's none).
+var path_tile: Texture2D = null
 var area := 0
+## What the tufts and flowers become, like a row of AREA_DECOR (for the
+## fields); empty = the tower area's row.
+var decor_cfg: Array = []
 var bounds := Rect2()
 ## Shared with Ground: [center, radius, colour], [points, width, colour],
 ## [kind, pos, size, colour].
@@ -118,18 +124,22 @@ func _draw_plaza(pl: Array) -> void:
 	draw_arc(c, r - 1.0, 0.0, TAU, n, Color(0.05, 0.03, 0.06, 0.35), 2.0)
 
 
-## A wide path (the colonnade's aisle): a darker edge, then the plaza stone.
+## A path: a darker edge, then the path itself, round at every bend.
 func _draw_path(p: Array) -> void:
 	var pts: PackedVector2Array = p[0]
 	var w: float = p[1]
-	for layer in [[w + 20.0, Color(0.66, 0.64, 0.7)], [w, Color.WHITE]]:
+	var tile := path_tile if path_tile != null else plaza_tile
+	var edge := 20.0 if path_tile == null else 12.0
+	for layer in [[w + edge, Color(0.66, 0.64, 0.7)], [w, Color.WHITE]]:
 		var lw: float = layer[0]
 		var mod: Color = layer[1]
 		for i in range(pts.size() - 1):
 			var a: Vector2 = pts[i]
 			var b: Vector2 = pts[i + 1]
 			var side := (b - a).orthogonal().normalized() * lw * 0.5
-			_fill(PackedVector2Array([a + side, b + side, b - side, a - side]), plaza_tile, mod)
+			_fill(PackedVector2Array([a + side, b + side, b - side, a - side]), tile, mod)
+		for i in range(1, pts.size() - 1):
+			_fill(_circle(pts[i], lw * 0.5, 24), tile, mod)
 
 
 func _draw_decor() -> void:
@@ -137,7 +147,7 @@ func _draw_decor() -> void:
 		_decor_tex = load("res://assets/sprites/tiles/decor.png") as Texture2D
 		if _decor_tex == null:
 			return
-	var cfg: Array = AREA_DECOR[clampi(area, 0, AREA_DECOR.size() - 1)]
+	var cfg: Array = decor_cfg if not decor_cfg.is_empty() else AREA_DECOR[clampi(area, 0, AREA_DECOR.size() - 1)]
 	for d in decos:
 		var kind := str(d[0])
 		var pos: Vector2 = d[1]

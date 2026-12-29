@@ -11,7 +11,7 @@ name: Story preview video
 on:
   workflow_dispatch:
   push:
-    branches: ["video/story", "video/story-dry", "video/story-opening", "video/style", "video/monsters", "video/props", "video/props-dry", "video/town", "video/town-dry", "video/jobs", "video/jobs-dry", "video/tower", "video/tower-dry", "video/banner", "video/banner-dry", "video/lineup", "video/lineup-dry", "video/floors", "video/floors-dry"]
+    branches: ["video/story", "video/story-dry", "video/story-opening", "video/style", "video/monsters", "video/props", "video/props-dry", "video/town", "video/town-dry", "video/jobs", "video/jobs-dry", "video/tower", "video/tower-dry", "video/banner", "video/banner-dry", "video/lineup", "video/lineup-dry", "video/floors", "video/floors-dry", "video/fields", "video/fields-dry"]
 
 env:
   GODOT_VERSION: 4.7.2
@@ -52,6 +52,7 @@ jobs:
           [ "$GITHUB_REF_NAME" = "video/banner-dry" ] && ARGS="--style-test look=banner"
           [ "$GITHUB_REF_NAME" = "video/lineup-dry" ] && ARGS="--style-test look=lineup"
           [ "$GITHUB_REF_NAME" = "video/floors-dry" ] && ARGS="--style-test look=floors"
+          [ "$GITHUB_REF_NAME" = "video/fields-dry" ] && ARGS="--style-test look=fields"
           timeout 900 ./godot --headless --path . --fixed-fps 30 -- $ARGS > rec.log 2>&1 || true
           grep -E "SCRIPT ERROR|Parse Error|ERROR:" rec.log | sort | uniq -c | head -30 || true
           grep -E "JOURNEY|SMOKE|dialog:|choice:" rec.log | head -150 || true
@@ -68,7 +69,7 @@ jobs:
         run: |
           timeout 5400 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 \
             --resolution 1280x720 --write-movie "$GITHUB_WORKSPACE/story.avi" --fixed-fps 30 \
-            -- $(case "$GITHUB_REF_NAME" in video/story-opening) echo --story-preview part=opening;; video/style) echo --style-test;; video/monsters) echo --style-test look=monsters;; video/props) echo --style-test look=props;; video/town) echo --style-test look=town;; video/jobs) echo --style-test look=jobs;; video/tower) echo --style-test look=tower;; video/banner) echo --style-test look=banner;; video/lineup) echo --style-test look=lineup;; video/floors) echo --style-test look=floors;; *) echo --story-preview;; esac) > rec.log 2>&1 || true
+            -- $(case "$GITHUB_REF_NAME" in video/story-opening) echo --story-preview part=opening;; video/style) echo --style-test;; video/monsters) echo --style-test look=monsters;; video/props) echo --style-test look=props;; video/town) echo --style-test look=town;; video/jobs) echo --style-test look=jobs;; video/tower) echo --style-test look=tower;; video/banner) echo --style-test look=banner;; video/lineup) echo --style-test look=lineup;; video/floors) echo --style-test look=floors;; video/fields) echo --style-test look=fields;; *) echo --story-preview;; esac) > rec.log 2>&1 || true
           grep -E "SCRIPT ERROR|Parse Error|ERROR:" rec.log | sort | uniq -c | head -30 || true
           grep -E "JOURNEY" rec.log | head -100 || true
           grep -q "JOURNEY DONE" rec.log || echo "::warning::The preview did not finish."

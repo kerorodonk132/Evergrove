@@ -24,7 +24,10 @@ var _pixel: Sprite2D = null
 ## which area (for its decorations). Shown in the sprite look.
 var tile_ground: Texture2D = null
 var tile_plaza: Texture2D = null
+var tile_path: Texture2D = null
 var tile_area := 0
+## The fields' decorations (see PixelFloor.decor_cfg).
+var tile_decor: Array = []
 var _floor: PixelFloor = null
 
 
@@ -42,7 +45,7 @@ func _bake() -> void:
 	base.add_rect(bounds.grow(400.0), base_color.darkened(0.35))
 	base.add_rect(bounds, base_color)
 	add_child(base)
-	# The drawn ground, only where there's no pixel floor (the fields).
+	# The drawn ground, only where there's no pixel floor.
 	if pixel_texture == null and tile_ground == null:
 		_bake_roads()
 		var under := {}
@@ -81,6 +84,8 @@ func _bake() -> void:
 		_floor.name = "PixelFloor"
 		_floor.ground_tile = tile_ground
 		_floor.plaza_tile = tile_plaza if tile_plaza != null else tile_ground
+		_floor.path_tile = tile_path
+		_floor.decor_cfg = tile_decor
 		_floor.area = tile_area
 		_floor.bounds = bounds
 		_floor.plazas = plazas
