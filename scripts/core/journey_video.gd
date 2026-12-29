@@ -202,6 +202,9 @@ func style_test() -> void:
 	if "look=props" in OS.get_cmdline_user_args():
 		await _props_show()
 		return
+	if "look=tower" in OS.get_cmdline_user_args():
+		await _tower_show()
+		return
 	if "look=jobs" in OS.get_cmdline_user_args():
 		await _jobs_show()
 		return
@@ -329,6 +332,48 @@ func _monster_show() -> void:
 
 ## Objects in the sprite look: the town's trees, crates, barrels and signs;
 ## tower scenery; and explosive barrels going off in a chain.
+## A tower run in the sprite look: a few floors with each class, Brann and
+## Sena along (Kit instead of Sena for the Acolyte), and one Ashen Banner fight.
+const TOWER_PLAN := [["swordsman", [1, 2, 3, 5, 8, 10]], ["mage", [41, 43, 46]], ["archer", [81, 84, 87]],
+	["acolyte", [121, 124, 127]], ["thief", [161, 164, 167]]]
+
+
+func _tower_show() -> void:
+	main.story_in_tests = false
+	Game.demo = false
+	sim = BannerSim.new()
+	sim.main = main
+	add_child(sim)
+	_setup_tower_bot()
+	main.hooded_in_tests = false
+	Settings.hero_style = "sprites"
+	for leg in TOWER_PLAN:
+		var parts: Array = leg
+		var job := str(parts[0])
+		var floors: Array = parts[1]
+		sim.fixed_party = ["brann", "kit"] if job == "acolyte" else ["brann", "sena"]
+		var card := "%s, with %s" % [str(Data.job(job)["name"]), " and ".join(_party_names())]
+		_card_soon(card, 1.0)
+		for fv in floors:
+			var f := int(fv)
+			var banner := f % 10 == 0
+			sim.rng.seed = hash(["sprites", f])
+			sim.rebirth_boost = boost_for(f, BOOST_TOP)
+			sim.time_cap = 40.0 if banner else BANNER_CAP
+			Fx.base_scale = BANNER_SPEED if banner else 1.0
+			_say("Floor %d: the Ashen Banner (1.5x speed)" % f if banner else "Floor %d" % f)
+			await sim._fight(job, f, "party")
+			Fx.base_scale = 1.0
+			Engine.time_scale = 1.0
+			print("JOURNEY floor %d %s %s %.1fs, video at %s" % [f, job, sim.last_result, float(sim.last_line.get("time", 0.0)), _clock()])
+			await _wait(1.0)
+			await _until_quiet(1.0, 30.0)
+	_say("")
+	await _wait(0.5)
+	print("JOURNEY DONE tower show, %s long" % _clock())
+	get_tree().quit(0)
+
+
 ## The five classes from their animation sheets (standing, running, walking
 ## away, attacking, rolling, getting hit), then Brann, Sena and Kit.
 func _jobs_show() -> void:
