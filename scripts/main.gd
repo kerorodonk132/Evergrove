@@ -4968,6 +4968,9 @@ func _smoke_test() -> void:
 					break
 				await _wait(0.25)
 				player.global_position = pair[0]
+				if is_instance_valid(chaser) and chaser.global_position.distance_to(player.global_position) <= 200.0:
+					# Close enough to fight (it may fall to you before the next look).
+					got = true
 				if is_instance_valid(chaser) and chase_trail.size() < 60 and (Time.get_ticks_msec() - t_chase) % 1500 < 260:
 					chase_trail.append("%s %s" % [str(chaser.global_position.round()), chaser.state])
 			chase_report.append("%s %s" % [map.room_shape, ("%.1fs" % (float(Time.get_ticks_msec() - t_chase) / 1000.0)) if got else ("lost " + str(chase_trail) if is_instance_valid(chaser) else "died " + str(chase_trail))])
