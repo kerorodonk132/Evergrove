@@ -345,7 +345,7 @@ func _jobs_show() -> void:
 		await _wait(0.4)
 		var p: Player = main.player
 		p.camera.zoom = Vector2(2.6, 2.6)
-		p.global_position = Vector2(560.0, 690.0)
+		p.global_position = Vector2(700.0, 640.0)
 		p.facing = Vector2.RIGHT
 		p.camera.reset_smoothing()
 		var nm := str(Data.JOBS[job_id]["name"])
