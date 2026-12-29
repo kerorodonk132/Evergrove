@@ -338,7 +338,7 @@ func _fields_show() -> void:
 	p3.global_position = Vector2(650.0, 600.0)
 	p3.camera.zoom = Vector2(1.9, 1.9)
 	p3.camera.reset_smoothing()
-	var h := main.map.spawn_hooded()
+	var h: HoodedFigure = main.map.spawn_hooded()
 	h.global_position = Vector2(780.0, 560.0)
 	_say("He fights you in the tower")
 	await _wait(9.0)
