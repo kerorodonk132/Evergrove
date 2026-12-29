@@ -337,6 +337,11 @@ static func _tower() -> GameMap:
 	m.setup("tower", "Nether Tower  ·  Floor %d  ·  %s" % [f, str(b["name"])], Rect2(0.0, 0.0, 1300.0, 1000.0), b["base"])
 	m.is_tower = true
 	m.tower_floor = f
+	# The sprite look's tiled pixel floor for this area.
+	var tile_key := str(b["name"]).to_lower().replace(" ", "_")
+	m.ground.tile_ground = load("res://assets/sprites/tiles/%s_ground.png" % tile_key) as Texture2D
+	m.ground.tile_plaza = load("res://assets/sprites/tiles/%s_plaza.png" % tile_key) as Texture2D
+	m.ground.tile_area = Biomes.index_for_floor(f)
 	m.tower_level = GameMap.floor_level(f)
 	m.biome = b
 	m.squad.tactics = Squad.tier_for_floor(f)

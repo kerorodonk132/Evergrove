@@ -20,6 +20,12 @@ var decos: Array = []
 ## look it is shown instead of the drawn paths, plazas and flowers.
 var pixel_texture: Texture2D = null
 var _pixel: Sprite2D = null
+## Tiled pixel-art floor (the tower's areas): ground and plaza tiles, and
+## which area (for its decorations). Shown in the sprite look.
+var tile_ground: Texture2D = null
+var tile_plaza: Texture2D = null
+var tile_area := 0
+var _floor: PixelFloor = null
 
 
 func _ready() -> void:
@@ -68,18 +74,31 @@ func _bake() -> void:
 		_pixel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		_pixel.z_index = 1
 		add_child(_pixel)
+	if tile_ground != null:
+		_floor = PixelFloor.new()
+		_floor.name = "PixelFloor"
+		_floor.ground_tile = tile_ground
+		_floor.plaza_tile = tile_plaza if tile_plaza != null else tile_ground
+		_floor.area = tile_area
+		_floor.bounds = bounds
+		_floor.plazas = plazas
+		_floor.paths = paths
+		_floor.decos = decos
+		_floor.z_index = 1
+		add_child(_floor)
 	refresh_look()
 
 
 ## Shows the painted floor in the sprite look, the drawn one otherwise (the
 ## dark grass beyond the map's edge stays either way).
 func refresh_look() -> void:
-	if _pixel == null:
+	if _pixel == null and _floor == null:
 		return
 	var painted := PropSprites.on()
-	_pixel.visible = painted
 	for c in get_children():
-		if c != _pixel and c.name != "Grass" and c is CanvasItem:
+		if c == _pixel or c == _floor:
+			(c as CanvasItem).visible = painted
+		elif c.name != "Grass" and c is CanvasItem:
 			(c as CanvasItem).visible = not painted
 
 
