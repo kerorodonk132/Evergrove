@@ -1181,6 +1181,9 @@ const SPRITE_SCALE := 0.45
 ## How far above the feet the curled-up roll frame's middle is (sheet pixels).
 const SPRITE_ROLL_MID := 36.0
 static var _sheets := {}
+## The side the sprite faces (1 right, -1 left), kept through straight up or
+## down moves and attacks.
+var _sprite_side := 1.0
 
 
 static func sprite_sheet(for_job: String) -> Texture2D:
@@ -1429,18 +1432,35 @@ func _draw_job_hat(head: Vector2, back_view: bool) -> void:
 
 ## Picks the sheet's frame for what you're doing: attacking, hurt, running
 ## (or walking away), or standing.
-func _draw_sprite_pose(sheet: Texture2D, side: float, back_view: bool) -> void:
+func _draw_sprite_pose(sheet: Texture2D, _side: float, back_view: bool) -> void:
+	# Turn left or right only on a clear sideways move or aim, so going or
+	# attacking straight up or down doesn't flick between the two.
+	if absf(facing.x) > 0.3:
+		_sprite_side = signf(facing.x)
 	var anim := "idle"
 	var frame := int(float(Time.get_ticks_msec()) * 0.004) % sprite_frames("idle")
-	var face := side
+	var face := _sprite_side
+	var lift := 0.0
 	if swing_time > 0.0 or charge_id != "" or cyclone_time > 0.0:
-		anim = "attack"
-		var n := sprite_frames("attack")
-		frame = clampi(int((1.0 - swing_time / maxf(0.01, swing_total)) * float(n)), 0, n - 1)
+		var prog := clampf(1.0 - swing_time / maxf(0.01, swing_total), 0.0, 1.0)
 		if charge_id != "":
+			prog = 0.0
+		var steep := absf(swing_dir.y) > absf(swing_dir.x) * 1.2
+		if steep and swing_dir.y < 0.0:
+			# Attacking upward: seen from behind, thrusting up.
+			anim = "back"
 			frame = 0
-		if absf(swing_dir.x) > 0.1:
-			face = signf(swing_dir.x)
+			lift = -sin(prog * PI) * 5.0
+		else:
+			anim = "attack"
+			var n := sprite_frames("attack")
+			frame = clampi(int(prog * float(n)), 0, n - 1)
+			if steep:
+				# Attacking downward: keep facing the same side, lean into it.
+				lift = sin(prog * PI) * 3.0
+			elif absf(swing_dir.x) > 0.1:
+				face = signf(swing_dir.x)
+				_sprite_side = face
 	elif flash > 0.35:
 		anim = "down"
 		frame = 0
@@ -1453,13 +1473,14 @@ func _draw_sprite_pose(sheet: Texture2D, side: float, back_view: bool) -> void:
 	elif back_view:
 		anim = "back"
 		frame = 0
-	_draw_sprite(sheet, anim, frame, face, 0.0)
+	_draw_sprite(sheet, anim, frame, face, 0.0, lift)
 
 
-## One frame of the sheet, feet on the ground; [param face] < 0 mirrors it.
-func _draw_sprite(sheet: Texture2D, anim: String, frame: int, face: float, spin: float) -> void:
+## One frame of the sheet, feet on the ground (raised by [param lift]);
+## [param face] < 0 mirrors it.
+func _draw_sprite(sheet: Texture2D, anim: String, frame: int, face: float, spin: float, lift: float = 0.0) -> void:
 	var tint := Color.WHITE.lerp(Color(1.0, 0.55, 0.55), clampf(flash, 0.0, 1.0))
-	Player.draw_sheet_frame(self, sheet, anim, frame, face, spin, tint, Vector2(0.0, 14.0) if spin == 0.0 else Vector2(0.0, -6.0))
+	Player.draw_sheet_frame(self, sheet, anim, frame, face, spin, tint, Vector2(0.0, 14.0 + lift) if spin == 0.0 else Vector2(0.0, -6.0))
 
 
 ## Where the hands are: at your sides (classic), or floating out, bobbing,

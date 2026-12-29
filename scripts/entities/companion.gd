@@ -38,6 +38,9 @@ var _stop_heal: Entity = null
 ## For the crash trail: note the first update and first drawing once.
 var _noted_tick := false
 var _noted_draw := false
+## The side the sprite faces (1 right, -1 left), kept through straight up or
+## down moves and attacks.
+var _sheet_side := 1.0
 
 
 func setup(id: String, party_slot: int) -> void:
@@ -53,6 +56,8 @@ func _ready() -> void:
 	setup_body(14.0, 2, 1)
 	add_to_group("player_side")
 	add_to_group("companion")
+	steer_around = true
+	steer_max = 230.0
 	refresh()
 	hp = max_hp
 	Game.leveled_up.connect(_on_player_level)
@@ -596,10 +601,26 @@ func _draw_sheet() -> void:
 	var anim := "idle"
 	var frame := int(float(Time.get_ticks_msec()) * 0.004 + float(slot)) % Player.sprite_frames("idle")
 	var back_view := facing.y < -0.6 and absf(facing.x) < 0.5
+	# Turn left or right only on a clear sideways move or aim (no flicking
+	# when the target is straight above or below).
+	if absf(facing.x) > 0.3:
+		_sheet_side = signf(facing.x)
+	side = _sheet_side
+	var lift := 0.0
 	if swing_time > 0.0:
-		anim = "attack"
-		var n := Player.sprite_frames("attack")
-		frame = clampi(int((1.0 - swing_time / 0.22) * float(n)), 0, n - 1)
+		var prog := clampf(1.0 - swing_time / 0.22, 0.0, 1.0)
+		var steep := absf(facing.y) > absf(facing.x) * 1.2
+		if steep and facing.y < 0.0:
+			# Attacking upward: seen from behind, thrusting up.
+			anim = "back"
+			frame = 0
+			lift = -sin(prog * PI) * 5.0
+		else:
+			anim = "attack"
+			var n := Player.sprite_frames("attack")
+			frame = clampi(int(prog * float(n)), 0, n - 1)
+			if steep:
+				lift = sin(prog * PI) * 3.0
 	elif flash > 0.35:
 		anim = "down"
 		frame = 0
@@ -609,6 +630,6 @@ func _draw_sheet() -> void:
 	elif back_view:
 		anim = "back"
 		frame = 0
-	Player.draw_sheet_frame(self, sheet, anim, frame, side, 0.0, tint, Vector2(0.0, 14.0))
+	Player.draw_sheet_frame(self, sheet, anim, frame, side, 0.0, tint, Vector2(0.0, 14.0 + lift))
 	draw_hp_bar(-36.0, 30.0)
 	DrawUtil.label(self, Vector2(0.0, -42.0), display_name, 11, Color(0.85, 0.9, 1.0))

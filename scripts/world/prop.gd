@@ -97,14 +97,25 @@ func _draw() -> void:
 	if PropSprites.on() and PropSprites.FOR_KIND.has(kind):
 		# The sprite look: a picture instead of shapes, mirrored on some.
 		var pic := str(PropSprites.FOR_KIND[kind])
+		var tick := float(Time.get_ticks_msec()) * 0.001
 		var mult := base_size
 		if in_tower:
 			mult *= maxf(1.0, HERO_H / PropSprites.height(pic))
 		elif kind in TOWN_SMALL:
 			mult *= 0.65
-		var w := 30.0 if kind in ["tree", "pine"] else 16.0
-		DrawUtil.shadow(self, Vector2(0.0, 2.0), w * mult)
+		# Two-frame motion: the cog ticks round, the banner flaps.
+		if kind == "cog" and int(tick * 6.0 + seed_value * 6.0) % 2 == 1:
+			pic = "cog_b"
+		elif kind == "banner" and int(tick * 3.0 + seed_value * 6.0) % 2 == 1:
+			pic = "banner_b"
+		var w := 30.0 if kind in ["tree", "pine", "deadtree"] else 16.0
+		if kind != "cloud":
+			DrawUtil.shadow(self, Vector2(0.0, 2.0), w * mult)
 		PropSprites.draw(self, pic, Vector2(0.0, 4.0), mult, seed_value > 0.5)
+		if kind == "lavarock":
+			# The cracks breathe with heat.
+			var heat := 0.5 + 0.5 * sin(tick * 2.0 + seed_value * 6.0)
+			draw_circle(Vector2(0.0, -11.0 * mult), 22.0 * mult, Color(1.0, 0.4, 0.1, 0.06 + 0.08 * heat))
 		return
 	if PropSprites.on() and _draw_town_sprite():
 		return

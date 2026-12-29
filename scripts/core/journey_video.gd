@@ -333,11 +333,12 @@ func _monster_show() -> void:
 ## Objects in the sprite look: the town's trees, crates, barrels and signs;
 ## tower scenery; and explosive barrels going off in a chain.
 ## A tower run in the sprite look: a few floors with each class, Brann and
-## Sena along (Kit instead of Sena for the Acolyte), and one Ashen Banner fight.
+## Sena along (Kit instead of Sena for the Acolyte), through the biomes with
+## each kind of tower object.
 ## The camera zoom held during the sprite-look tower run (0 = the game's own).
 var _hold_zoom := 0.0
-const TOWER_PLAN := [["swordsman", [1, 2, 3, 5, 8, 10]], ["mage", [41, 43, 46]], ["archer", [81, 84, 87]],
-	["acolyte", [121, 124, 127]], ["thief", [161, 164, 167]]]
+const TOWER_PLAN := [["swordsman", [3, 6]], ["mage", [33, 45]], ["archer", [55, 65, 75]],
+	["acolyte", [115, 125]], ["thief", [135, 155, 165]]]
 
 
 func _tower_show() -> void:

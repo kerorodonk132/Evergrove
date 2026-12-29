@@ -142,12 +142,15 @@ func _ready() -> void:
 	# Mask 1 = walls and props, 8 = Frost Wall (only monsters bump into it).
 	setup_body(float(info.get("size", 13.0)), 4, 1 | 8)
 	add_to_group("enemies")
+	steer_around = true
 
 
 func _physics_process(delta: float) -> void:
 	tick_common(delta)
 	if is_dead:
 		return
+	# Walking, hopping and circling go round objects; dashes stay straight.
+	steer_max = speed * 1.7
 	help_cd = maxf(0.0, help_cd - delta)
 	taunt_time = maxf(0.0, taunt_time - delta)
 	_say_cd = maxf(0.0, _say_cd - delta)

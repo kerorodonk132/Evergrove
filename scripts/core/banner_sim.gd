@@ -22,6 +22,8 @@ const TIME_CAP := 150.0
 ## A regular floor (12 monsters spread over the map) takes longer to clear.
 const FLOOR_TIME_CAP := 300.0
 ## A Banner fight's time limit (cap=... for slow fights, e.g. a healer).
+## The bot's way round objects (see Steer).
+var _steer_memo := {}
 var time_cap := TIME_CAP
 const POTIONS := 30
 const CLIMB_REPEATS := 6
@@ -789,6 +791,9 @@ func _bot_step(p: Player, dt: float) -> int:
 				near_exit += dt
 				var away := off.normalized() if off.length() > 1.0 else Vector2.UP
 				move = (move + away * 1.5).normalized()
+	# Go round walls and objects instead of pushing into them (as allies do).
+	if move.length() > 0.05:
+		move = Steer.around(p, move, p.radius, _steer_memo)
 	Game.touch_move = move
 	return rolled
 

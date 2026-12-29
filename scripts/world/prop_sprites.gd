@@ -32,6 +32,18 @@ const REGIONS := {
 	"anvil": [1456, 832, 200, 96],
 	"statue": [1660, 832, 152, 248],
 	"dummy": [1816, 832, 112, 160],
+	"lavarock": [1932, 832, 96, 60],
+	"ice": [0, 1276, 96, 92],
+	"sandstone": [100, 1276, 92, 84],
+	"thornbush": [196, 1276, 104, 92],
+	"cog": [304, 1276, 92, 100],
+	"cog_b": [400, 1276, 92, 100],
+	"shelf": [496, 1276, 132, 124],
+	"cloud": [632, 1276, 116, 68],
+	"coral": [752, 1276, 92, 80],
+	"banner": [848, 1276, 80, 196],
+	"banner_b": [932, 1276, 80, 196],
+	"deadtree": [1016, 1276, 140, 216],
 }
 ## Atlas pixels to world pixels (the same as the hero's sheet).
 const SCALE := 0.45
@@ -39,6 +51,8 @@ const SCALE := 0.45
 const FOR_KIND := {
 	"tree": "tree", "pine": "pine", "rock": "rock", "sign": "sign", "crates": "crates", "barrel": "barrel",
 	"mushroom": "mushroom", "crystal": "crystal", "bones": "bones", "pillar": "pillar",
+	"lavarock": "lavarock", "ice": "ice", "sandstone": "sandstone", "thornbush": "thornbush", "cog": "cog",
+	"shelf": "shelf", "cloud": "cloud", "coral": "coral", "banner": "banner", "deadtree": "deadtree",
 }
 static var _tex: Texture2D = null
 
