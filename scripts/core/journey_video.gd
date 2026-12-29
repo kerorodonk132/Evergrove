@@ -334,6 +334,8 @@ func _monster_show() -> void:
 ## tower scenery; and explosive barrels going off in a chain.
 ## A tower run in the sprite look: a few floors with each class, Brann and
 ## Sena along (Kit instead of Sena for the Acolyte), and one Ashen Banner fight.
+## The camera zoom held during the sprite-look tower run (0 = the game's own).
+var _hold_zoom := 0.0
 const TOWER_PLAN := [["swordsman", [1, 2, 3, 5, 8, 10]], ["mage", [41, 43, 46]], ["archer", [81, 84, 87]],
 	["acolyte", [121, 124, 127]], ["thief", [161, 164, 167]]]
 
@@ -347,6 +349,7 @@ func _tower_show() -> void:
 	_setup_tower_bot()
 	main.hooded_in_tests = false
 	Settings.hero_style = "sprites"
+	_hold_zoom = 1.7
 	for leg in TOWER_PLAN:
 		var parts: Array = leg
 		var job := str(parts[0])
@@ -723,6 +726,9 @@ func _soak_status() -> void:
 
 func _process(delta: float) -> void:
 	var real := delta / maxf(0.01, Engine.time_scale)
+	# The tower run in the sprite look: hold the camera closer.
+	if _hold_zoom > 0.0 and is_instance_valid(main.player):
+		main.player.camera.zoom = Vector2(_hold_zoom, _hold_zoom)
 	# The opening: walk to Mira's lantern, only while the game asks for it.
 	if not _steering:
 		Game.touch_move = (main.opening_walk_target - main.player.global_position).normalized() if main.opening_walk_target != Vector2.ZERO and is_instance_valid(main.player) else Game.touch_move
