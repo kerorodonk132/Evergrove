@@ -1122,9 +1122,12 @@ const SPRITE_REGIONS := {
 const SPRITE_ANIM := {
 	"mochi": "jelly", "fire_mochi": "jelly", "twin_mochi": "jelly", "mochi_bit": "jelly",
 	"buzzbee": "flyer", "nightwing": "flyer", "wisp": "flyer", "hopkin": "hopper",
+	# Hand-drawn tower species (see TowerSprites).
+	"toad": "hopper", "eye": "flyer", "snail": "jelly",
 }
 ## Which way a sprite looks on the sheet (1 right, -1 left); others face you.
-const SPRITE_FACE := {"buzzbee": 1.0, "skelly_pup": 1.0, "hopkin": -1.0, "ember_imp": 1.0}
+const SPRITE_FACE := {"buzzbee": 1.0, "skelly_pup": 1.0, "hopkin": -1.0, "ember_imp": 1.0,
+	"fox": 1.0, "boar": 1.0, "lizard": 1.0, "serpent": 1.0, "snail": 1.0}
 static var _sprite_tex: Texture2D = null
 var _face_x := 1.0
 ## In a line-up for the sprite test video: animates, but doesn't move or fight.
