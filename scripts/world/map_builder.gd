@@ -93,30 +93,41 @@ static func _town() -> GameMap:
 
 	m.add_prop("fountain", Vector2(620.0, 480.0))
 	m.add_prop("statue", Vector2(620.0, 205.0))
-	# Lio's guild hall, with a training dummy.
+	# Lio's guild hall, and its training yard on the west side.
 	m.add_prop("guildhall", Vector2(330.0, 245.0))
-	m.add_prop("dummy", Vector2(430.0, 300.0))
-	# Hana's open kitchen.
-	m.add_prop("kitchen", Vector2(300.0, 700.0))
-	m.add_prop("crates", Vector2(410.0, 700.0))
-	# Pim's market.
-	m.add_prop("stall", Vector2(560.0, 770.0))
-	m.add_prop("fruitstall", Vector2(690.0, 770.0))
-	m.add_prop("barrel", Vector2(470.0, 790.0))
-	m.add_prop("barrel", Vector2(778.0, 786.0))
-	m.add_prop("crates", Vector2(800.0, 750.0))
-	# Gaspar's forge.
-	m.add_prop("forge", Vector2(920.0, 670.0))
-	m.add_prop("anvil", Vector2(1010.0, 690.0))
-	m.add_prop("rack", Vector2(830.0, 640.0))
-	# Odo's notice board, by the road out.
-	m.add_prop("board", Vector2(1010.0, 360.0))
+	m.add_prop("fence", Vector2(95.0, 236.0))
+	m.add_prop("fence", Vector2(160.0, 236.0))
+	m.add_prop("dummy", Vector2(98.0, 300.0))
+	m.add_prop("dummy", Vector2(160.0, 284.0))
+	m.add_prop("hay", Vector2(176.0, 326.0))
+	# Hana's kitchen, with wood for the fire stacked by its side.
+	m.add_prop("kitchen", Vector2(300.0, 665.0))
+	m.add_prop("woodpile", Vector2(176.0, 668.0))
+	# Pim's market on its cobbles.
+	m.add_prop("stall", Vector2(545.0, 770.0))
+	m.add_prop("fruitstall", Vector2(700.0, 770.0))
+	m.add_prop("barrel", Vector2(478.0, 790.0))
+	m.add_prop("barrel", Vector2(778.0, 800.0))
+	m.add_prop("crates", Vector2(790.0, 752.0))
+	m.add_prop("crates", Vector2(466.0, 752.0))
+	# Gaspar's smithy: the anvil in its yard, the rack and wood by its walls.
+	m.add_prop("forge", Vector2(1010.0, 690.0))
+	m.add_prop("anvil", Vector2(985.0, 724.0))
+	m.add_prop("rack", Vector2(878.0, 652.0))
+	m.add_prop("woodpile", Vector2(1078.0, 716.0))
+	# Odo's notice board, by the road out, with a bench.
+	m.add_prop("board", Vector2(1010.0, 372.0))
+	m.add_prop("bench", Vector2(912.0, 390.0))
 	m.add_prop("sign", Vector2(1110.0, 420.0))
+	# Cottages, and a fence for the chickens.
 	m.add_prop("house", Vector2(960.0, 240.0))
-	m.add_prop("house", Vector2(165.0, 880.0))
-	m.add_prop("house", Vector2(1120.0, 880.0))
+	m.add_prop("house", Vector2(160.0, 905.0))
+	m.add_prop("house", Vector2(1125.0, 902.0))
+	m.add_prop("fence", Vector2(92.0, 572.0))
+	m.add_prop("fence", Vector2(158.0, 572.0))
+	m.add_prop("hay", Vector2(70.0, 604.0))
 	m.add_prop("tree", Vector2(760.0, 235.0))
-	m.add_prop("tree", Vector2(110.0, 265.0), 1.1)
+	m.add_prop("tree", Vector2(40.0, 170.0), 1.1)
 	m.add_prop("tree", Vector2(440.0, 872.0))
 	m.add_prop("tree", Vector2(850.0, 880.0), 0.95)
 	_border_trees(m, rng, [Rect2(-40.0, 400.0, 220.0, 140.0), Rect2(1080.0, 400.0, 200.0, 140.0),
@@ -124,13 +135,13 @@ static func _town() -> GameMap:
 
 	var elder := m.add_npc("elder", "Elder Mira", Vector2(560.0, 300.0), Color(0.62, 0.45, 0.78), Color(0.92, 0.92, 0.95))
 	elder.has_news = not Game.quest_done
-	m.add_npc("merchant", "Pim the Merchant", Vector2(560.0, 805.0), Color(0.95, 0.65, 0.3), Color(0.35, 0.22, 0.15))
-	m.add_npc("smith", "Gaspar the Smith", Vector2(965.0, 740.0), Color(0.55, 0.42, 0.35), Color(0.2, 0.2, 0.2))
+	m.add_npc("merchant", "Pim the Merchant", Vector2(545.0, 806.0), Color(0.95, 0.65, 0.3), Color(0.35, 0.22, 0.15))
+	m.add_npc("smith", "Gaspar the Smith", Vector2(1040.0, 730.0), Color(0.55, 0.42, 0.35), Color(0.2, 0.2, 0.2))
 	var statue := m.add_npc("statue", "Statue of Beginnings", Vector2(620.0, 223.0), Color.WHITE, Color.WHITE)
 	statue.hide_body = true
 	m.add_npc("guild", "Guild Master Lio", Vector2(330.0, 290.0), Color(0.3, 0.3, 0.38), Color(0.85, 0.85, 0.9))
 	m.add_npc("bounty", "Bounty Clerk Odo", Vector2(1060.0, 390.0), Color(0.5, 0.36, 0.22), Color(0.25, 0.18, 0.12))
-	m.add_npc("cook", "Hana the Cook", Vector2(330.0, 745.0), Color(0.95, 0.95, 0.92), Color(0.12, 0.1, 0.1))
+	m.add_npc("cook", "Hana the Cook", Vector2(300.0, 698.0), Color(0.95, 0.95, 0.92), Color(0.12, 0.1, 0.1))
 	for cid in Data.COMPANION_ORDER:
 		if not Game.party.has(cid):
 			var ci: Dictionary = Data.COMPANIONS[cid]
@@ -146,18 +157,18 @@ static func _town() -> GameMap:
 	# Townsfolk going about their day, and the animals.
 	_villager(m, Rect2(480.0, 560.0, 280.0, 110.0), Color(0.55, 0.7, 0.45), Color(0.45, 0.3, 0.18), "straw", false, 34.0)
 	_villager(m, Rect2(450.0, 825.0, 360.0, 50.0), Color(0.85, 0.55, 0.6), Color(0.3, 0.2, 0.15), "kerchief", false, 30.0)
-	_villager(m, Rect2(190.0, 500.0, 260.0, 60.0), Color(0.6, 0.55, 0.7), Color(0.88, 0.88, 0.9), "", false, 22.0)
-	_villager(m, Rect2(90.0, 560.0, 300.0, 90.0), Color(0.95, 0.75, 0.3), Color(0.55, 0.32, 0.18), "", true, 75.0)
-	_villager(m, Rect2(820.0, 500.0, 250.0, 60.0), Color(0.45, 0.55, 0.75), Color(0.2, 0.15, 0.12), "cap", false, 36.0)
+	_villager(m, Rect2(200.0, 452.0, 240.0, 36.0), Color(0.6, 0.55, 0.7), Color(0.88, 0.88, 0.9), "", false, 22.0)
+	_villager(m, Rect2(70.0, 590.0, 115.0, 70.0), Color(0.95, 0.75, 0.3), Color(0.55, 0.32, 0.18), "", true, 75.0)
+	_villager(m, Rect2(830.0, 452.0, 230.0, 36.0), Color(0.45, 0.55, 0.75), Color(0.2, 0.15, 0.12), "cap", false, 36.0)
 	for i in 3:
-		_critter(m, "chicken", Vector2(110.0 + 40.0 * float(i), 600.0 + 20.0 * float(i % 2)), Rect2(80.0, 560.0, 140.0, 110.0))
+		_critter(m, "chicken", Vector2(110.0 + 40.0 * float(i), 610.0 + 20.0 * float(i % 2)), Rect2(80.0, 590.0, 105.0, 70.0))
 	_critter(m, "cat", Vector2(930.0, 262.0), Rect2(870.0, 255.0, 140.0, 60.0))
 	for i in 4:
 		_critter(m, "bird", Vector2(560.0 + 40.0 * float(i), 360.0 + 12.0 * float(i % 2)), Rect2(540.0, 350.0, 180.0, 50.0))
 	for at in [Vector2(400.0, 370.0), Vector2(780.0, 640.0), Vector2(220.0, 610.0), Vector2(1100.0, 600.0)]:
 		_critter(m, "butterfly", at, Rect2())
 	var amb := TownAmbience.new()
-	amb.forge_pos = Vector2(920.0, 670.0)
+	amb.forge_pos = Vector2(960.0, 660.0)
 	m.add_child(amb)
 
 	m.spawns = {
@@ -172,11 +183,13 @@ static func _town() -> GameMap:
 	}
 	m.tour = [
 		[Vector2(640.0, 700.0), ""], [Vector2(640.0, 845.0), ""], [Vector2(600.0, 840.0), "Pim's market"],
-		[Vector2(330.0, 790.0), "Hana's kitchen"], [Vector2(200.0, 780.0), ""], [Vector2(160.0, 640.0), "Chickens by the cottage"],
-		[Vector2(175.0, 530.0), "West road"], [Vector2(150.0, 470.0), "The tower gate and Vex"], [Vector2(330.0, 335.0), "Lio's guild hall"],
+		[Vector2(420.0, 760.0), ""], [Vector2(300.0, 745.0), "Hana's kitchen"], [Vector2(230.0, 705.0), ""],
+		[Vector2(130.0, 690.0), "Chickens by the cottage"], [Vector2(215.0, 560.0), ""],
+		[Vector2(175.0, 520.0), "West road"], [Vector2(150.0, 470.0), "The tower gate and Vex"], [Vector2(120.0, 360.0), "The training yard"],
+		[Vector2(330.0, 335.0), "Lio's guild hall"],
 		[Vector2(560.0, 345.0), "Elder Mira"], [Vector2(620.0, 270.0), "Statue of Beginnings"], [Vector2(900.0, 320.0), "A cottage (and its cat)"],
-		[Vector2(1010.0, 420.0), "Odo's notice board"], [Vector2(1130.0, 500.0), "Road to Mochi Meadow"], [Vector2(1110.0, 640.0), ""],
-		[Vector2(1100.0, 760.0), ""], [Vector2(965.0, 785.0), "Gaspar's forge"], [Vector2(700.0, 560.0), "The plaza"],
+		[Vector2(1010.0, 420.0), "Odo's notice board"], [Vector2(1130.0, 500.0), "Road to Mochi Meadow"], [Vector2(1135.0, 620.0), ""],
+		[Vector2(1132.0, 770.0), ""], [Vector2(990.0, 785.0), "Gaspar's forge"], [Vector2(700.0, 560.0), "The plaza"],
 	]
 	return m
 
