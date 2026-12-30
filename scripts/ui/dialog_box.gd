@@ -99,7 +99,7 @@ func open(title: String, body: String, options: Array) -> void:
 	visible = true
 	is_open = true
 	if first != null:
-		first.grab_focus.call_deferred()
+		_focus.call_deferred(first)
 	# The page pops up and the words write themselves in (quickly).
 	_dim.modulate.a = 0.0
 	_panel.modulate.a = 0.0
@@ -116,6 +116,15 @@ func open(title: String, body: String, options: Array) -> void:
 	_typing.tween_property(body_lbl, "visible_ratio", 1.0, clampf(float(body.length()) / 140.0, 0.12, 0.7))
 
 
+## Focuses [param c] a frame later, unless another page replaced it first.
+func _focus(c: Variant) -> void:
+	if not is_instance_valid(c):
+		return
+	var ctl: Control = c
+	if ctl.is_inside_tree() and ctl.visible:
+		ctl.grab_focus()
+
+
 ## Like open(), with a line to type into above one button. Returns what was
 ## typed (trimmed), or [param fallback] if it was left empty.
 func ask(title: String, body: String, placeholder: String, button_text: String, fallback: String) -> String:
@@ -123,7 +132,7 @@ func ask(title: String, body: String, placeholder: String, button_text: String, 
 	entry.text = ""
 	entry.placeholder_text = placeholder
 	entry.visible = true
-	entry.grab_focus.call_deferred()
+	_focus.call_deferred(entry)
 	if not entry.text_submitted.is_connected(_on_entry_submitted):
 		entry.text_submitted.connect(_on_entry_submitted)
 	await closed
