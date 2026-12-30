@@ -1,0 +1,20 @@
+Played 240 minutes, launches 1, closed by itself 0 time(s).
+ANRs (not responding): 0
+Laps: 29, soak finished: 0
+Script errors in the log: 0, errors the game logged: 4
+Memory (PSS, KB): first 190617, last 348005, highest 353573
+
+Game errors:
+ERROR  x3: CanvasShaderGLES3: Program linking failed: | Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261) |  |   at shader_gles3.cpp:262 _display_error_with_code() |   build 0, title, last 2026-12-30 08:55:59
+ERROR  x3: Method/function failed. |   at shader_gles3.cpp:464 _compile_specialization() |   build 0, title, last 2026-12-30 08:55:59
+ERROR  x6: CanvasShaderGLES3: Program linking failed: | Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261) |  |   at shader_gles3.cpp:262 _display_error_with_code() |   build 0, town, last 2026-12-30 08:56:09
+ERROR  x6: Method/function failed. |   at shader_gles3.cpp:464 _compile_specialization() |   build 0, town, last 2026-12-30 08:56:09
+
+Closes:
+
+Last status lines:
+SOAK status 3:56:21 | alive: tower floor 130 | 8 fps | nodes 318 (orphans 0) | objects 2533 | mem 339 MB | video 105 MB | music battle | sounds 0
+SOAK status 3:57:05 | alive: tower floor 131 | 14 fps | nodes 351 (orphans 0) | objects 2586 | mem 342 MB | video 107 MB | music battle | sounds 0
+SOAK status 3:58:06 | alive: tower floor 139 | 6 fps | nodes 349 (orphans 0) | objects 2600 | mem 345 MB | video 111 MB | music battle | sounds 1
+SOAK status 3:58:50 | alive: tower floor 140 | 18 fps | nodes 335 (orphans 0) | objects 2576 | mem 343 MB | video 108 MB | music battle | sounds 1
+SOAK status 3:59:56 | alive: tower floor 147 | 5 fps | nodes 365 (orphans 0) | objects 2607 | mem 340 MB | video 105 MB | music battle | sounds 2
