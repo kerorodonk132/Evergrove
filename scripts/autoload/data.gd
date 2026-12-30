@@ -477,7 +477,7 @@ var COMPANIONS := {
 	"kit": {"name": "Kit", "role": "archer", "title": "Forest scout",
 		"desc": "Shoots from a distance and fires a 3-arrow volley every 10 s.",
 		"hp_mult": 0.75, "def_mult": 0.8, "atk_mult": 0.6, "attack_cd": 0.9, "range": 320.0,
-		"color": Color(0.45, 0.62, 0.38), "accent": Color(0.55, 0.36, 0.2), "npc_pos": Vector2(880.0, 560.0), "hair": Color(0.55, 0.32, 0.18)},
+		"color": Color(0.45, 0.62, 0.38), "accent": Color(0.55, 0.36, 0.2), "npc_pos": Vector2(835.0, 545.0), "hair": Color(0.55, 0.32, 0.18)},
 }
 const COMPANION_ORDER := ["brann", "sena", "kit"]
 

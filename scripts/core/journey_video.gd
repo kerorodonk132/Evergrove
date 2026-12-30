@@ -223,6 +223,9 @@ func style_test() -> void:
 	if "look=town" in OS.get_cmdline_user_args():
 		await _town_show()
 		return
+	if "look=buildings" in OS.get_cmdline_user_args():
+		await _buildings_show()
+		return
 	var runs := [["swordsman", 2.4], ["swordsman", 0.0]]
 	var zoom_was := Vector2.ONE
 	for r in runs:
@@ -661,6 +664,51 @@ func _town_show() -> void:
 	_say("")
 	await _wait(0.5)
 	print("JOURNEY DONE town show, %s long" % _clock())
+	get_tree().quit(0)
+
+
+## Tansybrook's buildings: the whole town from above, then each place close up
+## (the guild hall and its training yard, the kitchen, the chickens, the
+## market, the smithy, the notice board and the cottages).
+func _buildings_show() -> void:
+	Game.change_job("swordsman")
+	Game.level = maxi(Game.level, 30)
+	Game.tutorial_step = 99
+	Game.changed.emit()
+	Player.film_no_death = true
+	await main.change_map("town", "start")
+	await _wait(0.5)
+	var p: Player = main.player
+	p.camera.zoom = Vector2(0.75, 0.75)
+	p.global_position = Vector2(620.0, 520.0)
+	p.camera.reset_smoothing()
+	_say("Tansybrook")
+	await _wait(3.0)
+	var places := [
+		[Vector2(250.0, 380.0), "Lio's guild hall and the training yard"],
+		[Vector2(310.0, 735.0), "Hana's kitchen"],
+		[Vector2(140.0, 700.0), "The chickens and a cottage"],
+		[Vector2(620.0, 860.0), "Pim's market"],
+		[Vector2(990.0, 785.0), "Gaspar's smithy"],
+		[Vector2(1000.0, 430.0), "Odo's notice board and a cottage"],
+		[Vector2(1135.0, 905.0), "A cottage by the smithy"],
+		[Vector2(620.0, 330.0), "The statue and the square"],
+	]
+	for pl in places:
+		var it: Array = pl
+		p.camera.zoom = Vector2(1.5, 1.5)
+		p.global_position = it[0]
+		p.facing = Vector2.UP
+		p.camera.reset_smoothing()
+		_say(str(it[1]))
+		await _wait(1.4)
+		Game.touch_move = Vector2.RIGHT * 0.5
+		await _wait(1.0)
+		Game.touch_move = Vector2.ZERO
+		await _wait(0.4)
+	_say("")
+	await _wait(0.4)
+	print("JOURNEY DONE town buildings, %s long" % _clock())
 	get_tree().quit(0)
 
 
