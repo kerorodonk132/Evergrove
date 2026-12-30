@@ -1,0 +1,26 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 22.1.2, 256 bits)
+
+Movie Maker mode enabled, recording movie in 1280×720 @ 30 FPS...
+JOURNEY window "Guild Master Lio": Swordsman [Easy], Job Lv 1: Tough melee fighter  (current)
+JOURNEY at 0:13: Tansybrook
+JOURNEY at 0:17: Lio's guild hall and the training yard
+JOURNEY at 0:19: Hana's kitchen
+JOURNEY at 0:22: The chickens and a cottage
+JOURNEY at 0:25: Pim's market
+JOURNEY at 0:28: Gaspar's smithy
+JOURNEY at 0:31: Odo's notice board and a cottage
+JOURNEY at 0:34: A cottage by the smithy
+JOURNEY at 0:37: The statue and the square
+JOURNEY DONE town buildings, 0:40 long
+WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+--------------------------------------------------------------------------------
+Done recording movie at path: /home/runner/work/Evergrove/Evergrove/story.avi
+1212 frames at 30 FPS (movie length: 00:00:40:12), recorded in 00:01:13 (54% of real-time speed).
+CPU render time: 38.26 seconds (average: 31.57 ms/frame)
+GPU render time: 39.75 seconds (average: 32.80 ms/frame)
+Encoding time: 19.55 seconds (average: 16.13 ms/frame)
+--------------------------------------------------------------------------------
