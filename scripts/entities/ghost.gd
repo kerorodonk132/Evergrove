@@ -31,10 +31,12 @@ static var atk_scale := ATK_SCALE
 
 var life := 0
 var gold_at_death := 0
+## Your class when you fell: it looks like you, from your class's sheet.
+var job_id := "swordsman"
 
 
 func setup_ghost(snap: Dictionary, pos: Vector2, companions: int) -> void:
-	var job_id := str(snap.get("job", "swordsman"))
+	job_id = str(snap.get("job", "swordsman"))
 	var r := str(ROLE_FOR_JOB.get(job_id, "swordsman"))
 	var f := int(snap.get("floor", GameMap.POWER_FROM + 1))
 	setup_rival(r, pos, int(snap.get("level", GameMap.floor_level(f))), f, float(ROLES[r]["hp"]) / hp_share)
@@ -51,6 +53,18 @@ func setup_ghost(snap: Dictionary, pos: Vector2, companions: int) -> void:
 	kind = "ghost"
 	display_name = "Your past self"
 	xp_reward = maxi(1, int(float(xp_reward) * 0.5))
+
+
+func _look_sheet() -> Texture2D:
+	var mine := Player.sprite_sheet(job_id)
+	return mine if mine != null else super()
+
+
+func _look_frame(sheet: Texture2D, anim: String, frame: int, side: float, tint: Color) -> void:
+	if sheet == Player.sprite_sheet(job_id):
+		Player.draw_sheet_frame(self, sheet, anim, frame, side, 0.0, tint, Vector2(0.0, 14.0))
+	else:
+		super(sheet, anim, frame, side, tint)
 
 
 func _ready() -> void:

@@ -1,15 +1,16 @@
 class_name Bestiary
 extends RefCounted
 ## The tower's own monsters: 10 per biome plus 1 rare (220 in all).
-## Each is a species (how it moves and fights, borrowed from a regular monster,
-## and how it's drawn, see MonsterLook) with its own name, colour and element.
+## Each is a species (how it moves and fights, borrowed from a regular monster;
+## drawn from the species' picture, see TowerSprites) with its own name, colour
+## and element.
 ## Fragments and cards go to the species' regular monster, so they still help
 ## you craft cards. Rare monsters appear 5% of the time (one per floor at most).
 ##
 ## register() adds them all to Data.MONSTERS when the game starts.
 
 ## species: template = regular monster it fights like (its stats too), race,
-## look, mult = [hp, attack, defense, speed, size]. "ai" gives it one of the
+## mult = [hp, attack, defense, speed, size]. "ai" gives it one of the
 ## tower's own fighting styles instead (see Monster, STYLE_MULT).
 ## Extra [hp, speed] for each style: bombers and snipers are fragile.
 ## Off only in the battle simulator, to compare with the tower before them.
@@ -24,27 +25,27 @@ const STYLE_MULT := {
 }
 
 const SPECIES := {
-	"slime": {"template": "mochi", "race": "jelly", "body": "slime", "eye": "dot", "extras": [], "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
-	"toad": {"template": "hopkin", "race": "beast", "body": "round", "eye": "big", "extras": ["legs2", "mouth"], "mult": [1.1, 1.0, 1.0, 1.0, 1.1]},
-	"beetle": {"template": "clackle", "race": "insect", "body": "shell", "eye": "dot", "extras": ["legs6", "horn"], "mult": [1.1, 1.0, 1.3, 1.0, 1.0]},
-	"moth": {"template": "buzzbee", "race": "insect", "body": "oval", "eye": "big", "extras": ["wings4", "antennae"], "mult": [0.8, 1.0, 0.8, 1.1, 0.9]},
-	"bat": {"template": "nightwing", "race": "beast", "body": "round", "eye": "angry", "extras": ["wings2", "ears", "fangs"], "mult": [0.85, 1.05, 0.8, 1.1, 0.9]},
-	"golem": {"template": "pebblet", "race": "golem", "body": "square", "eye": "angry", "extras": ["fists"], "mult": [1.4, 1.1, 1.3, 0.85, 1.2]},
-	"hound": {"template": "skelly_pup", "race": "beast", "body": "oval", "eye": "angry", "extras": ["legs4", "ears", "tail", "fangs"], "mult": [1.0, 1.1, 1.0, 1.1, 1.05]},
-	"spirit": {"ai": "shaman", "template": "wisp", "race": "spirit", "body": "ghost", "eye": "big", "extras": ["aura"], "mult": [0.9, 1.05, 0.8, 1.0, 1.0]},
-	"imp": {"ai": "bomber", "template": "ember_imp", "race": "demon", "body": "round", "eye": "angry", "extras": ["horns", "tail", "wings2small"], "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
-	"sprout": {"template": "thornling", "race": "plant", "body": "tall", "eye": "dot", "extras": ["petals"], "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
-	"spitter": {"ai": "sniper", "template": "cactling", "race": "plant", "body": "spiky", "eye": "angry", "extras": [], "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
-	"puff": {"ai": "bomber", "template": "shroomp", "race": "plant", "body": "cap", "eye": "sleepy", "extras": ["spots"], "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
-	"snail": {"template": "pebblet", "race": "beast", "body": "slime", "eye": "stalk", "extras": ["shell_spiral"], "mult": [1.3, 0.9, 1.5, 0.7, 1.05]},
-	"serpent": {"ai": "burrower", "template": "nightwing", "race": "beast", "body": "long", "eye": "angry", "extras": ["fangs"], "mult": [1.0, 1.1, 0.9, 1.0, 1.0]},
-	"owl": {"ai": "sniper", "template": "wisp", "race": "beast", "body": "bird", "eye": "huge", "extras": ["beak", "ears", "wings2small"], "mult": [1.0, 1.0, 1.0, 1.0, 1.05]},
-	"jelly": {"template": "twin_mochi", "race": "jelly", "body": "slime", "eye": "dot", "extras": ["tentacles"], "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
-	"boar": {"template": "skelly_pup", "race": "beast", "body": "oval", "eye": "angry", "extras": ["legs4", "tusks", "mane"], "mult": [1.3, 1.1, 1.1, 0.95, 1.15]},
-	"fox": {"template": "buzzbee", "race": "beast", "body": "oval", "eye": "angry", "extras": ["legs4", "ears", "tail_bushy"], "mult": [0.9, 1.05, 0.9, 1.15, 1.0]},
-	"eye": {"ai": "summoner", "template": "wisp", "race": "demon", "body": "round", "eye": "one", "extras": ["tentacles"], "mult": [0.95, 1.1, 0.9, 1.0, 1.0]},
-	"knight": {"ai": "shield", "template": "pebblet", "race": "golem", "body": "square", "eye": "visor", "extras": ["plume"], "mult": [1.4, 1.1, 1.5, 0.85, 1.15]},
-	"lizard": {"template": "clackle", "race": "beast", "body": "long", "eye": "dot", "extras": ["legs4", "crest"], "mult": [1.0, 1.0, 1.1, 1.05, 1.0]},
+	"slime": {"template": "mochi", "race": "jelly", "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
+	"toad": {"template": "hopkin", "race": "beast", "mult": [1.1, 1.0, 1.0, 1.0, 1.1]},
+	"beetle": {"template": "clackle", "race": "insect", "mult": [1.1, 1.0, 1.3, 1.0, 1.0]},
+	"moth": {"template": "buzzbee", "race": "insect", "mult": [0.8, 1.0, 0.8, 1.1, 0.9]},
+	"bat": {"template": "nightwing", "race": "beast", "mult": [0.85, 1.05, 0.8, 1.1, 0.9]},
+	"golem": {"template": "pebblet", "race": "golem", "mult": [1.4, 1.1, 1.3, 0.85, 1.2]},
+	"hound": {"template": "skelly_pup", "race": "beast", "mult": [1.0, 1.1, 1.0, 1.1, 1.05]},
+	"spirit": {"ai": "shaman", "template": "wisp", "race": "spirit", "mult": [0.9, 1.05, 0.8, 1.0, 1.0]},
+	"imp": {"ai": "bomber", "template": "ember_imp", "race": "demon", "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
+	"sprout": {"template": "thornling", "race": "plant", "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
+	"spitter": {"ai": "sniper", "template": "cactling", "race": "plant", "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
+	"puff": {"ai": "bomber", "template": "shroomp", "race": "plant", "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
+	"snail": {"template": "pebblet", "race": "beast", "mult": [1.3, 0.9, 1.5, 0.7, 1.05]},
+	"serpent": {"ai": "burrower", "template": "nightwing", "race": "beast", "mult": [1.0, 1.1, 0.9, 1.0, 1.0]},
+	"owl": {"ai": "sniper", "template": "wisp", "race": "beast", "mult": [1.0, 1.0, 1.0, 1.0, 1.05]},
+	"jelly": {"template": "twin_mochi", "race": "jelly", "mult": [1.0, 1.0, 1.0, 1.0, 1.0]},
+	"boar": {"template": "skelly_pup", "race": "beast", "mult": [1.3, 1.1, 1.1, 0.95, 1.15]},
+	"fox": {"template": "buzzbee", "race": "beast", "mult": [0.9, 1.05, 0.9, 1.15, 1.0]},
+	"eye": {"ai": "summoner", "template": "wisp", "race": "demon", "mult": [0.95, 1.1, 0.9, 1.0, 1.0]},
+	"knight": {"ai": "shield", "template": "pebblet", "race": "golem", "mult": [1.4, 1.1, 1.5, 0.85, 1.15]},
+	"lizard": {"template": "clackle", "race": "beast", "mult": [1.0, 1.0, 1.1, 1.05, 1.0]},
 }
 
 ## Per biome (same order as Biomes.LIST): 10 monsters [name, species, colour].
@@ -192,7 +193,8 @@ static func _make(monsters: Dictionary, b: int, biome: Dictionary, e: Array, rar
 	var tpl := str(sp["template"])
 	var d: Dictionary = monsters[tpl].duplicate(true)
 	var mult: Array = sp["mult"]
-	d["name"] = str(e[0])
+	# The "knight" species is drawn as an iron golem; its ids keep "knight" so old saves still match.
+	d["name"] = str(e[0]).replace(" Knight", " Golem")
 	d["hp"] = int(float(d["hp"]) * float(mult[0]))
 	d["atk"] = int(maxf(1.0, float(d["atk"]) * float(mult[1])))
 	d["def"] = int(float(d["def"]) * float(mult[2]))
@@ -214,9 +216,6 @@ static func _make(monsters: Dictionary, b: int, biome: Dictionary, e: Array, rar
 		var sm: Array = STYLE_MULT.get(style, [1.0, 1.0])
 		d["hp"] = int(float(d["hp"]) * float(sm[0]))
 		d["speed"] = float(d["speed"]) * float(sm[1])
-	var parts := {"body": sp["body"], "eye": sp["eye"], "eyes": 2, "extras": (sp["extras"] as Array).duplicate()}
-	parts["accent"] = (e[2] as Color).lightened(0.35)
-	d["parts"] = parts
 	d["rare"] = rare
 	if rare:
 		# Bigger, tougher, and worth it: 8x XP and gold, ore and potions.

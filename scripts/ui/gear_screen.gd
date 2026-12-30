@@ -151,8 +151,6 @@ func _build_left() -> void:
 	doll.position = Vector2(72.0, 22.0)
 	doll.size = Vector2(244.0, 250.0)
 	doll.doll_scale = 3.6
-	if sel_kind == "item" and str(Data.item(sel).get("type", "")) == "head":
-		doll.preview_head = sel
 	add_child(doll)
 	var y := 8.0
 	for s in ["head", "weapon", "weapon_card", "garment", "acc1"]:

@@ -53,7 +53,7 @@ static func button(text: String, cb: Callable, min_width: float = 0.0, font_size
 	b.pressed.connect(Sfx.play.bind("click"))
 	b.text = text
 	b.custom_minimum_size = Vector2(min_width, 44.0)
-	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_font_size_override("font_size", Settings.text_px(font_size))
 	b.add_theme_color_override("font_color", CREAM)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.9, 0.6))
@@ -188,7 +188,8 @@ static func ink_all(node: Node) -> void:
 static func label(text: String, font_size: int = 18, color: Color = TEXT, wrap: bool = false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", font_size)
+	# Settings > Text size makes every menu and window's text bigger.
+	l.add_theme_font_size_override("font_size", Settings.text_px(font_size))
 	l.add_theme_color_override("font_color", color)
 	if wrap:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

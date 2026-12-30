@@ -35,8 +35,14 @@ extends Rival
 ## blow would knock you out, he leaves you at 1 HP instead and takes some of
 ## your gold. From floor 201 (past the tower's top) he fights to the end, and
 ## losing to him is a real fall.
+##
+## While he's on a floor, the way up stays shut: clearing the floor (the
+## Banner too) opens only the exit, and the next-floor portals open once he's
+## gone (GameMap.on_hooded_gone). He stays STAY_TIME at most from when he
+## appears, then teleports away with nothing left behind.
 
 const FINAL_FROM := 201
+const STAY_TIME := 150.0
 const FLEE_AT := 0.25
 const GOLD_TAKEN := 0.25
 const CARD_CHANCE := 0.3
@@ -83,6 +89,7 @@ const SKILL_CD := {"whirl": 6.0, "storm": 8.0, "rain": 9.0, "holy": 4.5, "cloak"
 const SKILL_GAP := 1.6
 const SKILL_COLOR := Color(0.8, 0.7, 1.0)
 var _back_spot := Vector2.ZERO
+var _stay: SceneTreeTimer = null
 ## Damage he's taken lately (fades over a couple of seconds): when it's a lot,
 ## he's losing the exchange and slips away behind you.
 var _recent_dmg := 0.0
@@ -136,6 +143,29 @@ func _ready() -> void:
 	Game.rivals.erase(self)
 	add_to_group("hooded")
 	active = self
+	# The clock stops while the game is paused (menus, story pages).
+	_stay = get_tree().create_timer(STAY_TIME, false)
+	_stay.timeout.connect(_time_up)
+
+
+## Whether he's on the floor right now (not driven off, beaten or gone).
+static func present() -> bool:
+	return active != null and is_instance_valid(active) and not active._left and not active.is_dead
+
+
+## Seconds until he teleports away.
+func time_left() -> float:
+	return _stay.time_left if _stay != null and not _left else 0.0
+
+
+## His time is up: he teleports away, leaving nothing.
+func _time_up() -> void:
+	if _left or is_dead or not is_inside_tree():
+		return
+	_speak("Another time.")
+	Game.hooded["timed_out"] = int(Game.hooded.get("timed_out", 0)) + 1
+	Game.toast.emit("The hooded figure teleports away.", Color(0.78, 0.75, 0.95))
+	_vanish()
 
 
 func _exit_tree() -> void:
@@ -661,6 +691,10 @@ func _vanish() -> void:
 	active = null if active == self else active
 	if Fx.squad != null:
 		Fx.squad.forget(self)
+	# He no longer bars the way up.
+	var m: Node = Game.main.map if Game.main != null else null
+	if m != null and is_instance_valid(m) and m.has_method("on_hooded_gone"):
+		m.on_hooded_gone.call_deferred()
 	Fx.burst(global_position, Color(0.3, 0.26, 0.4), 70.0, 0.7)
 	Fx.burst(global_position, Color(0.72, 0.86, 1.0), 30.0, 0.4)
 	queue_free()
@@ -726,43 +760,34 @@ func _drop_rare_card() -> void:
 
 # ---------------------------------------------------------------- looks
 
+## His sheet (props/hooded.py), laid out like the Ashen Banner's.
+const SHEET := "res://assets/sprites/hooded.png"
+static var _sheet: Texture2D = null
+
+
+static func sheet() -> Texture2D:
+	if _sheet == null:
+		_sheet = load(SHEET) as Texture2D
+	return _sheet
+
+
+func _look_sheet() -> Texture2D:
+	return HoodedFigure.sheet()
+
+
 func _draw() -> void:
-	var c := DrawUtil.tint(CLOAK, flash)
-	DrawUtil.shadow(self, Vector2(0.0, 13.0), 13.0)
-	var moving := velocity.length() > 20.0
-	var y := -absf(sin(walk_phase)) * 2.0 if moving else 0.0
-	var step := sin(walk_phase) * 3.0 if moving else 0.0
-	DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0 + step * 0.3), 4.0, 3.0, BOOTS, DrawUtil.OUTLINE, 1.5)
-	DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0 - step * 0.3), 4.0, 3.0, BOOTS, DrawUtil.OUTLINE, 1.5)
-	# A long cloak, ragged at the hem.
-	var sway := sin(walk_phase * 0.5) * 2.0 if moving else 0.0
-	var cloak := PackedVector2Array([
-		Vector2(-9.0, -8.0 + y), Vector2(9.0, -8.0 + y), Vector2(13.0 + sway, 12.0),
-		Vector2(7.0, 9.5), Vector2(2.0, 13.0), Vector2(-3.0, 9.5), Vector2(-8.0, 13.0), Vector2(-13.0 + sway, 12.0),
-	])
-	draw_colored_polygon(cloak, c)
-	var edge := cloak.duplicate()
-	edge.append(cloak[0])
-	draw_polyline(edge, DrawUtil.OUTLINE, 2.0, true)
-	_draw_blade(y)
-	# The hood: a deep shadow where the face should be, and pale eyes.
-	var head := Vector2(0.0, -13.0 + y)
-	var hood := PackedVector2Array()
-	for i in 17:
-		var a := PI * 0.85 + PI * 1.3 * float(i) / 16.0
-		# Rounded, with a slight point at the top.
-		var peak := 3.5 * pow(maxf(0.0, -sin(a)), 8.0)
-		hood.append(head + Vector2(cos(a) * 11.5, sin(a) * 12.5 - peak))
-	draw_colored_polygon(hood, c.lightened(0.06))
-	var hood_edge := hood.duplicate()
-	hood_edge.append(hood[0])
-	draw_polyline(hood_edge, DrawUtil.OUTLINE, 2.0, true)
-	DrawUtil.ellipse(self, head + Vector2(face.x * 1.5, 2.0), 7.0, 6.5, Color(0.04, 0.04, 0.06))
-	var glow := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) * 0.004)
-	var eye := Color(EYES.r, EYES.g, EYES.b, glow)
-	var ex := face.x * 2.2
-	DrawUtil.ellipse(self, head + Vector2(-2.6 + ex, 2.0), 1.3, 1.0, eye)
-	DrawUtil.ellipse(self, head + Vector2(2.6 + ex, 2.0), 1.3, 1.0, eye)
+	DrawUtil.shadow(self, Vector2(0.0, 13.0), 14.0)
+	var sh := HoodedFigure.sheet()
+	if sh != null:
+		var tint := Color.WHITE.lerp(Color(1.0, 0.5, 0.55), clampf(flash, 0.0, 1.0))
+		if is_dead:
+			_banner_frame(sh, "down", 0, _sheet_side, tint)
+		else:
+			var pose := _sheet_pose()
+			_banner_frame(sh, str(pose[0]), int(pose[1]), _sheet_side, tint)
+			# The eyes burn a little brighter now and then.
+			var glow := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.004)
+			draw_circle(Vector2(4.0 * _sheet_side, -14.0), 6.0, Color(EYES.r, EYES.g, EYES.b, 0.07 + 0.08 * glow))
 	draw_status_effects()
 	if state == "flash":
 		var g := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.05)
@@ -777,14 +802,3 @@ func _draw() -> void:
 		# Where he'll leave: a notch at FLEE_AT.
 		var nx := r.position.x + w * FLEE_AT
 		draw_line(Vector2(nx, top - 1.0), Vector2(nx, top + 6.0), Color(1.0, 1.0, 1.0, 0.7), 1.0)
-
-
-func _draw_blade(y: float) -> void:
-	var side := 1.0 if face.x >= 0.0 else -1.0
-	var hand := Vector2(10.0 * side, 3.0 + y)
-	var dir := Vector2(side, -0.35).normalized()
-	if swing_t > 0.0:
-		dir = face.rotated(-0.6 * side + 1.2 * side * (1.0 - swing_t / 0.25))
-	draw_line(hand, hand + dir * 20.0, Color(0.78, 0.82, 0.9), 3.0, true)
-	draw_line(hand, hand + dir * 20.0, DrawUtil.OUTLINE, 1.0, true)
-	draw_line(hand - dir.orthogonal() * 4.0, hand + dir.orthogonal() * 4.0, Color(0.3, 0.28, 0.34), 2.5, true)

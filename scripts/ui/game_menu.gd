@@ -5,6 +5,8 @@ extends Control
 
 signal resume_pressed
 signal title_pressed
+## Settings > "Move & resize buttons": main opens the touch layout editor.
+signal edit_controls_pressed
 
 var tab := "status"
 var content: VBoxContainer
@@ -709,6 +711,23 @@ func _build_settings() -> void:
 	t.add_child(_fixed("", 170.0, 15))
 	t.add_child(Ui.button("Touch buttons: %s" % ("On" if Game.use_touch else "Off"), _toggle_touch, 210.0, 15))
 	t.add_child(Ui.button("Vibration: %s" % ("On" if Settings.vibration else "Off"), _toggle_vibration, 170.0, 15))
+	var t2 := _row()
+	t2.add_child(_fixed("", 170.0, 15))
+	t2.add_child(Ui.button("Left-handed: %s" % ("On" if Settings.touch_left else "Off"), _toggle_left, 210.0, 15))
+	t2.add_child(Ui.button("Move & resize buttons", _edit_controls, 250.0, 15))
+	content.add_child(Ui.label("Accessibility", 17, Ui.ACCENT))
+	var ac := _row()
+	ac.add_child(_fixed("", 170.0, 15))
+	ac.add_child(Ui.button("Screen shake: %s" % ("On" if Settings.screen_shake else "Off"), _toggle_shake, 210.0, 15))
+	ac.add_child(Ui.button("Text size: %s" % Lang.t(str(Settings.TEXT_NAMES[Settings.text_size])), _next_text_size, 210.0, 15))
+	var cb := _row()
+	cb.add_child(_fixed("", 170.0, 15))
+	cb.add_child(Ui.button("Colour-blind warnings: %s" % ("On" if Settings.cb_warnings else "Off"), _toggle_cb, 300.0, 15))
+	var cbl := Ui.label("Danger zones turn amber with dark stripes, so they don't rely on red.", 13, Ui.MUTED, true)
+	cbl.custom_minimum_size = Vector2(260.0, 0.0)
+	cbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cb.add_child(cbl)
 	content.add_child(Ui.label("Game", 17, Ui.ACCENT))
 	var g := _row()
 	g.add_child(_fixed("", 170.0, 15))
@@ -742,6 +761,12 @@ func _build_settings() -> void:
 	fl.custom_minimum_size = Vector2(420.0, 0.0)
 	f.add_child(fl)
 	f.add_child(Ui.button("Send feedback", _send_feedback, 200.0, 16))
+	var el := _row()
+	var n := ErrorLog.entries.size()
+	var ell := Ui.label("Errors the game noticed (and kept going): %d" % n if n > 0 else "No errors noticed so far.", 14, Ui.MUTED, true)
+	ell.custom_minimum_size = Vector2(420.0, 0.0)
+	el.add_child(ell)
+	el.add_child(Ui.button("Error log", _show_errors, 200.0, 16))
 	if OS.has_feature("android"):
 		var c := _row()
 		var cl := Ui.label("Did the game close by itself? Android keeps a record of why; this shows it and can send it to the developer.", 14, Ui.MUTED, true)
@@ -772,6 +797,41 @@ func _title_row() -> void:
 	var no := Ui.button("No", _cancel_title, 100.0, 15)
 	r.add_child(no)
 	no.grab_focus.call_deferred()
+
+
+func _toggle_left() -> void:
+	Settings.touch_left = not Settings.touch_left
+	Settings.save_settings()
+	rebuild()
+
+
+func _edit_controls() -> void:
+	edit_controls_pressed.emit()
+
+
+func _toggle_shake() -> void:
+	Settings.screen_shake = not Settings.screen_shake
+	if not Settings.screen_shake:
+		Fx.shake_strength = 0.0
+	Settings.save_settings()
+	rebuild()
+
+
+func _toggle_cb() -> void:
+	Settings.cb_warnings = not Settings.cb_warnings
+	Settings.save_settings()
+	rebuild()
+
+
+func _next_text_size() -> void:
+	Settings.text_size = (Settings.text_size + 1) % Settings.TEXT_SCALES.size()
+	Settings.save_settings()
+	# Text made once (the page title and the bottom buttons) grows too.
+	_title.add_theme_font_size_override("font_size", Settings.text_px(30))
+	for b in _bottom.get_children():
+		if b is Button:
+			(b as Button).add_theme_font_size_override("font_size", Settings.text_px(17))
+	rebuild()
 
 
 func _slider_row(label: String, value: float, lo: float, hi: float, cb: Callable, extra: Button) -> void:
@@ -901,6 +961,34 @@ func _show_closes() -> void:
 		{"text": "Send to the developer", "action": func(): OS.shell_open(Settings.crash_report_link(CrashTrail.previous_tail(20), "", info))},
 		{"text": "Close"},
 	])
+
+
+## The errors the game noticed (ErrorLog), newest first, with their call
+## chains; Send report opens a ready-made GitHub issue.
+func _show_errors() -> void:
+	if Game.main == null:
+		return
+	ErrorLog.flush()
+	var has := not ErrorLog.entries.is_empty()
+	var body := ErrorLog.summary(ErrorLog.MAX_ENTRIES, true) if has else Lang.t("No errors so far. If something looks wrong, use Send feedback.")
+	Game.main.close_menu()
+	var options: Array = []
+	if has:
+		options.append({"text": "Send report", "action": func() -> void: OS.shell_open(ErrorLog.report_link())})
+		options.append({"text": "Copy", "action": _copy_errors})
+		options.append({"text": "Clear", "action": _clear_errors})
+	options.append({"text": "Close"})
+	Game.main.open_dialog("Error log", body, options)
+
+
+func _copy_errors() -> void:
+	DisplayServer.clipboard_set(ErrorLog.summary(ErrorLog.MAX_ENTRIES, true))
+	Game.toast.emit("Copied the error log.", Ui.ACCENT)
+
+
+func _clear_errors() -> void:
+	ErrorLog.clear()
+	Game.toast.emit("Error log cleared.", Ui.ACCENT)
 
 
 func _send_feedback() -> void:

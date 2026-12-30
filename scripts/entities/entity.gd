@@ -17,6 +17,11 @@ var is_dead := false
 var flash := 0.0
 var invuln := 0.0
 var knock_velocity := Vector2.ZERO
+## Walking round walls and objects (see Steer): on for monsters and allies.
+## Faster moves than [member steer_max] (dashes, charges) stay straight.
+var steer_around := false
+var steer_max := 0.0
+var _steer_memo := {}
 var hp_bar_timer := 0.0
 var number_color := Color.WHITE
 # Status effects
@@ -218,6 +223,8 @@ func draw_status_effects() -> void:
 
 
 func move_with_knockback(delta: float) -> void:
+	if steer_around and velocity.length() > 8.0 and (steer_max <= 0.0 or velocity.length() <= steer_max):
+		velocity = Steer.around(self, velocity, radius, _steer_memo)
 	velocity += knock_velocity
 	move_and_slide()
 	knock_velocity = knock_velocity.move_toward(Vector2.ZERO, 1100.0 * delta)

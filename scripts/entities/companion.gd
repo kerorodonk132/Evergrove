@@ -38,6 +38,9 @@ var _stop_heal: Entity = null
 ## For the crash trail: note the first update and first drawing once.
 var _noted_tick := false
 var _noted_draw := false
+## The side the sprite faces (1 right, -1 left), kept through straight up or
+## down moves and attacks.
+var _sheet_side := 1.0
 
 
 func setup(id: String, party_slot: int) -> void:
@@ -53,6 +56,8 @@ func _ready() -> void:
 	setup_body(14.0, 2, 1)
 	add_to_group("player_side")
 	add_to_group("companion")
+	steer_around = true
+	steer_max = 230.0
 	refresh()
 	hp = max_hp
 	Game.leveled_up.connect(_on_player_level)
@@ -461,12 +466,19 @@ func _draw() -> void:
 	if not _noted_draw:
 		_noted_draw = true
 		CrashTrail.note("%s: first drawing" % display_name)
-	var col: Color = info.get("color", Color(0.72, 0.75, 0.82))
-	var acc: Color = info.get("accent", Color(0.3, 0.45, 0.85))
+	if Player.companion_sheet(comp_id) != null:
+		_draw_sheet()
+
+
+## Their animation sheet (laid out like the classes'): standing, running,
+## walking away, attacking, hurt, and lying down when out.
+func _draw_sheet() -> void:
+	var sheet := Player.companion_sheet(comp_id)
+	var side := 1.0 if facing.x >= 0.0 else -1.0
 	DrawUtil.shadow(self, Vector2(0.0, 13.0), 14.0)
+	var tint := Color.WHITE.lerp(Color(1.0, 0.45, 0.45), clampf(flash, 0.0, 1.0))
 	if is_dead:
-		DrawUtil.ellipse_outlined(self, Vector2(0.0, 6.0), 17.0, 8.0, col)
-		DrawUtil.circle_outlined(self, Vector2(-16.0, 4.0), 8.0, col.darkened(0.1))
+		Player.draw_sheet_frame(self, sheet, "down", 3, side, 0.0, Color(0.85, 0.85, 0.92), Vector2(0.0, 14.0))
 		DrawUtil.label(self, Vector2(0.0, -20.0), "z z", 14, Color(0.85, 0.85, 1.0))
 		return
 	self_modulate.a = 0.4 if stealth > 0.0 else 1.0
@@ -475,62 +487,38 @@ func _draw() -> void:
 		draw_arc(Vector2(0.0, -14.0), 25.0, 0.0, TAU, 28, Color(0.6, 0.8, 1.0, 0.6), 2.5, true)
 	if buff_time > 0.0:
 		draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 24, Color(1.0, 0.9, 0.5, 0.6), 2.0, true)
-	var side := 1.0 if facing.x >= 0.0 else -1.0
-	var bob := absf(sin(walk_phase)) * 2.0 if velocity.length() > 20.0 else 0.0
-	var y := -bob
-	var c := DrawUtil.tint(col, flash)
-	DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0), 4.5, 3.0, Color(0.3, 0.3, 0.35), DrawUtil.OUTLINE, 1.5)
-	DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0), 4.5, 3.0, Color(0.3, 0.3, 0.35), DrawUtil.OUTLINE, 1.5)
-	if role == "healer":
-		# Long robe.
-		var robe := PackedVector2Array([Vector2(-9.0, -6.0 + y), Vector2(9.0, -6.0 + y), Vector2(13.0, 12.0), Vector2(-13.0, 12.0)])
-		draw_colored_polygon(robe, c)
-		robe.append(robe[0])
-		draw_polyline(robe, DrawUtil.OUTLINE, 2.0, true)
-		draw_line(Vector2(0.0, -4.0 + y), Vector2(0.0, 10.0), acc, 2.5)
-	else:
-		DrawUtil.ellipse_outlined(self, Vector2(0.0, 2.0 + y), 12.0, 10.5, c)
-		draw_line(Vector2(-10.0, 5.0 + y), Vector2(10.0, 5.0 + y), Color(0.5, 0.3, 0.2), 3.0)
-	var head := Vector2(0.0, -12.0 + y)
-	var skin := Color(0.95, 0.78, 0.62)
-	match role:
-		"tank":
-			DrawUtil.circle_outlined(self, head, 10.0, c)
-			draw_rect(Rect2(head.x - 6.0 + side * 1.5, head.y - 1.5, 12.0, 3.0), DrawUtil.OUTLINE)
-			draw_line(head + Vector2(0.0, -10.0), head + Vector2(side * -6.0, -17.0), Color(0.85, 0.25, 0.3), 3.0, true)
-		"healer":
-			DrawUtil.circle_outlined(self, head, 9.0, skin)
-			DrawUtil.ellipse_outlined(self, head + Vector2(0.0, -4.0), 10.5, 6.0, acc)
-			draw_circle(head + Vector2(side * 3.0 - 2.5, 1.0), 1.3, DrawUtil.OUTLINE)
-			draw_circle(head + Vector2(side * 3.0 + 2.5, 1.0), 1.3, DrawUtil.OUTLINE)
-		"archer":
-			DrawUtil.circle_outlined(self, head, 9.0, skin)
-			var hood := PackedVector2Array([head + Vector2(-10.0, 2.0), head + Vector2(-6.0, -10.0), head + Vector2(side * 4.0, -14.0), head + Vector2(10.0, -6.0), head + Vector2(10.0, 2.0)])
-			draw_colored_polygon(hood, c.darkened(0.15))
-			draw_circle(head + Vector2(side * 3.0 - 2.5, 1.0), 1.3, DrawUtil.OUTLINE)
-			draw_circle(head + Vector2(side * 3.0 + 2.5, 1.0), 1.3, DrawUtil.OUTLINE)
-	var hand := Vector2(side * 11.0, 3.0 + y)
-	match role:
-		"tank":
-			var ang := Vector2(side * 0.5, 1.0).angle()
-			if swing_time > 0.0:
-				ang = facing.angle() - 1.0 + 2.0 * (1.0 - swing_time / 0.22)
-			var tip := hand + Vector2.from_angle(ang) * 22.0
-			draw_line(hand, tip, DrawUtil.OUTLINE, 6.0, true)
-			draw_line(hand, tip, Color(0.85, 0.88, 0.95), 3.5, true)
-			var sh := Vector2(-side * 11.0, 4.0 + y)
-			DrawUtil.ellipse_outlined(self, sh, 6.5, 9.0, acc)
-			draw_circle(sh, 2.5, Color(1.0, 0.85, 0.35))
-		"healer":
-			draw_line(hand + Vector2(0.0, 10.0), hand + Vector2(0.0, -20.0), Color(0.55, 0.38, 0.22), 3.0, true)
-			var glow := 1.0 if swing_time > 0.0 else 0.6
-			draw_circle(hand + Vector2(0.0, -22.0), 4.5, Color(1.0, 0.95, 0.6, glow))
-		"archer":
-			var aim := facing.angle()
-			var bow_c := hand + Vector2.from_angle(aim) * 4.0
-			draw_arc(bow_c, 11.0, aim - 1.2, aim + 1.2, 12, Color(0.55, 0.36, 0.2), 3.0, true)
-			var a1 := bow_c + Vector2.from_angle(aim - 1.2) * 11.0
-			var a2 := bow_c + Vector2.from_angle(aim + 1.2) * 11.0
-			draw_line(a1, a2, Color(0.9, 0.9, 0.9, 0.8), 1.0)
+	var anim := "idle"
+	var frame := int(float(Time.get_ticks_msec()) * 0.004 + float(slot)) % Player.sprite_frames("idle")
+	var back_view := facing.y < -0.6 and absf(facing.x) < 0.5
+	# Turn left or right only on a clear sideways move or aim (no flicking
+	# when the target is straight above or below).
+	if absf(facing.x) > 0.3:
+		_sheet_side = signf(facing.x)
+	side = _sheet_side
+	var lift := 0.0
+	if swing_time > 0.0:
+		var prog := clampf(1.0 - swing_time / 0.22, 0.0, 1.0)
+		var steep := absf(facing.y) > absf(facing.x) * 1.2
+		if steep and facing.y < 0.0:
+			# Attacking upward: seen from behind, thrusting up.
+			anim = "back"
+			frame = 0
+			lift = -sin(prog * PI) * 5.0
+		else:
+			anim = "attack"
+			var n := Player.sprite_frames("attack")
+			frame = clampi(int(prog * float(n)), 0, n - 1)
+			if steep:
+				lift = sin(prog * PI) * 3.0
+	elif flash > 0.35:
+		anim = "down"
+		frame = 0
+	elif velocity.length() > 20.0:
+		anim = "back" if back_view else "run"
+		frame = int(fposmod(walk_phase, TAU) / TAU * float(Player.sprite_frames(anim))) % Player.sprite_frames(anim)
+	elif back_view:
+		anim = "back"
+		frame = 0
+	Player.draw_sheet_frame(self, sheet, anim, frame, side, 0.0, tint, Vector2(0.0, 14.0 + lift))
 	draw_hp_bar(-36.0, 30.0)
-	DrawUtil.label(self, Vector2(0.0, -40.0), display_name, 11, Color(0.85, 0.9, 1.0))
+	DrawUtil.label(self, Vector2(0.0, -42.0), display_name, 11, Color(0.85, 0.9, 1.0))

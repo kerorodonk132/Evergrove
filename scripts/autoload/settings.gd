@@ -14,8 +14,21 @@ var sfx_volume := 0.9
 ## Touch buttons: size multiplier and how solid they look.
 var touch_scale := 1.0
 var touch_opacity := 1.0
+## Touch buttons on the left and the joystick on the right.
+var touch_left := false
+## Buttons you moved or resized yourself: action -> [x, y, size], where x
+## and y are shares of the screen (0-1) and size multiplies Button size.
+## "stick" is the joystick's resting place. Empty = the standard layout.
+var touch_layout := {}
 var vibration := true
 var hints := true
+## Accessibility: the screen shakes on big hits; text size (0 normal,
+## 1 large, 2 larger); warnings in a colour-blind-safe amber with stripes.
+var screen_shake := true
+var text_size := 0
+const TEXT_SCALES := [1.0, 1.2, 1.4]
+const TEXT_NAMES := ["Normal", "Large", "Larger"]
+var cb_warnings := false
 var show_fps := false
 ## Windows / Linux: download new versions by itself (installed on restart).
 var auto_update := true
@@ -46,6 +59,12 @@ func load_settings() -> void:
 	touch_scale = clampf(float(cfg.get_value("touch", "scale", touch_scale)), 0.7, 1.5)
 	touch_opacity = clampf(float(cfg.get_value("touch", "opacity", touch_opacity)), 0.4, 2.0)
 	vibration = bool(cfg.get_value("touch", "vibration", vibration))
+	touch_left = bool(cfg.get_value("touch", "left_handed", touch_left))
+	var lay: Variant = cfg.get_value("touch", "layout", {})
+	touch_layout = lay if lay is Dictionary else {}
+	screen_shake = bool(cfg.get_value("access", "screen_shake", screen_shake))
+	text_size = clampi(int(cfg.get_value("access", "text_size", text_size)), 0, TEXT_SCALES.size() - 1)
+	cb_warnings = bool(cfg.get_value("access", "cb_warnings", cb_warnings))
 	hints = bool(cfg.get_value("game", "hints", hints))
 	show_fps = bool(cfg.get_value("game", "show_fps", show_fps))
 	auto_update = bool(cfg.get_value("game", "auto_update", auto_update))
@@ -63,12 +82,27 @@ func save_settings() -> void:
 	cfg.set_value("touch", "scale", touch_scale)
 	cfg.set_value("touch", "opacity", touch_opacity)
 	cfg.set_value("touch", "vibration", vibration)
+	cfg.set_value("touch", "left_handed", touch_left)
+	cfg.set_value("touch", "layout", touch_layout)
+	cfg.set_value("access", "screen_shake", screen_shake)
+	cfg.set_value("access", "text_size", text_size)
+	cfg.set_value("access", "cb_warnings", cb_warnings)
 	cfg.set_value("game", "hints", hints)
 	cfg.set_value("game", "show_fps", show_fps)
 	cfg.set_value("game", "auto_update", auto_update)
 	cfg.set_value("game", "frame_rate", frame_rate)
 	cfg.set_value("game", "language", language)
 	cfg.save(PATH)
+
+
+## How much bigger text is drawn (Settings > Text size).
+func text_mult() -> float:
+	return float(TEXT_SCALES[clampi(text_size, 0, TEXT_SCALES.size() - 1)])
+
+
+## [param px] font size grown by the text size setting.
+func text_px(px: int) -> int:
+	return int(roundf(float(px) * text_mult()))
 
 
 ## Switches to the next language and remembers it.
@@ -98,8 +132,11 @@ func next_frame_rate() -> void:
 
 
 func crash_report_link(trail: String, log_tail: String, exit_info: String = "") -> String:
+	var errors := ErrorLog.summary(2, true)
 	var body := "What were you doing when it closed?\n\n\n**Build %d, %s, %s**\n\nWhy Android closed it:\n```\n%s\n```\n\nLast steps:\n```\n%s\n```\n\nEnd of log:\n```\n%s\n```\n" % [
-		Updater.read_local_build(), OS.get_name(), OS.get_model_name(), exit_info.left(1000) if exit_info != "" else "(not available)", trail.left(2400), log_tail.left(1000)]
+		Updater.read_local_build(), OS.get_name(), OS.get_model_name(), exit_info.left(1000) if exit_info != "" else "(not available)", trail.left(2000), log_tail.left(1000)]
+	if errors != "":
+		body += "\nErrors before (newest first):\n```\n%s\n```\n" % errors.left(800)
 	return FEEDBACK_URL + "?title=" + "Crash report".uri_encode() + "&labels=crash&body=" + body.uri_encode()
 
 

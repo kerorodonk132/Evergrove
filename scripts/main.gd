@@ -30,7 +30,13 @@ var autosave_time := 0.0
 ## Started with command-line arguments (smoke test, benchmark, simulation):
 ## story scenes stay out of the way unless a test asks for them.
 var testing := false
+## Errors: gathered into ErrorLog every couple of seconds; the first new one
+## of a session gets one quiet note.
+var _error_flush := 0.0
+var _told_errors := false
 var story_in_tests := false
+## A test or video that wants the hooded figure's random visits.
+var hooded_in_tests := false
 ## A story scene is playing: the player can't move or open the menu.
 var cutscene := false
 const AUTOSAVE_EVERY := 90.0
@@ -88,10 +94,12 @@ func _ready() -> void:
 	dialog.closed.connect(_on_dialog_closed)
 	menu.resume_pressed.connect(close_menu)
 	menu.title_pressed.connect(_back_to_title)
+	menu.edit_controls_pressed.connect(_edit_controls)
+	touch.editing_done.connect(_on_controls_edited)
 	title.new_game_pressed.connect(_start.bind(false))
 	title.continue_pressed.connect(_start.bind(true))
 	title.about_pressed.connect(show_about)
-	var test_run := OS.get_cmdline_user_args().size() > 0
+	var test_run := OS.get_cmdline_user_args().size() > 0 or Soak.HOURS > 0.0
 	testing = test_run
 	CrashTrail.begin(CrashTrail.device_header(Updater.read_local_build()))
 	OS.add_logger(ErrorCatcher.new())
@@ -110,6 +118,13 @@ func _ready() -> void:
 		title.updater = updater
 		updater.update_found.connect(title.show_update)
 		updater.check()
+	if Soak.HOURS > 0.0:
+		# An Android soak build: the bot plays for hours.
+		var jv := JourneyVideo.new()
+		jv.main = self
+		add_child(jv)
+		jv.soak(Soak.HOURS)
+		return
 	if "--update-selftest" in OS.get_cmdline_user_args():
 		_update_selftest()
 		return
@@ -151,12 +166,32 @@ func _ready() -> void:
 		_looks_shots()
 	elif "--fix-shots" in OS.get_cmdline_user_args():
 		_fix_shots()
+	elif "--bar-shots" in OS.get_cmdline_user_args():
+		_bar_shots()
+	elif "--deep-shots" in OS.get_cmdline_user_args():
+		_deep_shots()
+	elif "--journey-video" in OS.get_cmdline_user_args():
+		_journey_video()
+	elif "--style-test" in OS.get_cmdline_user_args():
+		var sv := JourneyVideo.new()
+		sv.main = self
+		add_child(sv)
+		sv.style_test()
+	elif "--story-preview" in OS.get_cmdline_user_args():
+		var jv := JourneyVideo.new()
+		jv.main = self
+		add_child(jv)
+		jv.preview_story()
 	elif "--banner-sim" in OS.get_cmdline_user_args():
 		_banner_sim()
 
 
 func _process(delta: float) -> void:
-	if on_title:
+	_error_flush += delta
+	if _error_flush >= 2.0:
+		_error_flush = 0.0
+		_flush_errors()
+	if on_title or touch.editing:
 		return
 	_update_tutorial()
 	# Save every 90 s of play, so an Android task kill or crash loses very little.
@@ -300,6 +335,15 @@ func _clear_run_flag() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(RUN_FLAG))
 
 
+## Errors the game ran into and kept going: saved (ErrorLog). The first new
+## one of a session gets one quiet note pointing at Settings > Error log.
+func _flush_errors() -> void:
+	var fresh := ErrorLog.flush()
+	if fresh > 0 and not _told_errors and not on_title and not testing:
+		_told_errors = true
+		Game.toast.emit("The game hit a snag (it kept going). It's noted in Menu > Settings > Error log, if you'd like to send it.", Color(1.0, 0.8, 0.5))
+
+
 ## If the game didn't close normally last time, keep the end of that session's
 ## log so the player can show it (and we can see what went wrong).
 func _check_last_session() -> void:
@@ -424,6 +468,10 @@ func change_map(map_id: String, spawn_id: String) -> void:
 	touch.release_all()
 	Sfx.play("portal")
 	await _fade_to(1.0)
+	# Leaving the floor ends any scene on it.
+	var cine := _find_cinema()
+	if cine != null:
+		cine.skipped = true
 	_clear_world()
 	map = MapBuilder.build(map_id)
 	Sfx.play_music(Sfx.track_for_map(map_id))
@@ -467,12 +515,14 @@ func change_map(map_id: String, spawn_id: String) -> void:
 		Game.toast.emit("Hollow Woods monsters are level 6-7. Bring potions!", Color(0.6, 0.85, 1.0))
 	if map_id == "grove" and Game.level < 5:
 		Game.toast.emit("The King is strong. Level 6 and Brann's help are recommended.", Color(1.0, 0.7, 0.5))
-	await _fade_to(0.0)
+	var opening_now := first_visit and not Game.prologue_seen and _story_on()
+	if not opening_now:
+		await _fade_to(0.0)
 	changing = false
 	CrashTrail.note("map ready: %s, party %s" % [map.map_id if map != null else "?", str(Game.party)])
 	if first_visit:
-		if not Game.prologue_seen and _story_on():
-			_prologue()
+		if opening_now:
+			_cold_open()
 		else:
 			_job_dialog(true)
 	elif map_id == "tower" and map.has_rivals() and _story_on():
@@ -480,6 +530,11 @@ func change_map(map_id: String, spawn_id: String) -> void:
 		if Story.BANNER_BEFORE.has(map.tower_floor) and not Game.story.has(key):
 			Game.story[key] = true
 			_story(Story.BANNER_BEFORE[map.tower_floor])
+	if map_id == "tower" and not first_visit and _story_on() and map.tower_floor < 50:
+		if map.tower_floor >= 15 and map.tower_floor <= 19 and not Game.story.has("trail_15"):
+			_rescue_watch()
+		elif map.tower_floor > 10 and map.tower_floor % 10 != 0 and randf() < SIGHTING_CHANCE:
+			_sighting()
 
 
 func _fade_to(alpha: float) -> void:
@@ -635,7 +690,7 @@ func _story(pages: Array) -> void:
 	for p in pages:
 		var page: Array = p
 		var button := str(page[2]) if page.size() > 2 else "Next"
-		open_dialog(str(page[0]), str(page[1]), [{"text": button}])
+		open_dialog(Story.named(str(page[0])), Story.named(str(page[1])), [{"text": Story.named(button)}])
 		await dialog.closed
 		if on_title:
 			return
@@ -643,7 +698,9 @@ func _story(pages: Array) -> void:
 
 ## The opening scene: the Ashen Banner passes through Tansybrook on its way
 ## to the Nether Tower, and knocks you flat. Shows what you're climbing toward.
-func _prologue() -> void:
+## [param fade_in]: the screen is black (the opening): set the scene first,
+## then fade in, so nothing pops into place.
+func _prologue(fade_in: bool = false) -> void:
 	Game.prologue_seen = true
 	cutscene = true
 	touch.visible = false
@@ -654,6 +711,14 @@ func _prologue() -> void:
 	var marks := [start + Vector2(-190.0, -20.0), start + Vector2(-135.0, -70.0), start + Vector2(-230.0, 45.0), start + Vector2(-280.0, -40.0)]
 	var gate: Vector2 = map.spawns.get("gate", Vector2(60.0, 470.0))
 	var total := Rival.share_total(roles)
+	# Pim and his cart, in the Banner's road.
+	var cart := StoryProps.Cart.new()
+	cart.position = start + Vector2(-82.0, -36.0)
+	map.entities.add_child(cart)
+	var pim := _find_npc("merchant")
+	var pim_home := pim.position if pim != null else Vector2.ZERO
+	if pim != null:
+		pim.position = start + Vector2(-64.0, 24.0)
 	var actors: Array = []
 	for i in roles.size():
 		var r := Rival.new()
@@ -665,20 +730,42 @@ func _prologue() -> void:
 		r.remove_from_group("rival")
 		Game.rivals.erase(r)
 		actors.append(r)
+	if fade_in:
+		await _fade_to(0.0)
+		await _wait(0.6)
 	await _move_actors(actors, marks, 2.6)
 	await _story(Story.PROLOGUE_ARRIVE)
+	if on_title or not is_instance_valid(player):
+		return
+	# Garrick kicks the cart over.
+	Sfx.play("hit")
+	Fx.shake(6.0)
+	cart.tip()
+	await _wait(0.9)
+	await _story(Story.PROLOGUE_CART)
 	# Wren's "spark": you end up flat on your back.
 	if on_title or not is_instance_valid(player):
 		return
 	Sfx.play("magic")
 	Fx.burst(player.global_position + Vector2(0.0, -10.0), Color(1.0, 0.5, 0.2), 70.0, 0.6)
+	# The tower's shield catches part of it...
+	var shield := StoryProps.Shield.new()
+	shield.position = player.position
+	map.entities.add_child(shield)
 	Fx.shake(14.0)
 	await _wait(0.25)
+	# ...but not all of it.
 	Sfx.play("down")
-	player.rotation = PI * 0.5
+	_fall(player, true)
 	Game.hp = 1.0
 	Game.changed.emit()
-	await _wait(1.0)
+	await _wait(0.6)
+	# For a moment the tower's violet light flickers around you.
+	var glow := StoryProps.Glow.new()
+	glow.position = player.position
+	map.entities.add_child(glow)
+	Sfx.play("portal")
+	await _wait(StoryProps.Glow.LIFE)
 	await _story(Story.PROLOGUE_KNOCKED)
 	if on_title or not is_instance_valid(player):
 		return
@@ -691,8 +778,12 @@ func _prologue() -> void:
 	for a in actors:
 		if is_instance_valid(a):
 			(a as Node).queue_free()
-	player.rotation = 0.0
+	await _fall(player, false, 0.45)
 	await _story(Story.PROLOGUE_MIRA)
+	if is_instance_valid(cart):
+		cart.queue_free()
+	if pim != null and is_instance_valid(pim):
+		pim.position = pim_home
 	if on_title or not is_instance_valid(player):
 		return
 	Game.hp = float(Game.derived()["max_hp"])
@@ -704,11 +795,45 @@ func _prologue() -> void:
 	_job_dialog(true)
 
 
+## Story actors walk to their marks: legs moving, facing the way they go
+## (their own processing is off during a scene, so it's done here).
 func _move_actors(actors: Array, to: Array, seconds: float) -> void:
 	var tw := create_tween().set_parallel(true)
 	for i in actors.size():
-		if is_instance_valid(actors[i]):
-			tw.tween_property(actors[i], "position", to[i], seconds).set_trans(Tween.TRANS_SINE)
+		if not is_instance_valid(actors[i]):
+			continue
+		tw.tween_property(actors[i], "position", to[i], seconds).set_trans(Tween.TRANS_SINE)
+		var r := actors[i] as Rival
+		if r != null:
+			var dir: Vector2 = to[i] - r.position
+			r.velocity = dir.normalized() * 100.0
+			if absf(dir.x) > 1.0:
+				r.face = Vector2(signf(dir.x), 0.0)
+	tw.tween_method(_step_actors.bind(actors), 0.0, seconds * 10.0, seconds).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	for a in actors:
+		var r := a as Rival
+		if r != null and is_instance_valid(r):
+			r.velocity = Vector2.ZERO
+			r.queue_redraw()
+
+
+func _step_actors(phase: float, actors: Array) -> void:
+	for a in actors:
+		var r := a as Rival
+		if r != null and is_instance_valid(r):
+			r.walk_phase = phase
+			r.queue_redraw()
+
+
+## Falling over (knocked a little back) or getting up, rather than snapping.
+func _fall(who: Node2D, down: bool, secs: float = 0.22) -> void:
+	if who == null or not is_instance_valid(who):
+		return
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(who, "rotation", PI * 0.5 if down else 0.0, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if down:
+		tw.tween_property(who, "position", who.position + Vector2(18.0, 0.0), secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await tw.finished
 
 
@@ -723,7 +848,312 @@ func on_banner_beaten(f: int) -> void:
 	await get_tree().create_timer(2.0, false).timeout
 	if on_title or map == null or not map.is_tower:
 		return
-	_story(Story.BANNER_AFTER[f])
+	await _story(Story.BANNER_AFTER[f])
+	if Story.TRAIL.has(f) and not on_title:
+		await _wait(0.5)
+		await _hooded_scene(f)
+
+
+# ---------------------------------------------------------------- the opening
+
+## True from New Game until the Ashen Banner scene is over (for the bots).
+var opening := false
+## Where the opening wants you to walk (Mira's lantern); ZERO otherwise.
+var opening_walk_target := Vector2.ZERO
+
+
+## The very start: night on the tower road. A voice in the dark, then you
+## wake with no memory while a hooded shape watches; you walk to Mira's
+## lantern and choose a name. Then "One season later..." and the Ashen
+## Banner (_prologue).
+func _cold_open() -> void:
+	opening = true
+	cutscene = true
+	hud.visible = false
+	touch.release_all()
+	touch.visible = false
+	fade.color.a = 1.0
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	var words := _black_caption(Story.COLD_OPEN_VOICE)
+	await _wait(2.6)
+	if on_title or not is_instance_valid(player):
+		opening = false
+		return
+	# The tower road at night: dark, with Mira's lantern in the distance.
+	var night := CanvasModulate.new()
+	night.color = Color(0.2, 0.23, 0.42)
+	map.add_child(night)
+	var wake := Vector2(110.0, 470.0)
+	player.position = wake
+	player.rotation = PI * 0.5
+	player.camera.reset_smoothing()
+	var own := PointLight2D.new()
+	own.texture = StoryProps.glow_texture()
+	own.texture_scale = 1.3
+	own.color = Color(0.62, 0.64, 1.0)
+	own.energy = 0.5
+	player.add_child(own)
+	var lamp := Vector2(470.0, 470.0)
+	var mira := _find_npc("elder")
+	var mira_home := mira.position if mira != null else Vector2.ZERO
+	if mira != null:
+		mira.position = lamp
+	# The town is asleep: nobody else about.
+	var asleep: Array = []
+	for n in map.entities.get_children():
+		var ci := n as CanvasItem
+		if ci == null or n == player or n == mira or not ci.visible:
+			continue
+		asleep.append([n, n.process_mode])
+		ci.visible = false
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+	var lantern := StoryProps.Lantern.new()
+	lantern.position = lamp + Vector2(15.0, -6.0)
+	map.entities.add_child(lantern)
+	var hood := HoodedWatcher.new()
+	hood.line = ""
+	hood.stay = 60.0
+	hood.position = wake + Vector2(-64.0, -46.0)
+	map.entities.add_child(hood)
+	_drop_caption(words)
+	await _fade_to(0.0)
+	await _wait(1.2)
+	await _fall(player, false, 0.6)
+	await _wait(0.4)
+	# You walk to the light; behind you, the hooded shape is gone.
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	cutscene = false
+	touch.visible = Game.use_touch and not Game.pad_active
+	var hint := _hint_caption("Walk towards the light.")
+	opening_walk_target = lamp + Vector2(-44.0, 0.0)
+	var t := 0.0
+	while t < 45.0:
+		await get_tree().physics_frame
+		if on_title or not is_instance_valid(player):
+			opening = false
+			opening_walk_target = Vector2.ZERO
+			return
+		var dt := get_physics_process_delta_time()
+		t += dt
+		# Tests with no one at the controls: walk over by itself.
+		if testing and t > 1.5:
+			Game.touch_move = (lamp - player.global_position).normalized()
+		if is_instance_valid(hood) and player.global_position.distance_to(wake) > 150.0:
+			hood.vanish()
+		if player.global_position.distance_to(lamp) < 84.0:
+			break
+	opening_walk_target = Vector2.ZERO
+	if testing:
+		Game.touch_move = Vector2.ZERO
+	_drop_caption(hint)
+	if is_instance_valid(hood):
+		hood.vanish()
+	cutscene = true
+	hud.visible = false
+	touch.release_all()
+	touch.visible = false
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	await _story(Story.COLD_OPEN_MIRA)
+	if on_title:
+		opening = false
+		return
+	get_tree().paused = true
+	Game.hero_name = await dialog.ask("Elder Mira", Story.NAME_ASK, "Your name", "That's my name", "Ash")
+	CrashTrail.note("name chosen")
+	await _story(Story.COLD_OPEN_NAMED)
+	if on_title or not is_instance_valid(player):
+		opening = false
+		return
+	# One season later: a sunny day in Tansybrook.
+	await _fade_to(1.0)
+	night.queue_free()
+	lantern.queue_free()
+	own.queue_free()
+	if mira != null and is_instance_valid(mira):
+		mira.position = mira_home
+	for a in asleep:
+		var pair: Array = a
+		var node := pair[0] as Node
+		if is_instance_valid(node):
+			(node as CanvasItem).visible = true
+			node.process_mode = pair[1]
+	player.position = map.get_spawn("start")
+	player.camera.reset_smoothing()
+	words = _black_caption(Story.SEASON_LATER)
+	await _wait(2.6)
+	_drop_caption(words)
+	hud.visible = true
+	await _prologue(true)
+	opening = false
+
+
+## Words in the middle of the (black) screen.
+func _black_caption(text: String) -> Label:
+	var l := Ui.label(text, 28, Color(0.86, 0.86, 0.96))
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.modulate.a = 0.0
+	fade.add_child(l)
+	create_tween().tween_property(l, "modulate:a", 1.0, 0.9)
+	return l
+
+
+## A short line low on the screen (the opening's "walk to the light").
+func _hint_caption(text: String) -> Label:
+	var l := Ui.label(text, 22, Color(1.0, 0.88, 0.62))
+	l.anchor_top = 1.0
+	l.anchor_bottom = 1.0
+	l.anchor_right = 1.0
+	l.offset_top = -170.0
+	l.offset_bottom = -130.0
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.modulate.a = 0.0
+	ui_layer.add_child(l)
+	create_tween().tween_property(l, "modulate:a", 1.0, 0.6)
+	return l
+
+
+func _drop_caption(l: Label) -> void:
+	if l == null or not is_instance_valid(l):
+		return
+	var tw := create_tween()
+	tw.tween_property(l, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(l.queue_free)
+
+
+# ---------------------------------------------------------------- the hooded trail
+
+## On floors 11-49 (not the Banner's or 15): the chance he's standing in the
+## distance when you arrive. He fades away if you walk towards him.
+const SIGHTING_CHANCE := 0.12
+
+
+## Floors 10 and 40, after the Banner (Story.TRAIL): black bars, the camera
+## turns to him at the far side of the room, a few words, and he's gone.
+## Once per save; a tap skips it.
+func _hooded_scene(f: int) -> void:
+	var key := "trail_%d" % f
+	if not _story_on() or Game.story.has(key) or not Story.TRAIL.has(f):
+		return
+	if on_title or map == null or not map.is_tower or not is_instance_valid(player):
+		return
+	Game.story[key] = true
+	var w := HoodedWatcher.new()
+	w.line = ""
+	w.stay = 60.0
+	w.position = _far_spot(270.0)
+	if not Fx.add_entity(w):
+		return
+	CrashTrail.note("hooded scene %d" % f)
+	cutscene = true
+	hud.visible = false
+	touch.release_all()
+	touch.visible = false
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	var lines: Array = (Story.TRAIL[f] as Array).duplicate(true)
+	if f == 40:
+		lines.append(["???", Story.habit_line()])
+	await _wait(0.7)
+	var c := Cinema.new()
+	add_child(c)
+	await c.run(player, w.global_position, lines)
+	if is_instance_valid(w):
+		w.vanish()
+	if is_instance_valid(player):
+		player.process_mode = Node.PROCESS_MODE_INHERIT
+	cutscene = false
+	hud.visible = true
+	touch.visible = Game.use_touch and not Game.pad_active and not get_tree().paused
+	Game.save_game()
+
+
+## Floor 15 (or the next floors up to 19, until it happens): the first time
+## a monster gets close to you, he cuts it down from behind; the fight holds
+## still while he speaks, then he's gone.
+func _rescue_watch() -> void:
+	if Game.story.has("trail_15"):
+		return
+	CrashTrail.note("rescue watch on floor %d" % map.tower_floor)
+	if testing:
+		print("JOURNEY rescue watch starts on floor %d" % map.tower_floor)
+	var here := map
+	var t := 0.0
+	while t < 240.0:
+		await get_tree().create_timer(0.2, false).timeout
+		t += 0.2
+		if on_title or map != here or not is_instance_valid(player) or here.cleared:
+			return
+		if cutscene or dialog.is_open or menu.is_open:
+			continue
+		# A monster about to reach you.
+		for n in get_tree().get_nodes_in_group("enemies"):
+			var m := n as Monster
+			if m == null or m.is_dead:
+				continue
+			if m.global_position.distance_to(player.global_position) < 140.0:
+				await _hooded_rescue(m)
+				return
+
+
+func _hooded_rescue(m: Monster) -> void:
+	Game.story["trail_15"] = true
+	CrashTrail.note("hooded rescue")
+	var dir := (m.global_position - player.global_position).normalized()
+	var w := HoodedWatcher.new()
+	w.line = ""
+	w.stay = 60.0
+	w.position = m.global_position + dir * 36.0
+	if not Fx.add_entity(w):
+		return
+	Fx.slowmo(0.8)
+	await get_tree().create_timer(0.35, false).timeout
+	if is_instance_valid(m) and not m.is_dead:
+		Fx.burst(m.global_position, Color(0.62, 0.42, 1.0), 46.0, 0.4)
+		Sfx.play("magic")
+		m.hp = 0.0
+		m.die()
+	await get_tree().create_timer(0.4, false).timeout
+	if on_title or not is_instance_valid(w) or not is_instance_valid(player):
+		return
+	# The fight holds still while he speaks.
+	get_tree().paused = true
+	touch.release_all()
+	touch.visible = false
+	hud.visible = false
+	var c := Cinema.new()
+	add_child(c)
+	await c.run(player, w.global_position, Story.TRAIL[15])
+	if is_instance_valid(w):
+		w.vanish()
+	hud.visible = true
+	if not dialog.is_open and not menu.is_open:
+		get_tree().paused = false
+	touch.visible = Game.use_touch and not Game.pad_active and not get_tree().paused
+
+
+## A silent sighting: he stands in the distance, and fades if you come close.
+func _sighting() -> void:
+	await get_tree().create_timer(1.5, false).timeout
+	if on_title or map == null or not map.is_tower or not is_instance_valid(player) or cutscene:
+		return
+	var w := HoodedWatcher.new()
+	w.line = ""
+	w.stay = 7.0
+	w.vanish_near = 210.0
+	w.position = _far_spot(330.0)
+	Fx.add_entity(w)
+
+
+## A spot about [param dist] away from you, towards the middle of the room.
+func _far_spot(dist: float) -> Vector2:
+	var p: Vector2 = player.global_position
+	var b: Rect2 = map.bounds.grow(-70.0)
+	var dir := b.get_center() - p
+	if dir.length() < 40.0:
+		dir = Vector2.RIGHT
+	var spot := p + dir.normalized() * dist
+	return Vector2(clampf(spot.x, b.position.x, b.end.x), clampf(spot.y, b.position.y, b.end.y))
 
 
 ## Floor 50, the first time you clear it: Corvin's farewell, then a hooded
@@ -744,18 +1174,31 @@ func floor_50_story() -> void:
 	await _story(Story.FINALE)
 	if on_title:
 		return
+	var hood := HoodedWatcher.new()
+	hood.line = ""
+	hood.stay = 120.0
+	# Beside the talk window, and fading in while it holds the game still.
+	hood.process_mode = Node.PROCESS_MODE_ALWAYS
+	hood.position = player.global_position + Vector2(260.0, 40.0)
+	Fx.add_entity(hood)
 	await _story(Story.HOODED)
 	if on_title or not is_instance_valid(player):
 		return
-	# The strike: you fall, and wake up in town.
+	# The strike: he's at your side in a blink, you fall, and wake in town.
+	if is_instance_valid(hood):
+		Fx.burst(hood.global_position, Color(0.3, 0.26, 0.4), 40.0, 0.3)
+		hood.position = player.global_position + Vector2(26.0, -4.0)
 	cutscene = true
 	Sfx.play("magic")
 	Fx.burst(player.global_position + Vector2(0.0, -10.0), Color(0.55, 0.3, 0.8), 80.0, 0.7)
 	Fx.shake(16.0)
 	Sfx.play("down")
-	player.rotation = PI * 0.5
 	player.process_mode = Node.PROCESS_MODE_DISABLED
-	await _wait(1.4)
+	_fall(player, true)
+	await _wait(0.9)
+	if is_instance_valid(hood):
+		hood.vanish()
+	await _wait(0.5)
 	if on_title:
 		return
 	var d := Game.derived()
@@ -946,6 +1389,18 @@ func open_menu() -> void:
 	menu.open()
 
 
+## Settings > "Move & resize buttons": the menu steps aside (the game stays
+## paused) for the touch layout editor; Done comes back to Settings.
+func _edit_controls() -> void:
+	menu.close()
+	touch.start_editing()
+
+
+func _on_controls_edited() -> void:
+	touch.visible = false
+	open_menu()
+
+
 func close_menu() -> void:
 	menu.close()
 	_ui_closed_frame = Engine.get_physics_frames()
@@ -973,6 +1428,9 @@ func _update_quest() -> void:
 	if map != null and is_instance_valid(map) and map.is_tower:
 		if map.cleared and map.tower_floor >= GameMap.top_floor():
 			hud.quest_text = "Floor %d cleared! You're at the top: take the exit back to town." % map.tower_floor
+		elif map.cleared and map.routes_waiting and HoodedFigure.present():
+			var left := int(ceilf(HoodedFigure.active.time_left()))
+			hud.quest_text = "Floor %d cleared. The hooded figure bars the way up: drive him off, or he leaves in %d:%02d. The exit is open." % [map.tower_floor, left / 60, left % 60]
 		elif map.cleared:
 			hud.quest_text = "Floor %d cleared! Pick a portal: next floor or jump ahead." % map.tower_floor
 		else:
@@ -1175,6 +1633,8 @@ func _talk_elder(npc: Npc) -> void:
 		open_dialog("Elder Mira", "You did it! The King Mochi is napping again and our gardens are safe.\n\nTake this: 200 gold and 3 Red Potions. Tansybrook is proud of you.", [{"text": "Thank you!"}])
 		return
 	if Game.quest_done:
+		if await _play_slip("elder"):
+			return
 		open_dialog("Elder Mira", Story.mira_line(), [{"text": "Bye"}])
 		return
 	var body := "Welcome, young %s. The King Mochi has woken in the Grove east of Mochi Meadow, and his children are squashing our gardens.\n\nGrow strong in the Meadow, then defeat the King. Level 6 is wise, and Brann by the fountain is looking for work. Guild Master Lio can teach you other jobs.\n\nBeat the King, and Vex will let you into the Nether Tower, after the Ashen Banner." % Game.job_name()
@@ -1189,11 +1649,28 @@ func _explain_cards() -> void:
 	open_dialog("Elder Mira", "Every monster you defeat leaves a fragment of its card. Collect 20 and craft the card in your menu (Album tab).\n\nInsert a card into your weapon or armor in the Bag tab: tap the card, then Insert. Try the Fire Mochi Card: it makes your sword Fire, and Fire beats Earth monsters like the King!", [{"text": "Got it"}])
 
 
+## A memory slipping (Story.SLIPS), if one is due with [param who]. True if
+## one played.
+func _play_slip(who: String) -> bool:
+	if not _story_on():
+		return false
+	var slip := Story.slip_for(who)
+	if slip.is_empty():
+		return false
+	Game.story["slip_%d" % int(slip[0])] = true
+	await _story(slip[1])
+	Game.save_game()
+	return true
+
+
 func _explain_combat() -> void:
 	open_dialog("Elder Mira", "Watch the ground. Red circles and lines show where an attack will land. Roll through them: while rolling, nothing can touch you.\n\nSpend your stat points in the menu. STR hits harder, VIT keeps you standing, AGI makes you quick.", [{"text": "Got it"}])
 
 
 func _talk_merchant() -> void:
+	await _play_slip("merchant")
+	if dialog.is_open:
+		return
 	var goo := Game.item_count("mochi_goo")
 	var options: Array = []
 	options.append({"text": "Buy Red Potion (25 g)", "action": _buy.bind("red_potion", 1, 25), "disabled": Game.gold < 25})
@@ -1954,6 +2431,19 @@ func _hooded_video() -> void:
 	], cap)
 
 
+## Records the whole game in chapters (see JourneyVideo and
+## .github/workflows/journey-video.yml): "--journey-video chapter=<0-5>".
+func _journey_video() -> void:
+	var ch := 0
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("chapter="):
+			ch = int(str(a).substr(8))
+	var jv := JourneyVideo.new()
+	jv.main = self
+	add_child(jv)
+	jv.run(ch)
+
+
 ## Records the town (see .github/workflows/town-tour.yml): the whole map from
 ## above, then a walk past every place in GameMap.tour at normal zoom.
 func _town_tour() -> void:
@@ -2623,8 +3113,35 @@ func _smoke_hooded() -> void:
 	h2.receive_hit(h2.max_hp * 0.04 / (1.4 * maxf(0.01, 1.0 - h2.gear_cut)), "neutral", 1.0, Vector2.ZERO)
 	await get_tree().physics_frame
 	print("SMOKE: hooded driven off ", not is_instance_valid(h2) or h2.is_dead, " xp gained ", Game.xp != xp0 or Game.level != lvl0, " driven ", Game.hooded.get("driven"), " achievement ", Game.has_achievement("not_yet"))
+	# He bars the way up: clearing the floor while he's here opens only the
+	# exit, and the next-floor portals open once he's gone (here: his time
+	# runs out, 2.5 minutes after he appeared).
 	_smoke_clear_enemies()
 	await get_tree().physics_frame
+	var h3 := map.spawn_hooded()
+	h3.global_position = at + Vector2(0.0, -420.0)
+	await get_tree().physics_frame
+	var clock_ok := absf(h3.time_left() - HoodedFigure.STAY_TIME) < 2.0
+	map.alive = 1
+	map.cleared = false
+	map._on_tower_monster_died(null)
+	await get_tree().physics_frame
+	var shut := map.cleared and map.routes_waiting and _smoke_route_portals() == 0
+	h3._time_up()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	print("SMOKE: hooded bars the way up ", shut, " clock ", clock_ok, " gone ", HoodedFigure.active == null, " way up open ", not map.routes_waiting and _smoke_route_portals() > 0, " timed out ", Game.hooded.get("timed_out"))
+	_smoke_clear_enemies()
+	await get_tree().physics_frame
+
+
+func _smoke_route_portals() -> int:
+	var n := 0
+	for c in map.ground_fx.get_children():
+		var p := c as Portal
+		if p != null and p.target_map == "tower_goto":
+			n += 1
+	return n
 
 
 ## Phone stability helpers: the frame-rate setting cycles 60 -> 30 -> max and
@@ -2645,6 +3162,20 @@ func _smoke_stability() -> void:
 	push_warning("smoke check warning")
 	var direct := ErrorCatcher.new()
 	direct._log_error("f", "res://smoke.gd", 1, "", "smoke check direct", false, Logger.ERROR_TYPE_SCRIPT, [])
+	# The error log: kept with its call chain, repeats counted, shown in Settings.
+	var entries0 := ErrorLog.entries.size()
+	direct._log_error("g", "res://smoke.gd", 2, "", "smoke check logged", false, Logger.ERROR_TYPE_SCRIPT, Engine.capture_script_backtraces())
+	direct._log_error("g", "res://smoke.gd", 2, "", "smoke check logged", false, Logger.ERROR_TYPE_SCRIPT, Engine.capture_script_backtraces())
+	ErrorLog.flush()
+	var newest: Dictionary = ErrorLog.entries[ErrorLog.entries.size() - 1] if not ErrorLog.entries.is_empty() else {}
+	var stack_ok := (newest.get("stack", []) as Array).size() > 0 and str((newest.get("stack", []) as Array)[0]).contains("main.gd")
+	open_menu()
+	menu._set_tab("settings")
+	menu._show_errors()
+	await _wait(0.1)
+	var shown := dialog.is_open and dialog.body_lbl.text.contains("smoke check logged")
+	dialog.close()
+	print("SMOKE: error log kept %s, call chain %s, repeats counted %s, shown %s, link %s" % [ErrorLog.entries.size() > entries0, stack_ok, int(newest.get("count", 0)) == 2, shown, ErrorLog.report_link().contains("smoke%20check%20logged")])
 	Sfx.play_music("town")
 	Sfx._music.finished.emit()
 	var trail := FileAccess.get_file_as_string(CrashTrail.PATH)
@@ -2759,6 +3290,278 @@ func _smoke_hazards() -> void:
 	map.cleared = false
 
 
+## Floors 51-200: every biome's hazards are there, and each one runs
+## through all its phases (sped up) without errors, hurting and pushing.
+func _smoke_deep_hazards() -> void:
+	Game.demo = false
+	Game.level = 200
+	# Hazards hurt by a share of max HP: don't let a pile-up end the test.
+	Player.film_no_death = true
+	var report: Array = []
+	var looks_seen := {}
+	var hurt_any := false
+	var pushed := false
+	for f in range(55, 200, 10):
+		while changing:
+			await _wait(0.1)
+		_set_tower_floor(f)
+		await change_map("tower", "start")
+		dialog.close()
+		if map.map_id != "tower":
+			report.append("%d: not a tower floor (%s)" % [f, map.map_id])
+			continue
+		var kinds := {}
+		for n in get_tree().get_nodes_in_group(Hazard.GROUP):
+			var h := n as Hazard
+			var k := h.kind + ("/" + h.look if h.look != "" else "")
+			kinds[k] = int(kinds.get(k, 0)) + 1
+			looks_seen[k] = true
+		var barrels := get_tree().get_nodes_in_group("breakables").size()
+		if barrels > 0:
+			kinds["barrels"] = barrels
+		report.append("%d %s %s" % [f, str(map.biome.get("name", "?")), str(kinds)])
+		# Run them fast: every fifth of a second, skip each one's wait.
+		var hp0: float = player.max_hp
+		for i in 6:
+			if changing or map.map_id != "tower":
+				break
+			# Stay in the middle (a shove mustn't carry you into a portal).
+			player.global_position = Vector2(650.0, 600.0)
+			for n in get_tree().get_nodes_in_group(Hazard.GROUP):
+				var h := n as Hazard
+				h.t = h.wait
+				# Put yourself in a few of them.
+				if i == 3 and (h.kind == "spikes" or h.kind == "geyser" or h.kind == "saw"):
+					player.global_position = h.global_position + (h._blade() if h.kind == "saw" else Vector2.ZERO)
+			if player.knock_velocity.length() > 60.0:
+				pushed = true
+			await _wait(0.2)
+			if player.hp < hp0:
+				hurt_any = true
+			player.hp = player.max_hp
+			player.invuln = 0.0
+	for r in report:
+		print("SMOKE: deep hazards ", r)
+	print("SMOKE: deep hazards %d kinds, hurt you %s, pushed you %s" % [looks_seen.size(), hurt_any, pushed])
+	Player.film_no_death = false
+	# Back on a demo floor before the demo rules return (floor 195 in the
+	# demo would end it).
+	while changing:
+		await _wait(0.1)
+	_set_tower_floor(48)
+	await change_map("tower", "start")
+	dialog.close()
+	Game.demo = not Edition.FULL
+
+
+## Accessibility: screen shake off, bigger text, colour-blind-safe warnings,
+## and the touch layout (left-handed, moved and resized buttons).
+## The new opening's pieces and the hooded figure's trail in the tower.
+func _smoke_trail() -> void:
+	var was := story_in_tests
+	story_in_tests = true
+	get_tree().paused = false
+	var name_ok := Story.named("Hi %s!") == "Hi %s!" % Game.hero()
+	var journal_was: Dictionary = Game.journal.duplicate(true)
+	Game.journal = {"fight": 420.0, "actions": 120.0, "rolls": 66.0}
+	var habit_ok := Story.habit_line() == str(Story.HABITS["rolls"])
+	Game.journal = {}
+	var habit_none := Story.habit_line() == Story.HABIT_NONE
+	Game.journal = journal_was
+	# Typing a name, and leaving it empty.
+	_smoke_ask()
+	await _wait(0.2)
+	dialog.entry.text = "Tess"
+	dialog.close()
+	await _wait(0.1)
+	var ask_ok := _smoke_name == "Tess"
+	_smoke_ask()
+	await _wait(0.2)
+	dialog.close()
+	await _wait(0.1)
+	var fallback_ok := _smoke_name == "Ash" and not dialog.entry.visible
+	get_tree().paused = false
+	_set_tower_floor(12)
+	await change_map("tower", "start")
+	player.invuln = 9999.0
+	# A few steps in, clear of the exit portal.
+	player.global_position = player.global_position.move_toward(map.bounds.get_center(), 150.0)
+	var here := map
+	# The opening's props, night and captions.
+	var at: Vector2 = player.global_position
+	var cart := StoryProps.Cart.new()
+	cart.position = at + Vector2(70.0, 0.0)
+	map.entities.add_child(cart)
+	cart.tip()
+	var lantern := StoryProps.Lantern.new()
+	lantern.position = at + Vector2(-70.0, 0.0)
+	map.entities.add_child(lantern)
+	var glow := StoryProps.Glow.new()
+	glow.position = at
+	map.entities.add_child(glow)
+	var night := CanvasModulate.new()
+	night.color = Color(0.28, 0.32, 0.56)
+	map.add_child(night)
+	var cap := _black_caption(Story.COLD_OPEN_VOICE)
+	await _wait(0.6)
+	_drop_caption(cap)
+	for n in [cart, lantern, night]:
+		if is_instance_valid(n):
+			(n as Node).queue_free()
+	await _wait(1.4)
+	var props_ok := not is_instance_valid(glow) and not is_instance_valid(cap)
+	# Floor 10's scene, skipped with a tap.
+	Game.story.erase("trail_10")
+	_hooded_scene(10)
+	await _wait(0.95)
+	var cine := _find_cinema()
+	var shown := cutscene and cine != null
+	if cine != null:
+		cine.skipped = true
+	var t := 0.0
+	while cutscene and t < 6.0:
+		await _wait(0.1)
+		t += 0.1
+	var scene_ok := shown and not cutscene and Game.story.has("trail_10") and player.process_mode == Node.PROCESS_MODE_INHERIT and _find_cinema() == null and hud.visible
+	# Floor 15's rescue: the nearest monster is cut down.
+	var rescue_ok := true
+	var target: Monster = null
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var m := n as Monster
+		if m != null and not m.is_dead:
+			target = m
+			break
+	if target != null:
+		Game.story.erase("trail_15")
+		target.global_position = player.global_position + Vector2(50.0, 0.0)
+		await _hooded_rescue(target)
+		rescue_ok = (not is_instance_valid(target) or target.is_dead) and Game.story.has("trail_15") and _find_cinema() == null
+	# Memory slips: which one is due, by life and by who you talk to.
+	var reb_was := Game.rebirths
+	var story_was: Dictionary = Game.story.duplicate(true)
+	for k in ["slip_2", "slip_10", "slip_25"]:
+		Game.story.erase(k)
+	Game.rebirths = 0
+	var none_yet := Story.slip_for("elder").is_empty() and Story.slip_for("merchant").is_empty()
+	Game.rebirths = 1
+	var s2 := Story.slip_for("elder")
+	var pim_early := Story.slip_for("merchant").is_empty()
+	Game.rebirths = 29
+	var first_owed := not s2.is_empty() and int(Story.slip_for("elder")[0]) == 2
+	Game.story["slip_2"] = true
+	var s25 := Story.slip_for("elder")
+	var s10 := Story.slip_for("merchant")
+	var slips_ok := none_yet and not s2.is_empty() and int(s2[0]) == 2 and pim_early and first_owed and not s25.is_empty() and int(s25[0]) == 25 and not s10.is_empty() and int(s10[0]) == 10
+	Game.rebirths = reb_was
+	Game.story = story_was
+	var shield := StoryProps.Shield.new()
+	shield.position = player.global_position
+	map.entities.add_child(shield)
+	await _wait(StoryProps.Shield.LIFE + 0.3)
+	var shield_ok := not is_instance_valid(shield)
+	print("SMOKE: story slips %s, shield %s" % [slips_ok, shield_ok])
+	# Every class's sheet and the companions' load, and are drawn standing,
+	# attacking and rolling.
+	player.invuln = 9999.0
+	player.sp = 999.0
+	var sheet_ok := true
+	for sheet_job in ["swordsman", "mage", "archer", "acolyte", "thief"]:
+		sheet_ok = sheet_ok and Player.sprite_sheet(str(sheet_job)) != null
+	for sheet_comp in ["brann", "sena", "kit"]:
+		sheet_ok = sheet_ok and Player.companion_sheet(str(sheet_comp)) != null
+	for sheet_role in ["swordsman", "mage", "priest", "assassin", "paladin", "leader"]:
+		sheet_ok = sheet_ok and Rival.banner_sheet(str(sheet_role)) != null
+	player.attack_cd = 0.0
+	player._basic_attack()
+	await _wait(0.3)
+	player._try_roll(Vector2.LEFT)
+	await _wait(0.6)
+	player.queue_redraw()
+	# Monsters from their pictures, King Mochi with his crown.
+	var parade: Array = []
+	for k in ["mochi", "buzzbee", "hopkin", "skelly_pup", "king_mochi"]:
+		var sm := _smoke_spawn(str(k), player.global_position + Vector2(120.0 + 40.0 * float(parade.size()), 0.0))
+		sm.on_show = true
+		parade.append(sm)
+	await _wait(0.4)
+	var mon_ok := true
+	for sm in parade:
+		var smm: Monster = sm
+		mon_ok = mon_ok and is_instance_valid(smm) and smm.SPRITE_REGIONS.has(smm.kind)
+		smm.queue_free()
+	await _wait(0.2)
+	# Objects from their pictures: a few props and an explosive barrel, drawn.
+	var objs: Array = []
+	for k in ["tree", "crates", "barrel", "mushroom", "pillar"]:
+		objs.append(map.add_prop(str(k), player.global_position + Vector2(-150.0 - 50.0 * float(objs.size()), 60.0)))
+	var sb := Barrel.new()
+	sb.setup_barrel(player.global_position + Vector2(-160.0, -80.0))
+	map.entities.add_child(sb)
+	objs.append(sb)
+	await _wait(0.3)
+	var objs_ok := PropSprites.has("barrel_explosive") and PropSprites.has("house_red") and PropSprites.has("house_blue") and PropSprites.has("fountain_base") and PropSprites.has("forge") and PropSprites.has("guildhall") and PropSprites.has("kitchen") and PropSprites.has("rack") and PropSprites.has("board") and PropSprites.has("anvil") and PropSprites.has("statue") and PropSprites.has("dummy") and ResourceLoader.exists("res://assets/sprites/town_ground.png") and ResourceLoader.exists("res://assets/sprites/folk.png") and TowerSprites.texture() != null and TowerSprites.REGIONS.size() >= 220 and TrapSprites.texture() != null and load("res://assets/sprites/tiles/the_summit_plaza.png") != null and load("res://assets/sprites/tiles/pool_bog.png") != null and HoodedFigure.sheet() != null and load("res://assets/sprites/tiles/meadow_ground.png") != null and load("res://assets/sprites/tiles/hollow_plaza.png") != null and FolkSprites.has("cat_sleep") and FolkSprites.has("keeper") and PropSprites.has(str(PropSprites.FOR_KIND["tree"]))
+	for o in objs:
+		if is_instance_valid(o):
+			(o as Node).queue_free()
+	print("SMOKE: hero drawn, sprite sheet %s, monster sprites %s, objects %s" % [sheet_ok, mon_ok, objs_ok])
+	if map != here:
+		print("SMOKE: story trail left floor 12 early, map ", map.map_id if map != null else "?")
+	print("SMOKE: story name %s, ask %s, fallback %s, habit %s/%s, props %s, scene %s, rescue %s" % [name_ok, ask_ok, fallback_ok, habit_ok, habit_none, props_ok, scene_ok, rescue_ok])
+	story_in_tests = was
+
+
+var _smoke_name := ""
+
+
+func _smoke_ask() -> void:
+	_smoke_name = await dialog.ask("Elder Mira", Story.NAME_ASK, "Your name", "That's my name", "Ash")
+
+
+func _find_cinema() -> Cinema:
+	for c in get_children():
+		if c is Cinema and not (c as Node).is_queued_for_deletion():
+			return c as Cinema
+	return null
+
+
+func _smoke_access() -> void:
+	Settings.screen_shake = false
+	Fx.shake_strength = 0.0
+	Fx.shake(6.0)
+	var no_shake := Fx.shake_strength == 0.0
+	Settings.screen_shake = true
+	Settings.text_size = 2
+	var big := Ui.label("Test", 20)
+	var big_px := big.get_theme_font_size("font_size")
+	big.free()
+	Settings.text_size = 0
+	Settings.cb_warnings = true
+	var amber := Hazard.warn_color(Color(1.0, 0.2, 0.2, 0.5)).is_equal_approx(Color(Hazard.CB_WARN.r, Hazard.CB_WARN.g, Hazard.CB_WARN.b, 0.5))
+	await _wait(0.2)
+	Settings.cb_warnings = false
+	var plain := Hazard.warn_color(Color(1.0, 0.2, 0.2, 0.5)).is_equal_approx(Color(1.0, 0.2, 0.2, 0.5))
+	var atk0: Vector2 = touch._item_center("attack")
+	Settings.touch_left = true
+	var atk_left: Vector2 = touch._item_center("attack")
+	var mirrored := absf(atk_left.x - (touch.size.x - atk0.x)) < 1.0 and touch._stick_home().x > touch.size.x * 0.5
+	Settings.touch_left = false
+	touch.start_editing()
+	var paused_ok := touch.process_mode == Node.PROCESS_MODE_ALWAYS
+	touch.place("attack", Vector2(300.0, 300.0))
+	touch.selected = "attack"
+	touch._resize(0.3)
+	var moved: Vector2 = touch._item_center("attack")
+	var grown := touch._item_r("attack")
+	touch._reset_layout()
+	touch.stop_editing()
+	# Done goes back to the menu; close it for the next test.
+	await _wait(0.1)
+	close_menu()
+	var back: Vector2 = touch._item_center("attack")
+	print("SMOKE: access no shake %s, text %d px, colour-blind amber %s plain %s, left-handed %s, editor %s moved %s grown %s reset %s" % [no_shake, big_px, amber, plain, mirrored, paused_ok, moved.distance_to(Vector2(300.0, 300.0)) < 1.0, grown > 58.0 * Settings.touch_scale * 1.2, back.distance_to(atk0) < 1.0])
+	Settings.load_settings()
+
+
 ## Perfect dodge: rolling just as a hit lands slows time, gives the roll's
 ## stamina back and makes your next attack a sure crit; rolling too early
 ## only dodges. Works on monsters' attacks and on hazards.
@@ -2777,6 +3580,13 @@ func _smoke_full_updates() -> void:
 
 
 func _smoke_perfect() -> void:
+	print("SMOKE: perfect setup paused %s dialog %s menu %s map %s floor %d" % [get_tree().paused, dialog.is_open, menu.is_open, map.map_id, map.tower_floor])
+	# Only the test's own hits: clear the floor's hazards (lava erupting
+	# nearby would muddle "unhurt").
+	for n in get_tree().get_nodes_in_group(Hazard.GROUP) + get_tree().get_nodes_in_group("breakables"):
+		n.queue_free()
+	_smoke_clear_enemies()
+	await get_tree().physics_frame
 	var here := Vector2(650.0, 600.0)
 	player.global_position = here
 	player.knock_velocity = Vector2.ZERO
@@ -2950,6 +3760,175 @@ func _fix_shots() -> void:
 	await _wait(1.0)
 	print("REVIEW Yes goes to title: %s" % on_title)
 	await _rv_shot("fix_title_after_yes")
+	print("REVIEW DONE")
+	get_tree().quit(0)
+
+
+## Floors 51-200: each biome's hazards caught mid-warning and mid-blast,
+## colour-blind-safe warnings, bigger text, and the touch layout editor:
+## "--deep-shots dir=<folder>".
+func _deep_shots() -> void:
+	_rv_dir = "/tmp/deep"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("dir="):
+			_rv_dir = str(a).substr(4)
+	DirAccess.make_dir_recursive_absolute(_rv_dir)
+	await _wait(1.0)
+	Game.delete_save()
+	Game.new_game()
+	Game.demo = false
+	Game.use_touch = true
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.quest_done = true
+	Game.boss_kills = 1
+	Game.demo_end_shown = true
+	Game.change_job("swordsman")
+	Game.level = 200
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	Player.film_no_death = true
+	for f in range(55, 200, 10):
+		for cb in ([false, true] if f == 65 or f == 185 else [false]):
+			Settings.cb_warnings = cb
+			_set_tower_floor(f)
+			await change_map("tower", "start")
+			dialog.close()
+			touch.visible = true
+			player.invuln = 99999.0
+			player.global_position = Vector2(650.0, 640.0)
+			player.camera.reset_smoothing()
+			await _wait(1.0)
+			# Wake every hazard into its warning.
+			for n in get_tree().get_nodes_in_group(Hazard.GROUP):
+				var h := n as Hazard
+				if h.phase in ["idle", "rest", "calm"] and h.kind != "rockfall":
+					h.t = h.wait
+			await _wait(0.5)
+			var tag := "deep_%d%s" % [f, "_cb" if cb else ""]
+			await _rv_shot(tag + "_warn")
+			if not cb:
+				await _wait(0.75)
+				await _rv_shot(tag + "_hit")
+	Settings.cb_warnings = false
+	# Bigger text: the HUD's messages and quest, then the Settings page.
+	Settings.text_size = 2
+	_set_tower_floor(57)
+	await change_map("tower", "start")
+	dialog.close()
+	touch.visible = true
+	Game.toast.emit("Snowstorm! Arrows show which way the next gust blows, then it shoves everyone that way. Brace for it, or let it carry you clear.", Color(1.0, 0.78, 0.45))
+	Game.toast.emit("Level up! You are level 201.", Ui.ACCENT)
+	await _wait(0.6)
+	await _rv_shot("access_hud_larger")
+	open_menu()
+	menu._set_tab("settings")
+	await _wait(0.6)
+	menu._scroll.scroll_vertical = 330
+	await _wait(0.3)
+	await _rv_shot("access_settings_larger")
+	Settings.text_size = 0
+	menu._next_text_size()
+	menu._next_text_size()
+	menu._next_text_size()
+	await _wait(0.3)
+	menu._scroll.scroll_vertical = 330
+	await _wait(0.3)
+	await _rv_shot("access_settings_normal")
+	# The touch layout editor, and left-handed.
+	menu._edit_controls()
+	await _wait(0.6)
+	await _rv_shot("controls_editor")
+	touch.selected = "attack"
+	touch.place("attack", Vector2(touch.size.x - 300.0, touch.size.y - 200.0))
+	touch._resize(0.3)
+	touch._update_bar()
+	await _wait(0.3)
+	await _rv_shot("controls_editor_moved")
+	touch._reset_layout()
+	touch.stop_editing()
+	await _wait(0.4)
+	close_menu()
+	Settings.touch_left = true
+	touch.visible = true
+	await _wait(0.4)
+	await _rv_shot("controls_left_handed")
+	Settings.touch_left = false
+	Settings.save_settings()
+	# The error log, with an error and its call chain.
+	var catcher := ErrorCatcher.new()
+	catcher._log_error("_tick_saw", "res://scripts/world/hazard.gd", 512, "", "Invalid access to property or key 'radius' on a base object of type 'Nil'.", false, Logger.ERROR_TYPE_SCRIPT, Engine.capture_script_backtraces())
+	ErrorLog.flush()
+	open_menu()
+	menu._set_tab("settings")
+	await _wait(0.3)
+	menu._scroll.scroll_vertical = 100000
+	await _wait(0.3)
+	await _rv_shot("error_settings_row")
+	menu._show_errors()
+	await _wait(0.8)
+	await _rv_shot("error_log")
+	dialog.close()
+	print("REVIEW DONE")
+	get_tree().quit(0)
+
+
+## The hooded figure barring the way up after the Banner falls, then the way
+## opening when his time runs out: "--bar-shots dir=<folder>".
+func _bar_shots() -> void:
+	_rv_dir = "/tmp/bar"
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("dir="):
+			_rv_dir = str(a).substr(4)
+	DirAccess.make_dir_recursive_absolute(_rv_dir)
+	await _wait(1.0)
+	Game.delete_save()
+	Game.new_game()
+	Game.demo = false
+	Game.use_touch = true
+	Game.seen_intro = true
+	Game.prologue_seen = true
+	Game.tutorial_step = 99
+	Game.quest_done = true
+	Game.boss_kills = 1
+	Game.rebirth_active = true
+	Game.change_job("swordsman")
+	Game.level = 160
+	title.visible = false
+	on_title = false
+	Game.in_game = true
+	_set_tower_floor(60)
+	await change_map("tower", "start")
+	dialog.close()
+	touch.visible = true
+	player.invuln = 99999.0
+	player.global_position = map.bounds.get_center() + Vector2(0.0, 150.0)
+	player.camera.reset_smoothing()
+	var h := map.spawn_hooded()
+	h.global_position = player.global_position + Vector2(300.0, -200.0)
+	await _wait(1.0)
+	for i in 4:
+		for r in Game.rivals.duplicate():
+			var e := r as Entity
+			if e != null and is_instance_valid(e) and not e.is_dead:
+				e.invuln = 0.0
+				e.receive_hit(1.0e18, "neutral", 0.0, Vector2.ZERO)
+		await _wait(0.5)
+	await _wait(1.0)
+	print("REVIEW banner down: cleared %s, waiting %s, route portals %d, he leaves in %.0f s" % [map.cleared, map.routes_waiting, _smoke_route_portals(), h.time_left()])
+	await _rv_shot("bar_banner_down")
+	Settings.language = "id"
+	Lang.apply("id")
+	await _wait(0.4)
+	await _rv_shot("bar_banner_down_id")
+	Settings.language = "en"
+	Lang.apply("en")
+	h._time_up()
+	await _wait(1.2)
+	print("REVIEW time up: waiting %s, route portals %d" % [map.routes_waiting, _smoke_route_portals()])
+	await _rv_shot("bar_way_open")
 	print("REVIEW DONE")
 	get_tree().quit(0)
 
@@ -3375,7 +4354,7 @@ func _smoke_story() -> void:
 	Game.delete_save()
 	Game.new_game()
 	await change_map("town", "start")
-	var pages := await _smoke_pages("Guild Master Lio", 40.0)
+	var pages := await _smoke_pages("Guild Master Lio", 75.0)
 	var actors := 0
 	for n in map.entities.get_children():
 		if n is Rival:
@@ -4116,6 +5095,9 @@ func _smoke_test() -> void:
 	_smoke_stability()
 	await _smoke_review()
 	await _smoke_hazards()
+	await _smoke_deep_hazards()
+	await _smoke_access()
+	await _smoke_trail()
 	await _smoke_perfect()
 	_smoke_full_updates()
 	print("SMOKE TEST OK")

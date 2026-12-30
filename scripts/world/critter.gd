@@ -19,6 +19,8 @@ var _goal := Vector2.ZERO
 var _vel := Vector2.ZERO
 var _home := Vector2.ZERO
 var _cluck_cd := 0.0
+## Which of the four butterfly colours (yellow, blue, pink, white).
+var _variant := 0
 static var _flutter_cd := 0.0
 
 
@@ -27,7 +29,8 @@ func _ready() -> void:
 	_home = position
 	t = randf_range(0.0, 3.0)
 	if kind == "butterfly":
-		color = [Color(1.0, 0.8, 0.35), Color(0.65, 0.8, 1.0), Color(1.0, 0.6, 0.8), Color(0.95, 0.95, 1.0)][randi() % 4]
+		_variant = randi() % 4
+		color = [Color(1.0, 0.8, 0.35), Color(0.65, 0.8, 1.0), Color(1.0, 0.6, 0.8), Color(0.95, 0.95, 1.0)][_variant]
 	if kind == "cat":
 		state = "sleep"
 		t = randf_range(6.0, 12.0)
@@ -177,73 +180,38 @@ func _bird(delta: float) -> void:
 
 
 func _draw() -> void:
-	var o := DrawUtil.OUTLINE
+	_draw_sprite()
+
+
+## Each animal's picture from the sheet, with its moves
+## (pecking, hopping, napping, flapping) done as tips, bobs and squashes.
+func _draw_sprite() -> bool:
 	match kind:
 		"chicken":
 			var peck := state == "peck" and fmod(anim, 0.8) < 0.25
 			var run := state == "flee" or state == "walk"
+			var hop := absf(sin(anim * (22.0 if state == "flee" else 12.0))) * 1.5 if run else 0.0
 			DrawUtil.shadow(self, Vector2(0.0, 6.0), 8.0)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2(face, 1.0))
-			if run:
-				var st := sin(anim * (22.0 if state == "flee" else 12.0)) * 2.5
-				draw_line(Vector2(-2.0, 2.0), Vector2(-2.0 + st, 6.0), Color(0.95, 0.65, 0.2), 1.5)
-				draw_line(Vector2(2.0, 2.0), Vector2(2.0 - st, 6.0), Color(0.95, 0.65, 0.2), 1.5)
-			else:
-				draw_line(Vector2(-2.0, 2.0), Vector2(-2.0, 6.0), Color(0.95, 0.65, 0.2), 1.5)
-				draw_line(Vector2(2.0, 2.0), Vector2(2.0, 6.0), Color(0.95, 0.65, 0.2), 1.5)
-			DrawUtil.ellipse_outlined(self, Vector2(0.0, -3.0), 8.0, 6.0, Color(1.0, 0.98, 0.94))
-			var hp := Vector2(6.0, -9.0) if not peck else Vector2(9.0, -1.0)
-			DrawUtil.circle_outlined(self, hp, 4.0, Color(1.0, 0.98, 0.94))
-			draw_colored_polygon(PackedVector2Array([hp + Vector2(3.0, -1.0), hp + Vector2(7.0, 0.5), hp + Vector2(3.0, 2.0)]), Color(0.95, 0.65, 0.2))
-			draw_circle(hp + Vector2(0.0, -4.5), 2.2, Color(0.9, 0.25, 0.25))
-			draw_circle(hp + Vector2(1.5, -0.5), 0.9, o)
-			draw_colored_polygon(PackedVector2Array([Vector2(-7.0, -5.0), Vector2(-12.0, -11.0), Vector2(-5.0, -8.0)]), Color(1.0, 0.98, 0.94))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			FolkSprites.draw(self, "chicken", Vector2(0.0, 7.0 - hop), 0.4, face, 0.45 * face if peck else 0.0)
 		"cat":
+			var grey := color.r < 0.5
 			DrawUtil.shadow(self, Vector2(0.0, 5.0), 11.0)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2(face, 1.0))
 			if state == "sleep":
-				DrawUtil.ellipse_outlined(self, Vector2(0.0, -2.0), 11.0, 6.5 + sin(anim * 2.0) * 0.5, color)
-				DrawUtil.circle_outlined(self, Vector2(8.0, -3.0), 5.0, color)
-				draw_arc(Vector2(-9.0, 1.0), 6.0, -0.3, 2.4, 8, o, 2.0, true)
-				draw_line(Vector2(6.5, -3.5), Vector2(9.0, -3.5), o, 1.0)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				FolkSprites.draw(self, "cat_grey_sleep" if grey else "cat_sleep", Vector2(0.0, 6.0), 0.46, face, 0.0, Color.WHITE, Vector2(1.0, 1.0 + sin(anim * 2.0) * 0.04))
 				var z := fposmod(anim * 0.6, 1.0)
 				DrawUtil.label(self, Vector2(10.0 + z * 6.0, -14.0 - z * 14.0), "z", 10, Color(1.0, 1.0, 1.0, 1.0 - z))
-				return
-			var step := sin(anim * 10.0) * 2.0 if state == "walk" else 0.0
-			for lx in [-6.0, -2.0, 4.0, 8.0]:
-				draw_line(Vector2(float(lx), 0.0), Vector2(float(lx) + step * (1.0 if int(lx) % 2 == 0 else -1.0), 5.0), o, 2.0)
-			DrawUtil.ellipse_outlined(self, Vector2(0.0, -3.0), 10.0, 5.5, color)
-			var head := Vector2(10.0, -10.0) if state == "walk" else Vector2(6.0, -14.0)
-			DrawUtil.circle_outlined(self, head, 5.5, color)
-			draw_colored_polygon(PackedVector2Array([head + Vector2(-4.5, -3.0), head + Vector2(-3.0, -9.0), head + Vector2(-0.5, -4.5)]), color)
-			draw_colored_polygon(PackedVector2Array([head + Vector2(0.5, -4.5), head + Vector2(3.0, -9.0), head + Vector2(4.5, -3.0)]), color)
-			draw_circle(head + Vector2(2.0, -0.5), 1.0, o)
-			var tail := sin(anim * 3.0) * 3.0
-			draw_line(Vector2(-9.0, -4.0), Vector2(-15.0, -12.0 + tail), o, 3.5)
-			draw_line(Vector2(-9.0, -4.0), Vector2(-15.0, -12.0 + tail), color, 2.0)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				var step := absf(sin(anim * 10.0)) * 1.2 if state == "walk" else 0.0
+				FolkSprites.draw(self, "cat_grey" if grey else "cat", Vector2(0.0, 6.0 - step), 0.52, face)
 		"bird":
-			if state != "fly" and state != "land":
-				DrawUtil.shadow(self, Vector2(0.0, 3.0), 5.0)
-			else:
-				DrawUtil.shadow(self, Vector2(0.0, 3.0), maxf(1.0, 5.0 - height * 0.03))
-			draw_set_transform(Vector2(0.0, -height), 0.0, Vector2(face, 1.0))
-			var body := Color(0.5, 0.4, 0.35)
-			DrawUtil.ellipse_outlined(self, Vector2(0.0, -3.0), 5.5, 4.0, body)
-			DrawUtil.circle_outlined(self, Vector2(4.5, -6.0), 3.0, body)
-			draw_colored_polygon(PackedVector2Array([Vector2(7.0, -6.5), Vector2(10.0, -5.5), Vector2(7.0, -4.5)]), Color(0.95, 0.75, 0.3))
-			draw_circle(Vector2(5.0, -6.5), 0.8, o)
-			if state == "fly" or state == "land":
-				var flap := sin(anim * 30.0) * 6.0
-				draw_colored_polygon(PackedVector2Array([Vector2(-2.0, -5.0), Vector2(-6.0, -10.0 - flap), Vector2(2.0, -6.0)]), body.lightened(0.2))
-			else:
-				DrawUtil.ellipse(self, Vector2(-1.0, -3.5), 3.5, 2.0, body.lightened(0.15))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			var flying := state == "fly" or state == "land"
+			DrawUtil.shadow(self, Vector2(0.0, 3.0), maxf(1.0, 5.0 - height * 0.03) if flying else 5.0)
+			var flap := 0.75 + 0.25 * sin(anim * 30.0) if flying else 1.0
+			FolkSprites.draw(self, "bird", Vector2(0.0, 4.0 - height), 0.34, face, -0.2 * face if flying else 0.0, Color.WHITE, Vector2(1.0, flap))
 		"butterfly":
-			var flap := absf(sin(anim * 16.0))
-			var c := Vector2(0.0, -height)
-			draw_colored_polygon(PackedVector2Array([c, c + Vector2(-6.0 * flap, -5.0), c + Vector2(-5.0 * flap, 2.0)]), color)
-			draw_colored_polygon(PackedVector2Array([c, c + Vector2(6.0 * flap, -5.0), c + Vector2(5.0 * flap, 2.0)]), color)
-			draw_line(c + Vector2(0.0, -2.0), c + Vector2(0.0, 2.0), o, 1.5)
+			var pics := ["butterfly_yellow", "butterfly_blue", "butterfly_pink", "butterfly_white"]
+			var wing := maxf(0.15, absf(sin(anim * 16.0)))
+			FolkSprites.draw(self, str(pics[_variant]), Vector2(0.0, 5.0 - height), 0.3, 1.0, 0.0, Color.WHITE, Vector2(wing, 1.0))
+		_:
+			return false
+	return true

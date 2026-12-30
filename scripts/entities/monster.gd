@@ -142,12 +142,15 @@ func _ready() -> void:
 	# Mask 1 = walls and props, 8 = Frost Wall (only monsters bump into it).
 	setup_body(float(info.get("size", 13.0)), 4, 1 | 8)
 	add_to_group("enemies")
+	steer_around = true
 
 
 func _physics_process(delta: float) -> void:
 	tick_common(delta)
 	if is_dead:
 		return
+	# Walking, hopping and circling go round objects; dashes stay straight.
+	steer_max = speed * 1.7
 	help_cd = maxf(0.0, help_cd - delta)
 	taunt_time = maxf(0.0, taunt_time - delta)
 	_say_cd = maxf(0.0, _say_cd - delta)
@@ -156,6 +159,11 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		return
 	anim += delta
+	if on_show:
+		# Standing in a line-up (the sprite test video): alive, not fighting.
+		velocity = Vector2.ZERO
+		queue_redraw()
+		return
 	state_time += delta
 	alert_time = maxf(0.0, alert_time - delta)
 	attack_cd = maxf(0.0, attack_cd - delta)
@@ -962,11 +970,12 @@ func _draw_style() -> void:
 		"bomber":
 			if state == "fuse":
 				var blink := 0.5 + 0.5 * sin(state_time * 40.0)
-				draw_circle(Vector2(0.0, -radius * 0.6), radius * 1.05, Color(1.0, 0.25, 0.15, 0.25 + 0.35 * blink))
+				draw_circle(Vector2(0.0, -radius * 0.6), radius * 1.05, Hazard.warn_color(Color(1.0, 0.25, 0.15, 0.25 + 0.35 * blink)))
+				Hazard.hatch_circle(self, Vector2(0.0, -radius * 0.6), radius * 1.05)
 				draw_circle(Vector2(0.0, -radius * 2.0 - 4.0), 3.5, Color(1.0, 0.9, 0.4, blink))
 		"sniper":
 			if state == "windup":
-				draw_circle(aim_dir * (radius + 4.0) + Vector2(0.0, -radius * 0.6), 3.0, Color(1.0, 0.2, 0.2, 0.9))
+				draw_circle(aim_dir * (radius + 4.0) + Vector2(0.0, -radius * 0.6), 4.0 if Settings.cb_warnings else 3.0, Hazard.warn_color(Color(1.0, 0.2, 0.2, 0.9)))
 
 
 # ---------------------------------------------------------------- death
@@ -1068,14 +1077,8 @@ func _draw() -> void:
 		DrawUtil.ellipse(self, Vector2(0.0, 6.0), w, radius * 0.55, Color(0.42, 0.32, 0.22))
 		DrawUtil.ellipse(self, Vector2(-3.0, 3.0), w * 0.5, radius * 0.25, Color(0.55, 0.43, 0.3))
 		return
-	var c := DrawUtil.tint(body_color, flash)
-	if berserk:
-		c = DrawUtil.tint(body_color.lerp(Color(1.0, 0.4, 0.35), 0.35), flash)
 	draw_berserk_aura()
-	if info.has("parts"):
-		MonsterLook.draw(self, c, info["parts"])
-	else:
-		_draw_by_kind(c)
+	_draw_sprite_look()
 	_draw_style()
 	draw_status_effects()
 	if alert_time > 0.0:
@@ -1087,391 +1090,141 @@ func _draw() -> void:
 		DrawUtil.label(self, Vector2(0.0, -radius * 2.0 - 12.0), "Lv %d" % level, 11, Color(0.9, 0.9, 1.0))
 
 
-func _draw_by_kind(c: Color) -> void:
-	match kind:
-		"thornling":
-			_draw_thornling(c)
-		"buzzbee":
-			_draw_bee(c)
-		"hopkin":
-			_draw_hopkin(c)
-		"shroomp":
-			_draw_shroomp(c)
-		"pebblet":
-			_draw_pebblet(c)
-		"cactling":
-			_draw_cactling(c)
-		"clackle":
-			_draw_clackle(c)
-		"wisp":
-			_draw_wisp(c)
-		"nightwing":
-			_draw_nightwing(c)
-		"skelly_pup":
-			_draw_skelly(c)
-		"ember_imp":
-			_draw_imp(c)
+## How monsters look: the base monsters drawn from the sprite sheet (res://assets/sprites/monsters.png, cut from Jack's
+## sheet), brought to life here: jellies squash and hop, flyers hover and
+## flap, walkers waddle. King Mochi is a big mochi with a crown.
+const SPRITE_REGIONS := {
+	"mochi": [0, 0, 91, 69],
+	"king_mochi": [95, 0, 91, 69],
+	"fire_mochi": [190, 0, 88, 94],
+	"twin_mochi": [282, 0, 87, 91],
+	"mochi_bit": [373, 0, 68, 63],
+	"thornling": [445, 0, 87, 98],
+	"buzzbee": [536, 0, 86, 86],
+	"hopkin": [626, 0, 77, 99],
+	"shroomp": [707, 0, 87, 90],
+	"pebblet": [798, 0, 97, 88],
+	"cactling": [899, 0, 76, 108],
+	"clackle": [0, 112, 104, 75],
+	"wisp": [108, 112, 62, 115],
+	"nightwing": [174, 112, 114, 83],
+	"skelly_pup": [292, 112, 100, 92],
+	"ember_imp": [396, 112, 94, 114],
+}
+const SPRITE_ANIM := {
+	"mochi": "jelly", "fire_mochi": "jelly", "twin_mochi": "jelly", "mochi_bit": "jelly",
+	"buzzbee": "flyer", "nightwing": "flyer", "wisp": "flyer", "hopkin": "hopper",
+	# Hand-drawn tower species (see TowerSprites).
+	"toad": "hopper", "eye": "flyer", "snail": "jelly",
+}
+## Which way a sprite looks on the sheet (1 right, -1 left); others face you.
+const SPRITE_FACE := {"buzzbee": 1.0, "skelly_pup": 1.0, "hopkin": -1.0, "ember_imp": 1.0,
+	"fox": 1.0, "boar": 1.0, "lizard": 1.0, "serpent": 1.0, "snail": 1.0}
+static var _sprite_tex: Texture2D = null
+var _face_x := 1.0
+## In a line-up for the sprite test video: animates, but doesn't move or fight.
+var on_show := false
+
+
+static func sprite_texture() -> Texture2D:
+	if _sprite_tex == null:
+		_sprite_tex = load("res://assets/sprites/monsters.png") as Texture2D
+	return _sprite_tex
+
+
+static func sprite_region(id: String) -> Rect2:
+	var reg: Array = SPRITE_REGIONS[id]
+	return Rect2(float(reg[0]), float(reg[1]), float(reg[2]), float(reg[3]))
+
+
+func _draw_sprite_look() -> bool:
+	if SPRITE_REGIONS.has(kind):
+		var tex := sprite_texture()
+		if tex == null:
+			return false
+		_draw_sprite_from(tex, sprite_region(kind), kind)
+		return true
+	# The tower's own monsters: a base sprite recoloured (see TowerSprites).
+	if TowerSprites.REGIONS.has(kind):
+		var tt := TowerSprites.texture()
+		if tt == null:
+			return false
+		_draw_sprite_from(tt, TowerSprites.region(kind), str(TowerSprites.BASE[kind]))
+		return true
+	return false
+
+
+## Draws a monster picture with its feet on the ground, brought to life the
+## way [param key] (a base monster) moves: squashing, hovering, hopping or
+## waddling.
+func _draw_sprite_from(tex: Texture2D, region: Rect2, key: String) -> void:
+	if absf(velocity.x) > 10.0:
+		_face_x = signf(velocity.x)
+	var flip := float(SPRITE_FACE[key]) * _face_x if SPRITE_FACE.has(key) else 1.0
+	var lift := 0.0
+	var sx := 1.0
+	var sy := 1.0
+	var rot := 0.0
+	var moving := velocity.length() > 15.0
+	match str(SPRITE_ANIM.get("mochi" if key == "king_mochi" else key, "walker")):
+		"jelly":
+			sx = 1.0 + sin(anim * 3.0) * 0.05
+			sy = 1.0 - sin(anim * 3.0) * 0.05
+			if state == "hop":
+				lift = sin(hop_t * PI) * 10.0
+				sx = 0.88
+				sy = 1.14
+			elif state == "windup":
+				var p := clampf(state_time / 0.65, 0.0, 1.0)
+				sx = 1.0 + 0.3 * p
+				sy = 1.0 - 0.28 * p
+			elif moving:
+				var b := absf(sin(anim * 9.0))
+				lift = b * 4.0
+				sy = 1.0 + b * 0.08
+				sx = 2.0 - sy
+		"flyer":
+			lift = 8.0 + sin(anim * 4.0) * 3.0
+			sy = 1.0 + sin(anim * 22.0) * 0.06
+		"hopper":
+			if moving or state == "hop":
+				lift = absf(sin(anim * 8.0)) * 7.0
+			else:
+				sy = 1.0 + sin(anim * 2.5) * 0.03
 		_:
-			_draw_mochi_default(c)
+			sy = 1.0 + sin(anim * 2.5) * 0.03
+			if moving:
+				rot = sin(anim * 10.0) * 0.1
+				lift = absf(sin(anim * 10.0)) * 1.5
+	draw_picture(tex, region, lift, sx, sy, rot, flip)
 
 
-func _draw_mochi_default(c: Color) -> void:
-	var lift := 0.0
-	var sx := 1.0 + sin(anim * 3.0) * 0.04
-	var sy := 1.0 - sin(anim * 3.0) * 0.04
-	var angry := false
-	if state == "hop":
-		lift = sin(hop_t * PI) * 10.0
-		sx = 0.9
-		sy = 1.12
-	elif state == "windup":
-		var p := clampf(state_time / 0.65, 0.0, 1.0)
-		sx = 1.0 + 0.3 * p
-		sy = 1.0 - 0.28 * p
-		angry = true
-	elif state == "recover" and state_time < 0.15:
-		lift = 8.0
-		sx = 0.85
-		sy = 1.2
-	draw_mochi(radius, lift, sx, sy, 0.0, c, angry, false)
-	if kind == "twin_mochi":
-		var top := Vector2(radius * 0.55, -radius * 1.35 - lift)
-		DrawUtil.ellipse_outlined(self, top, radius * 0.45, radius * 0.38, c.lightened(0.1), DrawUtil.OUTLINE, 1.5)
-		DrawUtil.ellipse(self, top + Vector2(-radius * 0.15, 0.0), 1.2, 1.8, DrawUtil.OUTLINE)
-		DrawUtil.ellipse(self, top + Vector2(radius * 0.15, 0.0), 1.2, 1.8, DrawUtil.OUTLINE)
-	if kind == "fire_mochi":
-		var f := sin(anim * 14.0) * 1.5
-		var top := Vector2(0.0, -radius * 1.25 - lift)
-		var flame := PackedVector2Array([
-			top + Vector2(-5.0, 2.0), top + Vector2(0.0, -12.0 + f), top + Vector2(5.0, 2.0),
-		])
-		draw_colored_polygon(flame, Color(1.0, 0.75, 0.2))
-		var inner := PackedVector2Array([
-			top + Vector2(-2.5, 1.0), top + Vector2(0.0, -6.0 + f), top + Vector2(2.5, 1.0),
-		])
-		draw_colored_polygon(inner, Color(1.0, 0.95, 0.6))
-
-
-## A mochi body: a soft dome with a face. Used by mochis and the King.
-func draw_mochi(r: float, lift: float, sx: float, sy: float, rot: float, c: Color, angry: bool, crown: bool) -> void:
-	DrawUtil.shadow(self, Vector2(0.0, r * 0.75), r * maxf(0.5, 1.0 - lift * 0.012))
-	draw_set_transform(Vector2(0.0, -lift), rot, Vector2(sx, sy))
-	var pts := PackedVector2Array()
-	for i in 21:
-		var a := PI + PI * float(i) / 20.0
-		pts.append(Vector2(cos(a) * r * 1.15, sin(a) * r * 1.25 + r * 0.55))
-	for i in range(1, 8):
-		var a2 := PI * float(i) / 8.0
-		pts.append(Vector2(cos(a2) * r * 1.15, r * 0.55 + sin(a2) * r * 0.25))
-	draw_colored_polygon(pts, c)
-	pts.append(pts[0])
-	draw_polyline(pts, DrawUtil.OUTLINE, 2.0, true)
-	DrawUtil.ellipse(self, Vector2(-r * 0.45, -r * 0.35), r * 0.22, r * 0.14, Color(1.0, 1.0, 1.0, 0.55))
-	var eye_y := r * 0.05
-	DrawUtil.ellipse(self, Vector2(-r * 0.35, eye_y), r * 0.11, r * 0.17, DrawUtil.OUTLINE)
-	DrawUtil.ellipse(self, Vector2(r * 0.35, eye_y), r * 0.11, r * 0.17, DrawUtil.OUTLINE)
-	if angry:
-		draw_line(Vector2(-r * 0.55, eye_y - r * 0.32), Vector2(-r * 0.15, eye_y - r * 0.2), DrawUtil.OUTLINE, maxf(1.5, r * 0.08))
-		draw_line(Vector2(r * 0.55, eye_y - r * 0.32), Vector2(r * 0.15, eye_y - r * 0.2), DrawUtil.OUTLINE, maxf(1.5, r * 0.08))
-	DrawUtil.ellipse(self, Vector2(-r * 0.62, r * 0.32), r * 0.16, r * 0.08, Color(1.0, 0.55, 0.65, 0.7))
-	DrawUtil.ellipse(self, Vector2(r * 0.62, r * 0.32), r * 0.16, r * 0.08, Color(1.0, 0.55, 0.65, 0.7))
-	draw_arc(Vector2(0.0, r * 0.3), r * 0.12, 0.2, PI - 0.2, 8, DrawUtil.OUTLINE, maxf(1.2, r * 0.06), true)
-	if crown:
-		var top := Vector2(0.0, -r * 0.7)
-		var cw := r * 0.55
-		var crown_pts := PackedVector2Array([
-			top + Vector2(-cw, 0.0), top + Vector2(-cw, -cw * 0.9), top + Vector2(-cw * 0.5, -cw * 0.45),
-			top + Vector2(0.0, -cw * 1.2), top + Vector2(cw * 0.5, -cw * 0.45), top + Vector2(cw, -cw * 0.9),
-			top + Vector2(cw, 0.0),
-		])
-		draw_colored_polygon(crown_pts, Color(1.0, 0.82, 0.25))
-		crown_pts.append(crown_pts[0])
-		draw_polyline(crown_pts, Color(0.5, 0.36, 0.05), 2.5, true)
-		draw_circle(top + Vector2(0.0, -cw * 0.4), cw * 0.16, Color(0.9, 0.25, 0.35))
+## The picture itself, feet on the ground at this monster's size: raised by
+## [param lift], squashed by [param sx] and [param sy], turned by [param rot].
+func draw_picture(tex: Texture2D, region: Rect2, lift: float, sx: float, sy: float, rot: float, flip: float) -> void:
+	# Big monsters use a full-size picture with sharp pixel edges; small ones
+	# are smoothed.
+	var big := radius > 30.0
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if big else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	var size := region.size
+	var s := radius * 2.6 / maxf(size.x, size.y)
+	if big:
+		s = roundf(s * 2.0) / 2.0
+	var ground := radius * 0.75
+	DrawUtil.shadow(self, Vector2(0.0, ground), radius * maxf(0.5, 1.0 - lift * 0.02))
+	var tint := Color.WHITE.lerp(Color(1.0, 0.55, 0.55), clampf(flash, 0.0, 1.0))
+	if berserk:
+		tint = tint.lerp(Color(1.0, 0.6, 0.55), 0.35)
+	draw_set_transform(Vector2(0.0, ground - lift), rot, Vector2(s * sx * flip, s * sy))
+	draw_texture_rect_region(tex, Rect2(Vector2(-size.x * 0.5, -size.y), size), region, tint)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_thornling(c: Color) -> void:
-	var sway := sin(anim * 2.0) * 0.08
-	DrawUtil.shadow(self, Vector2(0.0, radius * 0.8), radius)
-	for i in 3:
-		var a := -PI * 0.5 + (float(i) - 1.0) * 1.1
-		var leaf_c := Vector2.from_angle(a + PI) * radius * 0.2 + Vector2(cos(a + PI * 0.5) * radius * 1.0, radius * 0.6)
-		DrawUtil.ellipse_outlined(self, leaf_c, radius * 0.6, radius * 0.28, c.darkened(0.25), DrawUtil.OUTLINE, 1.5)
-	draw_set_transform(Vector2(0.0, -radius * 0.3), sway, Vector2.ONE)
-	DrawUtil.ellipse_outlined(self, Vector2.ZERO, radius * 0.9, radius * 1.1, c)
-	for i in 4:
-		var a2 := -PI * 0.5 + (float(i) - 1.5) * 0.45
-		var base := Vector2.from_angle(a2) * radius
-		var thorn := PackedVector2Array([
-			base + Vector2.from_angle(a2 + 1.4) * 3.0, base + Vector2.from_angle(a2) * 7.0,
-			base + Vector2.from_angle(a2 - 1.4) * 3.0,
-		])
-		draw_colored_polygon(thorn, Color(0.95, 0.9, 0.7))
-	var open := 0.15
-	if state == "windup":
-		open = 0.15 + 0.35 * clampf(state_time / 0.7, 0.0, 1.0)
-	DrawUtil.ellipse(self, Vector2(0.0, radius * 0.25), radius * 0.4, radius * open + 1.0, Color(0.35, 0.1, 0.15))
-	DrawUtil.ellipse(self, Vector2(-radius * 0.35, -radius * 0.25), radius * 0.1, radius * 0.16, DrawUtil.OUTLINE)
-	DrawUtil.ellipse(self, Vector2(radius * 0.35, -radius * 0.25), radius * 0.1, radius * 0.16, DrawUtil.OUTLINE)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_bee(c: Color) -> void:
-	var lift := 12.0 + sin(anim * 6.0) * 3.0
-	DrawUtil.shadow(self, Vector2(0.0, radius * 0.8), radius * 0.8)
-	var side := 1.0 if (target == null or target.global_position.x >= global_position.x) else -1.0
-	if state == "dash" or state == "windup":
-		side = 1.0 if aim_dir.x >= 0.0 else -1.0
-	draw_set_transform(Vector2(0.0, -lift), 0.0, Vector2(side, 1.0))
-	var flap := absf(sin(anim * 40.0))
-	DrawUtil.ellipse_outlined(self, Vector2(-3.0, -radius * 0.9), radius * 0.45, radius * (0.25 + 0.4 * flap), Color(1.0, 1.0, 1.0, 0.7), DrawUtil.OUTLINE, 1.2)
-	DrawUtil.ellipse_outlined(self, Vector2(4.0, -radius * 0.85), radius * 0.4, radius * (0.2 + 0.35 * flap), Color(1.0, 1.0, 1.0, 0.7), DrawUtil.OUTLINE, 1.2)
-	DrawUtil.ellipse_outlined(self, Vector2.ZERO, radius * 1.15, radius * 0.85, c)
-	draw_line(Vector2(-radius * 0.2, -radius * 0.78), Vector2(-radius * 0.2, radius * 0.78), DrawUtil.OUTLINE, 4.0)
-	draw_line(Vector2(-radius * 0.65, -radius * 0.6), Vector2(-radius * 0.65, radius * 0.6), DrawUtil.OUTLINE, 4.0)
-	var sting := PackedVector2Array([
-		Vector2(-radius * 1.1, -3.0), Vector2(-radius * 1.6, 0.0), Vector2(-radius * 1.1, 3.0),
-	])
-	draw_colored_polygon(sting, DrawUtil.OUTLINE)
-	DrawUtil.ellipse(self, Vector2(radius * 0.55, -radius * 0.15), radius * 0.13, radius * 0.2, DrawUtil.OUTLINE)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-
-# ---------------------------------------------------------------- new monster art
-
-func _face_side() -> float:
-	if target != null and is_instance_valid(target):
-		return 1.0 if target.global_position.x >= global_position.x else -1.0
-	return 1.0 if move_dir.x >= 0.0 else -1.0
-
-
-func _walk_bob() -> float:
-	if velocity.length() > 5.0:
-		return absf(sin(anim * 9.0)) * 2.0
-	return 0.0
-
-
-func _draw_hopkin(c: Color) -> void:
-	var r := radius
-	var lift := 0.0
-	if state == "hop":
-		lift = sin(hop_t * PI) * 12.0
-	var y := -lift
-	var side := _face_side()
-	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r)
-	DrawUtil.ellipse_outlined(self, Vector2(side * r * 0.2, -r * 1.75 + y), r * 0.3, r * 0.8, c, DrawUtil.OUTLINE, 1.5)
-	DrawUtil.ellipse_outlined(self, Vector2(side * r * 0.75, -r * 1.65 + y), r * 0.3, r * 0.8, c, DrawUtil.OUTLINE, 1.5)
-	DrawUtil.ellipse(self, Vector2(side * r * 0.2, -r * 1.7 + y), r * 0.13, r * 0.55, Color(1.0, 0.7, 0.78))
-	DrawUtil.ellipse(self, Vector2(side * r * 0.75, -r * 1.6 + y), r * 0.13, r * 0.55, Color(1.0, 0.7, 0.78))
-	DrawUtil.circle_outlined(self, Vector2(-side * r * 1.05, y), r * 0.3, Color.WHITE, DrawUtil.OUTLINE, 1.5)
-	DrawUtil.ellipse_outlined(self, Vector2(0.0, y), r * 1.1, r * 0.85, c)
-	var head := Vector2(side * r * 0.55, -r * 0.65 + y)
-	DrawUtil.circle_outlined(self, head, r * 0.65, c)
-	DrawUtil.ellipse(self, head + Vector2(side * r * 0.25, -r * 0.05), r * 0.1, r * 0.17, DrawUtil.OUTLINE)
-	draw_circle(head + Vector2(side * r * 0.55, r * 0.12), r * 0.1, Color(1.0, 0.55, 0.65))
-
-
-func _draw_shroomp(c: Color) -> void:
-	var r := radius
-	var bob := _walk_bob()
-	var puff := 1.0
-	if state == "windup":
-		puff = 1.0 + 0.3 * clampf(state_time / 0.8, 0.0, 1.0)
-	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r)
-	var stem := Rect2(-r * 0.55, -r * 0.6 - bob, r * 1.1, r * 1.3)
-	draw_rect(stem, Color(0.98, 0.92, 0.8))
-	draw_rect(stem, DrawUtil.OUTLINE, false, 2.0)
-	DrawUtil.ellipse(self, Vector2(-r * 0.22, -r * 0.05 - bob), r * 0.09, r * 0.15, DrawUtil.OUTLINE)
-	DrawUtil.ellipse(self, Vector2(r * 0.22, -r * 0.05 - bob), r * 0.09, r * 0.15, DrawUtil.OUTLINE)
-	var center := Vector2(0.0, -r * 0.55 - bob)
-	var cap := PackedVector2Array()
-	for i in 17:
-		var a := PI + PI * float(i) / 16.0
-		cap.append(center + Vector2(cos(a) * r * 1.4 * puff, sin(a) * r * 1.05 * puff))
-	draw_colored_polygon(cap, c)
-	cap.append(cap[0])
-	draw_polyline(cap, DrawUtil.OUTLINE, 2.0, true)
-	draw_circle(center + Vector2(-r * 0.6, -r * 0.4) * puff, r * 0.2, Color(1.0, 0.97, 0.92))
-	draw_circle(center + Vector2(r * 0.15, -r * 0.75) * puff, r * 0.24, Color(1.0, 0.97, 0.92))
-	draw_circle(center + Vector2(r * 0.75, -r * 0.3) * puff, r * 0.16, Color(1.0, 0.97, 0.92))
-
-
-func _draw_pebblet(c: Color) -> void:
-	var r := radius
-	var bob := _walk_bob()
-	var side := _face_side()
-	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 1.15)
-	var center := Vector2(0.0, -r * 0.55 - bob)
-	var radii := [1.0, 0.86, 1.05, 0.9, 1.0, 0.88, 1.03, 0.92]
-	var rock := PackedVector2Array()
-	for i in radii.size():
-		var a := TAU * float(i) / float(radii.size()) + 0.2
-		rock.append(center + Vector2(cos(a), sin(a) * 0.9) * r * 1.1 * float(radii[i]))
-	var arm_y := -r * 0.25
-	var arm_x := side * r * 1.25
-	if state == "windup":
-		arm_y = -r * 1.4
-		arm_x = side * r * 0.9
-	DrawUtil.circle_outlined(self, Vector2(-side * r * 1.2, -r * 0.25 - bob), r * 0.42, c.darkened(0.1))
-	draw_colored_polygon(rock, c)
-	rock.append(rock[0])
-	draw_polyline(rock, DrawUtil.OUTLINE, 2.0, true)
-	DrawUtil.ellipse(self, center + Vector2(-r * 0.2, -r * 0.85), r * 0.5, r * 0.18, Color(0.45, 0.7, 0.4))
-	draw_circle(center + Vector2(side * r * 0.15 - r * 0.25, -r * 0.1), r * 0.13, Color(1.0, 0.9, 0.4))
-	draw_circle(center + Vector2(side * r * 0.15 + r * 0.25, -r * 0.1), r * 0.13, Color(1.0, 0.9, 0.4))
-	DrawUtil.circle_outlined(self, Vector2(arm_x, arm_y - bob), r * 0.45, c.darkened(0.05))
-
-
-func _draw_cactling(c: Color) -> void:
-	var r := radius
-	var sway := sin(anim * 2.0) * 0.06
-	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 0.9)
-	draw_set_transform(Vector2.ZERO, sway, Vector2.ONE)
-	DrawUtil.ellipse_outlined(self, Vector2(-r * 0.85, -r * 0.9), r * 0.25, r * 0.45, c.darkened(0.1))
-	DrawUtil.ellipse_outlined(self, Vector2(r * 0.85, -r * 1.15), r * 0.25, r * 0.45, c.darkened(0.1))
-	DrawUtil.ellipse_outlined(self, Vector2(0.0, -r * 0.8), r * 0.65, r * 1.15, c)
-	for i in 6:
-		var p := Vector2(-r * 0.4 + r * 0.8 * float(i % 2), -r * 1.5 + r * 0.45 * float(i / 2))
-		draw_line(p, p + Vector2(-3.0 if i % 2 == 0 else 3.0, -2.0), Color(1.0, 0.98, 0.85), 1.5)
-	var top := Vector2(0.0, -r * 1.95)
-	for i in 5:
-		draw_circle(top + Vector2.from_angle(TAU * float(i) / 5.0) * 3.0, 2.6, Color(1.0, 0.55, 0.75))
-	draw_circle(top, 2.0, Color(1.0, 0.9, 0.35))
-	DrawUtil.ellipse(self, Vector2(-r * 0.25, -r * 0.9), r * 0.09, r * 0.15, DrawUtil.OUTLINE)
-	DrawUtil.ellipse(self, Vector2(r * 0.25, -r * 0.9), r * 0.09, r * 0.15, DrawUtil.OUTLINE)
-	var open := 0.05
-	if state == "windup":
-		open = 0.05 + 0.2 * clampf(state_time / 0.7, 0.0, 1.0)
-	DrawUtil.ellipse(self, Vector2(0.0, -r * 0.55), r * 0.2, r * open + 1.0, Color(0.35, 0.12, 0.15))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_clackle(c: Color) -> void:
-	var r := radius
-	var side := _face_side()
-	var bob := _walk_bob()
-	DrawUtil.shadow(self, Vector2(0.0, r * 0.7), r * 1.3)
-	for i in 3:
-		var lx := -r * 0.6 + r * 0.6 * float(i)
-		var wig := sin(anim * 14.0 + float(i)) * 2.0
-		draw_line(Vector2(lx - r * 0.3, -r * 0.2 - bob), Vector2(lx - r * 0.75, r * 0.5 + wig), DrawUtil.OUTLINE, 2.0)
-		draw_line(Vector2(lx + r * 0.3, -r * 0.2 - bob), Vector2(lx + r * 0.75, r * 0.5 - wig), DrawUtil.OUTLINE, 2.0)
-	DrawUtil.ellipse_outlined(self, Vector2(0.0, -r * 0.4 - bob), r * 1.2, r * 0.72, c)
-	var snap := 0.0
-	if state == "windup" or state == "dash":
-		snap = absf(sin(anim * 20.0)) * 0.5
-	for sgn in [-1.0, 1.0]:
-		var cp := Vector2(float(sgn) * r * 1.4, -r * 0.85 - bob)
-		DrawUtil.circle_outlined(self, cp, r * 0.5, c.lightened(0.05))
-		draw_line(cp, cp + Vector2(float(sgn) * r * 0.5, -r * (0.15 + snap)), DrawUtil.OUTLINE, 2.0)
-	draw_line(Vector2(-r * 0.3, -r * 0.9 - bob), Vector2(-r * 0.35, -r * 1.45 - bob), DrawUtil.OUTLINE, 2.0)
-	draw_line(Vector2(r * 0.3, -r * 0.9 - bob), Vector2(r * 0.35, -r * 1.45 - bob), DrawUtil.OUTLINE, 2.0)
-	DrawUtil.circle_outlined(self, Vector2(-r * 0.35 + side * 1.5, -r * 1.55 - bob), r * 0.18, Color.WHITE, DrawUtil.OUTLINE, 1.5)
-	DrawUtil.circle_outlined(self, Vector2(r * 0.35 + side * 1.5, -r * 1.55 - bob), r * 0.18, Color.WHITE, DrawUtil.OUTLINE, 1.5)
-
-
-func _draw_wisp(c: Color) -> void:
-	var r := radius
-	var lift := 14.0 + sin(anim * 4.0) * 4.0
-	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 0.8)
-	draw_set_transform(Vector2(0.0, -lift), 0.0, Vector2.ONE)
-	draw_circle(Vector2.ZERO, r * 1.8, Color(c.r, c.g, c.b, 0.18))
-	var body := PackedVector2Array()
-	for i in 13:
-		var a := PI * float(i) / 12.0
-		body.append(Vector2(cos(a) * r, sin(a) * r))
-	body.append(Vector2(sin(anim * 9.0) * 3.0, -r * 2.1))
-	draw_colored_polygon(body, c)
-	var inner := PackedVector2Array()
-	for i in 13:
-		var a2 := PI * float(i) / 12.0
-		inner.append(Vector2(cos(a2) * r * 0.55, sin(a2) * r * 0.55 + r * 0.15))
-	inner.append(Vector2(sin(anim * 11.0) * 2.0, -r * 1.1))
-	draw_colored_polygon(inner, Color(0.92, 0.97, 1.0, 0.85))
-	DrawUtil.ellipse(self, Vector2(-r * 0.3, r * 0.1), r * 0.1, r * 0.16, DrawUtil.OUTLINE)
-	DrawUtil.ellipse(self, Vector2(r * 0.3, r * 0.1), r * 0.1, r * 0.16, DrawUtil.OUTLINE)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_nightwing(c: Color) -> void:
-	var r := radius
-	var lift := 16.0 + sin(anim * 7.0) * 3.0
-	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 0.9)
-	draw_set_transform(Vector2(0.0, -lift), 0.0, Vector2.ONE)
-	var f := sin(anim * 18.0) * r * 0.45
-	for sgn in [-1.0, 1.0]:
-		var sx: float = sgn
-		# Two triangles, so the flapping tip can never fold the shape over itself.
-		var a := Vector2(sx * r * 0.4, -r * 0.1)
-		var tip := Vector2(sx * r * 2.2, -r * 0.9 - f)
-		var low := Vector2(sx * r * 1.5, r * 0.4)
-		var inner := Vector2(sx * r * 0.9, r * 0.45)
-		var notch := Vector2(sx * r * 1.15, r * 0.15)
-		draw_colored_polygon(PackedVector2Array([a, tip, low]), c.darkened(0.2))
-		draw_colored_polygon(PackedVector2Array([a, low, inner]), c.darkened(0.2))
-		draw_polyline(PackedVector2Array([a, tip, low, notch, inner, a]), DrawUtil.OUTLINE, 1.5, true)
-	DrawUtil.circle_outlined(self, Vector2.ZERO, r * 0.8, c)
-	var ear_l := PackedVector2Array([Vector2(-r * 0.55, -r * 0.4), Vector2(-r * 0.35, -r * 1.05), Vector2(-r * 0.1, -r * 0.6)])
-	var ear_r := PackedVector2Array([Vector2(r * 0.55, -r * 0.4), Vector2(r * 0.35, -r * 1.05), Vector2(r * 0.1, -r * 0.6)])
-	draw_colored_polygon(ear_l, c)
-	draw_colored_polygon(ear_r, c)
-	draw_circle(Vector2(-r * 0.28, -r * 0.1), r * 0.13, Color(1.0, 0.3, 0.35))
-	draw_circle(Vector2(r * 0.28, -r * 0.1), r * 0.13, Color(1.0, 0.3, 0.35))
-	draw_colored_polygon(PackedVector2Array([Vector2(-r * 0.2, r * 0.3), Vector2(-r * 0.12, r * 0.55), Vector2(-r * 0.04, r * 0.3)]), Color.WHITE)
-	draw_colored_polygon(PackedVector2Array([Vector2(r * 0.04, r * 0.3), Vector2(r * 0.12, r * 0.55), Vector2(r * 0.2, r * 0.3)]), Color.WHITE)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_skelly(c: Color) -> void:
-	var r := radius
-	var side := _face_side()
-	var bob := _walk_bob()
-	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 1.2)
-	for i in 4:
-		var lx := -r * 0.8 + r * 0.53 * float(i)
-		var step := sin(anim * 12.0 + float(i) * 1.6) * 2.5 if velocity.length() > 5.0 else 0.0
-		draw_line(Vector2(lx, -r * 0.3 - bob), Vector2(lx + step, r * 0.6), DrawUtil.OUTLINE, 4.0)
-		draw_line(Vector2(lx, -r * 0.3 - bob), Vector2(lx + step, r * 0.6), c, 2.0)
-	draw_line(Vector2(-side * r * 1.0, -r * 0.5 - bob), Vector2(-side * r * 1.6, -r * 1.0 - bob), c, 3.0, true)
-	DrawUtil.ellipse_outlined(self, Vector2(0.0, -r * 0.45 - bob), r * 1.0, r * 0.5, Color(c.r, c.g, c.b, 0.35))
-	for i in 3:
-		var rx := -r * 0.5 + r * 0.5 * float(i)
-		draw_line(Vector2(rx, -r * 0.85 - bob), Vector2(rx, -r * 0.05 - bob), c, 2.5)
-	var head := Vector2(side * r * 1.05, -r * 0.95 - bob)
-	if state == "windup":
-		head += Vector2(side * 3.0, -2.0)
-	DrawUtil.ellipse_outlined(self, head, r * 0.6, r * 0.48, c)
-	DrawUtil.ellipse_outlined(self, head + Vector2(side * r * 0.5, r * 0.15), r * 0.3, r * 0.22, c, DrawUtil.OUTLINE, 1.5)
-	draw_circle(head + Vector2(side * r * 0.1 - r * 0.15, -r * 0.05), r * 0.13, Color(0.2, 0.15, 0.3))
-	draw_circle(head + Vector2(side * r * 0.1 + r * 0.15, -r * 0.05), r * 0.13, Color(0.2, 0.15, 0.3))
-	var ear := PackedVector2Array([head + Vector2(-side * r * 0.4, -r * 0.3), head + Vector2(-side * r * 0.55, -r * 0.85), head + Vector2(-side * r * 0.1, -r * 0.4)])
-	draw_colored_polygon(ear, c)
-
-
-func _draw_imp(c: Color) -> void:
-	var r := radius
-	var lift := 6.0 + sin(anim * 5.0) * 2.0
-	var side := _face_side()
-	DrawUtil.shadow(self, Vector2(0.0, r * 0.8), r * 0.9)
-	draw_set_transform(Vector2(0.0, -lift), 0.0, Vector2.ONE)
-	var f := sin(anim * 16.0) * r * 0.3
-	for sgn in [-1.0, 1.0]:
-		var sx: float = sgn
-		var wing := PackedVector2Array([Vector2(sx * r * 0.6, -r * 0.3), Vector2(sx * r * 1.5, -r * 1.0 - f), Vector2(sx * r * 1.2, 0.0)])
-		draw_colored_polygon(wing, c.darkened(0.35))
-	draw_line(Vector2(-side * r * 0.7, r * 0.4), Vector2(-side * r * 1.4, r * 0.1), c.darkened(0.2), 2.5, true)
-	draw_colored_polygon(PackedVector2Array([Vector2(-side * r * 1.4, r * 0.1) + Vector2(0.0, -4.0), Vector2(-side * r * 1.4, r * 0.1) + Vector2(-side * 6.0, 0.0), Vector2(-side * r * 1.4, r * 0.1) + Vector2(0.0, 4.0)]), c.darkened(0.2))
-	DrawUtil.circle_outlined(self, Vector2.ZERO, r, c)
-	var horn_l := PackedVector2Array([Vector2(-r * 0.65, -r * 0.55), Vector2(-r * 0.8, -r * 1.35), Vector2(-r * 0.3, -r * 0.8)])
-	var horn_r := PackedVector2Array([Vector2(r * 0.65, -r * 0.55), Vector2(r * 0.8, -r * 1.35), Vector2(r * 0.3, -r * 0.8)])
-	draw_colored_polygon(horn_l, Color(1.0, 0.9, 0.6))
-	draw_colored_polygon(horn_r, Color(1.0, 0.9, 0.6))
-	draw_circle(Vector2(side * r * 0.15 - r * 0.3, -r * 0.15), r * 0.14, Color(1.0, 0.92, 0.3))
-	draw_circle(Vector2(side * r * 0.15 + r * 0.3, -r * 0.15), r * 0.14, Color(1.0, 0.92, 0.3))
-	draw_arc(Vector2(side * r * 0.15, r * 0.2), r * 0.35, 0.3, PI - 0.3, 10, DrawUtil.OUTLINE, 2.0, true)
-	if state == "windup":
-		var glow := clampf(state_time / 0.7, 0.0, 1.0)
-		draw_circle(Vector2(side * r * 1.1, 0.0), r * 0.5 * glow, Color(1.0, 0.6, 0.2, 0.8))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if kind == "king_mochi":
+		var top := ground - lift - size.y * s * sy + radius * 0.25
+		var cw := radius * 0.55
+		var crown := PackedVector2Array([
+			Vector2(-cw, top), Vector2(-cw, top - cw * 0.7), Vector2(-cw * 0.5, top - cw * 0.35),
+			Vector2(0.0, top - cw * 0.9), Vector2(cw * 0.5, top - cw * 0.35), Vector2(cw, top - cw * 0.7), Vector2(cw, top)])
+		draw_colored_polygon(crown, Color(1.0, 0.82, 0.25))
+		crown.append(crown[0])
+		draw_polyline(crown, DrawUtil.OUTLINE, 2.0, true)
+	return

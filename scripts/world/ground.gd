@@ -16,6 +16,19 @@ var paths: Array = []
 var plazas: Array = []
 ## Each deco: [String kind, Vector2 pos, float size, Color]
 var decos: Array = []
+## A painted pixel-art floor for this map (the town has one). In the sprite
+## look it is shown instead of the drawn paths, plazas and flowers.
+var pixel_texture: Texture2D = null
+var _pixel: Sprite2D = null
+## Tiled pixel-art floor (the tower's areas): ground and plaza tiles, and
+## which area (for its decorations). Shown in the sprite look.
+var tile_ground: Texture2D = null
+var tile_plaza: Texture2D = null
+var tile_path: Texture2D = null
+var tile_area := 0
+## The fields' decorations (see PixelFloor.decor_cfg).
+var tile_decor: Array = []
+var _floor: PixelFloor = null
 
 
 func _ready() -> void:
@@ -32,28 +45,54 @@ func _bake() -> void:
 	base.add_rect(bounds.grow(400.0), base_color.darkened(0.35))
 	base.add_rect(bounds, base_color)
 	add_child(base)
-	_bake_roads()
-	var under := {}
-	var over := {}
-	for d in decos:
-		var kind := str(d[0])
-		var pos: Vector2 = d[1]
-		var sz: float = d[2]
-		var col: Color = d[3]
-		var key := Vector2i(floori(pos.x / CHUNK), floori(pos.y / CHUNK))
-		if kind == "patch":
-			_chunk(under, key, -1).add_ellipse(pos, sz, sz * 0.6, col, 20)
-		elif kind == "tuft":
-			var t := _chunk(over, key, 1)
-			t.add_line(pos, pos + Vector2(-3.0, -6.0) * sz, 2.0, col)
-			t.add_line(pos, pos + Vector2(0.0, -8.0) * sz, 2.0, col)
-			t.add_line(pos, pos + Vector2(3.0, -6.0) * sz, 2.0, col)
-		elif kind == "flower":
-			var f := _chunk(over, key, 1)
-			for i in 5:
-				var a := TAU * float(i) / 5.0
-				f.add_ellipse(pos + Vector2.from_angle(a) * 2.6 * sz, 2.0 * sz, 2.0 * sz, col, 8)
-			f.add_ellipse(pos, 1.6 * sz, 1.6 * sz, Color(1.0, 0.92, 0.4), 8)
+	# The drawn ground, only where there's no pixel floor.
+	if pixel_texture == null and tile_ground == null:
+		_bake_roads()
+		var under := {}
+		var over := {}
+		for d in decos:
+			var kind := str(d[0])
+			var pos: Vector2 = d[1]
+			var sz: float = d[2]
+			var col: Color = d[3]
+			var key := Vector2i(floori(pos.x / CHUNK), floori(pos.y / CHUNK))
+			if kind == "patch":
+				_chunk(under, key, -1).add_ellipse(pos, sz, sz * 0.6, col, 20)
+			elif kind == "tuft":
+				var t := _chunk(over, key, 1)
+				t.add_line(pos, pos + Vector2(-3.0, -6.0) * sz, 2.0, col)
+				t.add_line(pos, pos + Vector2(0.0, -8.0) * sz, 2.0, col)
+				t.add_line(pos, pos + Vector2(3.0, -6.0) * sz, 2.0, col)
+			elif kind == "flower":
+				var f := _chunk(over, key, 1)
+				for i in 5:
+					var a := TAU * float(i) / 5.0
+					f.add_ellipse(pos + Vector2.from_angle(a) * 2.6 * sz, 2.0 * sz, 2.0 * sz, col, 8)
+				f.add_ellipse(pos, 1.6 * sz, 1.6 * sz, Color(1.0, 0.92, 0.4), 8)
+	if pixel_texture != null:
+		_pixel = Sprite2D.new()
+		_pixel.name = "Painted"
+		_pixel.texture = pixel_texture
+		_pixel.centered = false
+		_pixel.position = bounds.position
+		_pixel.scale = Vector2(PropSprites.SCALE, PropSprites.SCALE)
+		_pixel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_pixel.z_index = 1
+		add_child(_pixel)
+	if tile_ground != null:
+		_floor = PixelFloor.new()
+		_floor.name = "PixelFloor"
+		_floor.ground_tile = tile_ground
+		_floor.plaza_tile = tile_plaza if tile_plaza != null else tile_ground
+		_floor.path_tile = tile_path
+		_floor.decor_cfg = tile_decor
+		_floor.area = tile_area
+		_floor.bounds = bounds
+		_floor.plazas = plazas
+		_floor.paths = paths
+		_floor.decos = decos
+		_floor.z_index = 1
+		add_child(_floor)
 
 
 ## Paths (a darker edge, then the path, round at every bend) and plazas

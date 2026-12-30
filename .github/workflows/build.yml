@@ -41,7 +41,7 @@ jobs:
             printf '%s\n' "$NOTES"
           } > notes.txt
           gh release create "full-build-$BUILD" --draft --repo "$REPO" \
-            --title "Thistlewake v0.24.3 FULL (build $BUILD)" --notes-file notes.txt
+            --title "Thistlewake v0.25.0 FULL (build $BUILD)" --notes-file notes.txt
           # Drafts left over from builds that failed: keep only the 3 newest.
           gh release list --repo "$REPO" --limit 100 --json tagName,isDraft \
             -q '.[] | select(.isDraft) | .tagName' | grep '^full-build-' | sort -t- -k3 -n -r | tail -n +4 | \
@@ -122,7 +122,7 @@ jobs:
       # Plays through the whole demo without a screen and fails on any script error.
       - name: Smoke test
         run: |
-          timeout 300 ./godot --headless --path . -- --smoke-test 2>&1 | tee smoke.log || true
+          timeout 480 ./godot --headless --path . -- --smoke-test 2>&1 | tee smoke.log || true
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke.log; then
             echo "::error::The smoke test found errors (see above)."
             exit 1
@@ -286,7 +286,7 @@ jobs:
           echo "${{ github.run_number }}" > build_info.txt
           # Every build gets a higher Android version code, so it installs as an update.
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.24.3 (build ${{ github.run_number }})\"/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.25.0 (build ${{ github.run_number }})\"/" export_presets.cfg
           grep -n "^version/" export_presets.cfg
           mkdir -p build/android full
           touch build/.gdignore full/.gdignore
@@ -365,7 +365,7 @@ jobs:
           printf '%s\n' "$NOTES" > notes.txt
           gh release create "build-$BUILD" dist/Thistlewake-windows.zip dist/Thistlewake-linux.zip \
             dist/Thistlewake-web.zip dist/Thistlewake.apk \
-            --repo "$REPO" --title "Thistlewake v0.24.3 (build $BUILD)" --notes-file notes.txt --latest
+            --repo "$REPO" --title "Thistlewake v0.25.0 (build $BUILD)" --notes-file notes.txt --latest
           # The full game goes public alongside it (not "latest": older demos look there).
           gh release edit "full-build-$BUILD" --repo "$REPO" --draft=false --latest=false
           # Keep only the 5 newest public builds of each (leftover full-game

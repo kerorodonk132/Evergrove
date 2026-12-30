@@ -17,9 +17,6 @@ extends Monster
 ## stop it), Dorran's shield only blocks from the front, Vey flashes before he dives.
 
 const GUILD := "Ashen Banner"
-const SKIN := Color(1.0, 0.86, 0.72)
-const HAIR := Color(0.62, 0.6, 0.62)
-const BOOTS := Color(0.22, 0.2, 0.22)
 const CRIMSON := Color(0.78, 0.16, 0.2)
 const HEAL_WIND := 1.4
 ## Their cooldowns run out 20% sooner than written (they tick 1.25x as fast).
@@ -43,9 +40,25 @@ const ROLES := {
 	"leader": {"name": "Marshal Corvin", "title": "Leader", "hp": 0.3, "def": 1.2, "speed": 115.0, "color": Color(0.3, 0.3, 0.34)},
 }
 
+## The sprite look: each member's animation sheet (rows idle 3, run 2,
+## attack 4, knocked down 1; feet at BANNER_ANCHOR in each cell).
+const BANNER_SHEETS := {
+	"swordsman": "res://assets/sprites/banner_swordsman.png", "mage": "res://assets/sprites/banner_mage.png",
+	"priest": "res://assets/sprites/banner_priest.png", "assassin": "res://assets/sprites/banner_assassin.png",
+	"paladin": "res://assets/sprites/banner_paladin.png", "leader": "res://assets/sprites/banner_leader.png",
+}
+const BANNER_CELL := Vector2(180.0, 130.0)
+const BANNER_ANCHOR := Vector2(90.0, 126.0)
+const BANNER_ROWS := {"idle": [0, 3], "run": [1, 2], "attack": [2, 4], "down": [3, 1]}
+const BANNER_SCALE := 0.45
+static var _banner_sheets := {}
+
 var role := "swordsman"
 var rfloor := 10
 var face := Vector2.DOWN
+## The side the sprite faces (1 right, -1 left), kept through straight up or
+## down moves.
+var _sheet_side := 1.0
 var walk_phase := 0.0
 var swing_t := 0.0
 var wind_len := 0.5
@@ -843,13 +856,62 @@ func _drop_keepsake() -> void:
 
 # ---------------------------------------------------------------- drawing
 
+static func banner_sheet(for_role: String) -> Texture2D:
+	if not BANNER_SHEETS.has(for_role):
+		return null
+	if not _banner_sheets.has(for_role):
+		_banner_sheets[for_role] = load(str(BANNER_SHEETS[for_role]))
+	return _banner_sheets[for_role] as Texture2D
+
+
 func _draw() -> void:
-	var c := DrawUtil.tint(body_color, flash)
-	var sc := 1.2 if role == "leader" else 1.0
-	DrawUtil.shadow(self, Vector2(0.0, 13.0 * sc), 13.0 * sc)
+	if _look_sheet() != null:
+		_draw_sheet()
+
+
+## The sheet this one is drawn from: the member's own (the ghost uses yours).
+func _look_sheet() -> Texture2D:
+	return Rival.banner_sheet(role)
+
+
+## Which frame of the sheet for what they're doing: [anim, frame]. Turns
+## them left or right on a clear sideways look.
+func _sheet_pose() -> Array:
+	if absf(face.x) > 0.3:
+		_sheet_side = signf(face.x)
+	var anim := "idle"
+	var frame := int(float(Time.get_ticks_msec()) * 0.004 + float(get_instance_id() % 7)) % 3
+	if swing_t > 0.0:
+		anim = "attack"
+		frame = 2 + clampi(int((1.0 - swing_t / 0.25) * 2.0), 0, 1)
+	elif state in ["windup", "cast", "heal", "flash"]:
+		anim = "attack"
+		frame = clampi(int(state_time * 3.0), 0, 1)
+	elif state == "stab":
+		anim = "attack"
+		frame = 3
+	elif state == "dive":
+		anim = "run"
+		frame = 1
+	elif velocity.length() > 20.0:
+		anim = "run"
+		frame = int(fposmod(walk_phase, TAU) / TAU * 2.0) % 2
+	return [anim, frame]
+
+
+## One frame of [method _look_sheet], feet on the ground.
+func _look_frame(sheet: Texture2D, anim: String, frame: int, side: float, tint: Color) -> void:
+	_banner_frame(sheet, anim, frame, side, tint)
+
+
+## Standing, running, winding up and striking (or casting and healing), and
+## knocked down, from the member's sheet.
+func _draw_sheet() -> void:
+	var sheet := _look_sheet()
+	DrawUtil.shadow(self, Vector2(0.0, 13.0), 17.0 if role == "leader" else 14.0)
+	var tint := Color.WHITE.lerp(Color(1.0, 0.45, 0.45), clampf(flash, 0.0, 1.0))
 	if is_dead:
-		DrawUtil.ellipse_outlined(self, Vector2(0.0, 6.0), 16.0 * sc, 7.0 * sc, c)
-		DrawUtil.circle_outlined(self, Vector2(-15.0 * sc, 4.0), 8.0 * sc, SKIN)
+		_look_frame(sheet, "down", 0, _sheet_side, Color(0.82, 0.8, 0.86))
 		DrawUtil.label(self, Vector2(0.0, -16.0), "x x", 13, Color(1.0, 0.8, 0.7))
 		return
 	if role == "priest" and state == "heal":
@@ -859,41 +921,11 @@ func _draw() -> void:
 		if heal_target != null and is_instance_valid(heal_target):
 			draw_line(Vector2(0.0, -10.0), heal_target.global_position - global_position + Vector2(0.0, -10.0), Color(1.0, 0.92, 0.5, 0.5), 2.0, true)
 	if buff_time > 0.0:
-		draw_arc(Vector2(0.0, 8.0), 20.0 * sc, 0.0, TAU, 24, Color(1.0, 0.35, 0.3, 0.6), 2.0, true)
+		draw_arc(Vector2(0.0, 8.0), 20.0, 0.0, TAU, 24, Color(1.0, 0.35, 0.3, 0.6), 2.0, true)
 	if ward_time > 0.0:
-		draw_arc(Vector2(0.0, -12.0), 24.0 * sc, 0.0, TAU, 24, Color(1.0, 0.85, 0.4, 0.6), 2.0, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sc, sc))
-	var side := 1.0 if face.x >= 0.0 else -1.0
-	var moving := velocity.length() > 20.0
-	var y := -absf(sin(walk_phase)) * 2.0 if moving else 0.0
-	var step := sin(walk_phase) * 3.0 if moving else 0.0
-	DrawUtil.ellipse_outlined(self, Vector2(-5.0, 11.0 + step * 0.3), 4.0, 3.0, BOOTS, DrawUtil.OUTLINE, 1.5)
-	DrawUtil.ellipse_outlined(self, Vector2(5.0, 11.0 - step * 0.3), 4.0, 3.0, BOOTS, DrawUtil.OUTLINE, 1.5)
-	if role == "leader":
-		# A crimson cape behind him.
-		var cape := PackedVector2Array([Vector2(-9.0, -6.0 + y), Vector2(9.0, -6.0 + y), Vector2(13.0, 13.0), Vector2(-13.0, 13.0)])
-		draw_colored_polygon(cape, CRIMSON.darkened(0.2))
-	if role == "mage" or role == "priest":
-		var robe := PackedVector2Array([Vector2(-8.0, -6.0 + y), Vector2(8.0, -6.0 + y), Vector2(12.0, 11.0), Vector2(-12.0, 11.0)])
-		draw_colored_polygon(robe, c)
-		robe.append(robe[0])
-		draw_polyline(robe, DrawUtil.OUTLINE, 2.0, true)
-		draw_line(Vector2(0.0, -5.0 + y), Vector2(0.0, 10.0), CRIMSON if role == "mage" else Color(1.0, 0.82, 0.35), 2.0)
-	else:
-		var bw := 12.5 if role == "paladin" else 10.5
-		DrawUtil.ellipse_outlined(self, Vector2(0.0, 2.0 + y), bw, 10.0, c)
-		draw_line(Vector2(-bw + 1.5, 5.0 + y), Vector2(bw - 1.5, 5.0 + y), CRIMSON, 3.0)
-	var head := Vector2(0.0, -12.0 + y)
-	DrawUtil.circle_outlined(self, head, 9.5, DrawUtil.tint(SKIN, flash))
-	_draw_hair(head)
-	var ex := face.x * 2.5
-	DrawUtil.ellipse(self, head + Vector2(-3.4 + ex, 1.0), 1.5, 2.3, DrawUtil.OUTLINE)
-	DrawUtil.ellipse(self, head + Vector2(3.4 + ex, 1.0), 1.5, 2.3, DrawUtil.OUTLINE)
-	draw_line(head + Vector2(-5.5 + ex, -2.5), head + Vector2(-1.5 + ex, -1.5), DrawUtil.OUTLINE, 1.5)
-	draw_line(head + Vector2(5.5 + ex, -2.5), head + Vector2(1.5 + ex, -1.5), DrawUtil.OUTLINE, 1.5)
-	_draw_headgear(head)
-	_draw_weapon(side, y)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		draw_arc(Vector2(0.0, -12.0), 24.0, 0.0, TAU, 24, Color(1.0, 0.85, 0.4, 0.6), 2.0, true)
+	var pose := _sheet_pose()
+	_look_frame(sheet, str(pose[0]), int(pose[1]), _sheet_side, tint)
 	draw_status_effects()
 	if role == "assassin" and state == "flash":
 		var g := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.05)
@@ -901,82 +933,18 @@ func _draw() -> void:
 		draw_line(at + Vector2(-9.0, 0.0), at + Vector2(9.0, 0.0), Color(1.0, 0.3, 0.3, 0.6 + 0.4 * g), 3.0, true)
 		draw_line(at + Vector2(0.0, -9.0), at + Vector2(0.0, 9.0), Color(1.0, 0.3, 0.3, 0.6 + 0.4 * g), 3.0, true)
 		draw_circle(at, 4.0, Color(1.0, 0.85, 0.85, 0.9))
-	var top := -radius * 2.0 - 14.0
+	var top := -56.0 if role == "leader" else -46.0
 	DrawUtil.label(self, Vector2(0.0, top - 4.0), display_name, 12, Color(1.0, 0.72, 0.62))
-	var w := 40.0 * sc
+	var w := 44.0 if role == "leader" else 40.0
 	var r := Rect2(-w * 0.5, top, w, 5.0)
 	draw_rect(r.grow(1.0), Color(0.0, 0.0, 0.0, 0.6))
 	draw_rect(Rect2(r.position, Vector2(w * clampf(hp / max_hp, 0.0, 1.0), 5.0)), Color(0.95, 0.3, 0.3))
 
 
-func _draw_hair(head: Vector2) -> void:
-	var pts := PackedVector2Array()
-	for i in 13:
-		var a := PI + PI * float(i) / 12.0
-		pts.append(head + Vector2(cos(a), sin(a)) * 10.3)
-	pts.append(head + Vector2(4.0, -3.0))
-	pts.append(head + Vector2(-2.0, -1.0))
-	draw_colored_polygon(pts, DrawUtil.tint(HAIR, flash))
-	draw_arc(head, 10.3, PI, TAU, 16, DrawUtil.OUTLINE, 2.0, true)
-
-
-func _draw_headgear(head: Vector2) -> void:
-	match role:
-		"swordsman":
-			draw_line(head + Vector2(-10.0, -5.0), head + Vector2(10.0, -5.0), CRIMSON, 4.0)
-			draw_line(head + Vector2(9.0, -5.0), head + Vector2(15.0, 0.0), CRIMSON, 3.0, true)
-		"mage":
-			var hat := PackedVector2Array([head + Vector2(-13.0, -5.0), head + Vector2(13.0, -5.0), head + Vector2(-3.0, -28.0)])
-			draw_colored_polygon(hat, Color(0.2, 0.17, 0.24))
-			hat.append(hat[0])
-			draw_polyline(hat, DrawUtil.OUTLINE, 2.0, true)
-			draw_line(head + Vector2(-12.0, -6.0), head + Vector2(12.0, -6.0), CRIMSON, 2.5)
-		"priest":
-			draw_arc(head + Vector2(0.0, -1.0), 11.5, PI * 1.05, PI * 1.95, 14, Color(0.95, 0.94, 0.9), 4.0, true)
-			draw_arc(head + Vector2(0.0, -16.0), 7.0, 0.0, TAU, 16, Color(1.0, 0.85, 0.35, 0.85), 1.5, true)
-		"assassin":
-			draw_line(head + Vector2(-9.0, 4.5), head + Vector2(9.0, 4.5), Color(0.12, 0.12, 0.14, 0.95), 4.0)
-			draw_line(head + Vector2(-10.0, -5.0), head + Vector2(10.0, -5.0), CRIMSON, 3.0)
-		"paladin", "leader":
-			draw_arc(head + Vector2(0.0, -1.0), 10.5, PI, TAU, 16, Color(0.72, 0.74, 0.8), 5.0, true)
-			var plume_col := CRIMSON if role == "paladin" else Color(1.0, 0.82, 0.3)
-			draw_line(head + Vector2(0.0, -11.0), head + Vector2(-4.0, -21.0), plume_col, 4.0, true)
-
-
-func _draw_weapon(side: float, y: float) -> void:
-	var hand := Vector2(side * 10.0, 3.0 + y)
-	var ang := Vector2(side * 0.5, 1.0).angle()
-	if swing_t > 0.0 or state == "windup" or state == "cast":
-		ang = face.angle() - 0.6 + 1.2 * (1.0 - swing_t / 0.25)
-	var d := Vector2.from_angle(ang)
-	match role:
-		"mage", "priest":
-			var top := hand + Vector2(0.0, -24.0)
-			if state == "cast" or swing_t > 0.0:
-				top = hand + face * 24.0
-			draw_line(hand + (hand - top).normalized() * 5.0, top, Color(0.3, 0.22, 0.16), 4.0, true)
-			var orb := CRIMSON if role == "mage" else Color(1.0, 0.92, 0.55)
-			if state == "cast":
-				draw_circle(top, 9.0, Color(orb.r, orb.g, orb.b, 0.35))
-			DrawUtil.circle_outlined(self, top, 4.5, orb, DrawUtil.OUTLINE, 1.5)
-		"assassin":
-			for k in 2:
-				var hnd := hand if k == 0 else Vector2(-side * 10.0, 3.0 + y)
-				var tip := hnd + d.rotated(0.3 * float(k)) * 13.0
-				draw_line(hnd, tip, DrawUtil.OUTLINE, 5.0, true)
-				draw_line(hnd, tip, Color(0.85, 0.85, 0.9), 3.0, true)
-		"paladin":
-			var shield_c := Vector2(0.0, 2.0 + y) + face * 13.0
-			DrawUtil.ellipse_outlined(self, shield_c, 8.0, 11.0, Color(0.75, 0.76, 0.82), DrawUtil.OUTLINE, 2.0)
-			draw_line(shield_c + Vector2(0.0, -7.0), shield_c + Vector2(0.0, 7.0), CRIMSON, 2.5)
-			draw_line(shield_c + Vector2(-5.0, -1.0), shield_c + Vector2(5.0, -1.0), CRIMSON, 2.5)
-			var mace_tip := hand + d * 16.0
-			draw_line(hand, mace_tip, Color(0.4, 0.3, 0.2), 4.0, true)
-			DrawUtil.circle_outlined(self, mace_tip, 5.0, Color(0.7, 0.72, 0.78), DrawUtil.OUTLINE, 1.5)
-		_:
-			var length := 30.0 if role == "leader" else 24.0
-			var tip2 := hand + d * length
-			draw_line(hand, tip2, DrawUtil.OUTLINE, 6.0, true)
-			draw_line(hand, tip2, Color(0.82, 0.84, 0.9), 3.5, true)
-			var guard := d.orthogonal() * 5.0
-			draw_line(hand + d * 4.0 - guard, hand + d * 4.0 + guard, CRIMSON, 3.0, true)
+## One frame of a Banner sheet, feet on the ground; [param side] < 0 mirrors it.
+func _banner_frame(sheet: Texture2D, anim: String, frame: int, side: float, tint: Color) -> void:
+	var row: Array = BANNER_ROWS[anim]
+	var region := Rect2(Vector2(float(clampi(frame, 0, int(row[1]) - 1)), float(row[0])) * BANNER_CELL, BANNER_CELL)
+	draw_set_transform(Vector2(0.0, 14.0), 0.0, Vector2(BANNER_SCALE * side, BANNER_SCALE))
+	draw_texture_rect_region(sheet, Rect2(-BANNER_ANCHOR, BANNER_CELL), region, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
